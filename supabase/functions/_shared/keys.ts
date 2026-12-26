@@ -11,6 +11,7 @@ const SECRET: Record<string, string> = {
   DEPUTY_TOKEN: "DEPUTY_TOKEN", DEPUTY_HOST: "DEPUTY_HOST",
   ANTHROPIC_API_KEY: "ANTHROPIC_API_KEY", // 9 Dec 2026: the Member Hub move check (Claude), as the hub used
   ANTHROPIC_API_KEY_BACKUP: "ANTHROPIC_API_KEY_BACKUP", // 16 Dec 2026 (Tate): used when Claude turns the main key down (claude.ts)
+  GHL_NEWMEMBER_HOOK: "GHL_NEWMEMBER_HOOK", // 27 Dec 2026 (Tate): GHL's inbound webhook for new EFC members (efcnew.ts), in place of the 5 Zapier Zaps
   GMAIL_CLIENT_ID: "GMAIL_CLIENT_ID", GMAIL_CLIENT_SECRET: "GMAIL_CLIENT_SECRET",
   SPOTIFY_CLIENT_ID: "SPOTIFY_CLIENT_ID", SPOTIFY_CLIENT_SECRET: "SPOTIFY_CLIENT_SECRET", // 18 Dec 2026: the Double class page's Spotify remote (AMA's Spotify developer app) // 10 Dec 2026: AMA OS email (info@), AMA's internal Google app
 };

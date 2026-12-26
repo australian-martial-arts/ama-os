@@ -75,6 +75,7 @@ export async function pullSchool(school: string) {
   if (cur) { await sql`insert into ama_os.cache (key, data, at) values (${pk}, ${sql.json({ cur, all } as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
     return { school, more: true, sofar: all.length, pages: n, ms: Date.now() - t0 }; }
   await sql`delete from ama_os.cache where key = ${pk}`;
+  try { await (await import("./efcnew.ts")).efcNewCheck(school, all); } catch (e) { console.log("efc new members " + school + ": " + String(e).slice(0, 200)); } // 27 Dec 2026: new members to GHL, in place of Zapier
   const rows = all.map((m) => ({ "School": school, "Member ID": m.id, "Reference": m.reference ?? "", "Student": [m.firstName, m.lastName].filter(Boolean).join(" ").trim(), "Age": m.age ?? "",
     "Parent": [m.contactFirstName, m.contactLastName].filter(Boolean).join(" ").trim(), "Mobile": m.telephoneMobile ?? "", "Email": m.email ?? "",
     "Groups": (m.groups ?? []).map((g) => g.name).join(", "), "Last attended": m.lastAttended ? String(m.lastAttended).slice(0, 10) : "", "Classes this month": m.monthlyAttended ?? "", "Total classes": m.totalAttended ?? "",
