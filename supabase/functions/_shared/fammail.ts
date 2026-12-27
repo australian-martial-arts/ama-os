@@ -140,12 +140,19 @@ async function build(html: string, links: string[], x: { first: string; school: 
 }
 const subjOf = (j: Job, x: Item) => (x.v === "b" && j.subjectB ? j.subjectB : j.subject).replace(/\[school\]|\{\{\s*school\s*\}\}/gi, x.school).replace(/\s{2,}/g, " ").trim();
 
+/** 28 Dec 2026 (Laurie): where a test goes. A login named after a mobile (hub-...@staff.amatoolkit.local) isn't an inbox, so the staff
+ *  member's contact email is used; only ever the sender's own (a "to" from the browser is ignored). */
+async function myInbox(login?: string) {
+  const l = String(login ?? "").trim().toLowerCase();
+  const c = String((await sql`select contact_email from ama_os.staff where lower(email) = ${l}`.catch(() => []))[0]?.contact_email ?? "").trim().toLowerCase();
+  return c || (/@staff\.amatoolkit\.local$/.test(l) ? "" : l);
+}
 /** A test to the person sending it (their own email), one per school version (and per subject in an A/B test), marked TEST. */
 export async function fmTest(me: { name: string; email?: string }, b: Record<string, unknown>) {
   const { gmailSendHtml } = await import("./gmail.ts");
-  const html = (b.html ?? {}) as Record<string, string>, subject = String(b.subject ?? "").trim(), subjectB = String(b.subjectB ?? "").trim(), to = String(b.to ?? me.email ?? "").trim().toLowerCase();
+  const html = (b.html ?? {}) as Record<string, string>, subject = String(b.subject ?? "").trim(), subjectB = String(b.subjectB ?? "").trim(), to = await myInbox(me.email);
   if (!subject || !Object.keys(html).length) return { ok: false, error: "Add a subject and the email first." };
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) return { ok: false, error: "No email on your AMA OS login to send the test to." };
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) return { ok: false, error: "There's no email address saved for you in AMA OS, so the test has nowhere to go. Ask Tate to add yours." };
   const out: string[] = [];
   for (const [sc, h] of Object.entries(html).slice(0, 6)) for (const s of subjectB ? [subject, subjectB] : [subject]) {
     const school = sc === "*" ? "" : sc, e = await build(h, [], { first: firstOf(me.name), school }, "TEST", 0);

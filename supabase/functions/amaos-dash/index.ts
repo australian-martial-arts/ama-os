@@ -1197,8 +1197,16 @@ Deno.serve(async (req) => {
         await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, 'edit permissions switch', ${sql.json({ on: !!eo } as never)})`; }
       return json({ ok: true, on: await editOn(true), canSwitch: boss });
     }
-    if (b.act === "access" || b.act === "accessset" || b.act === "permset" || b.act === "signinset" || b.act === "needpk" || b.act === "staffadd" || b.act === "staffactive" || b.act === "pinset" || b.act === "pinlink" || b.act === "pintext" || b.act === "depmissing" || b.act === "pinsmscfg") {
+    if (b.act === "access" || b.act === "accessset" || b.act === "permset" || b.act === "signinset" || b.act === "needpk" || b.act === "staffadd" || b.act === "staffactive" || b.act === "pinset" || b.act === "pinlink" || b.act === "pintext" || b.act === "depmissing" || b.act === "pinsmscfg" || b.act === "staffmail") {
       if (!can(me, "access")) return json({ ok: false, error: "Only people with Staff access can change permissions." }, 403);
+      if (b.act === "staffmail") { // 28 Dec 2026 (Laurie via Tate): a real email for someone whose login is their mobile (tests and anything meant for them)
+        const c = b as { email?: string; contact?: string }, v = String(c.contact ?? "").trim().toLowerCase();
+        if (v && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) return json({ ok: false, error: "That doesn't look like an email address." });
+        const who = await sql`update ama_os.staff set contact_email = ${v || null}, updated_at = now() where email = ${String(c.email ?? "")} returning name`;
+        if (!who.length) return json({ ok: false, error: "Not found." });
+        await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, 'staff email', ${sql.json({ who: String(who[0].name), set: !!v } as never)})`;
+        return json({ ok: true, msg: v ? "Saved. " + String(who[0].name).split(" ")[0] + "'s tests go to " + v + "." : "Removed." });
+      }
       if (b.act === "pinsmscfg") { const P = await import("../_shared/staffpin.ts"); return json(await P.pinSmsCfg({ name: String(me.name), first: String(me.first ?? String(me.name).split(" ")[0]) }, b as unknown as Record<string, unknown>)); }
       if (b.act === "pinset" || b.act === "pinlink" || b.act === "pintext" || b.act === "depmissing") { // 9 Dec 2026 (Tate): PINs and staff from Deputy
         const P = await import("../_shared/staffpin.ts"), who = { name: String(me.name), login: String(me.login), role: String(me.role) }, x = b as unknown as Record<string, unknown>;
@@ -1273,10 +1281,10 @@ Deno.serve(async (req) => {
         if (c.on) await sql`update ama_os.staff set preview = true, updated_at = now() where email = any(${who.map((w) => String(w.email))})`; // a permission means they can sign in
         await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, 'permission', ${sql.json({ who: who[0].name, perm, on: !!c.on } as never)})`;
       }
-      const ppl = await sql`select s.email, s.name, s.role, s.hub_role, s.preview, s.active, s.need_passkey, s.skip_second_step, right(regexp_replace(coalesce(s.phone, ''), '[^0-9]', '', 'g'), 9) as m9, array(select perm from ama_os.permissions p where p.email = s.email order by perm) as perms
+      const ppl = await sql`select s.email, to_jsonb(s)->>'contact_email' as contact, s.name, s.role, s.hub_role, s.preview, s.active, s.need_passkey, s.skip_second_step, right(regexp_replace(coalesce(s.phone, ''), '[^0-9]', '', 'g'), 9) as m9, array(select perm from ama_os.permissions p where p.email = s.email order by perm) as perms
         from ama_os.staff s order by s.active desc, s.name`; // 11 Dec 2026: switched-off staff listed last, so they can be switched back on
       return json({ ok: true, perms: PERMS, editable: EDITABLE, me: me.email, list: ppl.map((p) => { const f = String(p.name).trim().split(/\s+/)[0].toLowerCase(), raw = (p.perms ?? []) as string[], perms = effectivePerms(raw, String(p.hub_role ?? ""));
-        return { email: p.email, m9: String(p.m9 ?? ""), name: p.name, first: f, role: p.role, hubRole: p.hub_role ?? "", signIn: !!p.preview, needPk: !!p.need_passkey || (['owner', 'full', 'admin'].includes(String(p.role)) && !p.skip_second_step), perms, editFree: editFree({ role: String(p.role ?? ""), perms }), roleDefault: perms.length !== raw.length, on: perms.includes("admin") || perms.includes("hub"), always: perms.includes("admin"), blocked: false, off: !p.active }; }) });
+        return { email: p.email, contact: String(p.contact ?? ""), m9: String(p.m9 ?? ""), name: p.name, first: f, role: p.role, hubRole: p.hub_role ?? "", signIn: !!p.preview, needPk: !!p.need_passkey || (['owner', 'full', 'admin'].includes(String(p.role)) && !p.skip_second_step), perms, editFree: editFree({ role: String(p.role ?? ""), perms }), roleDefault: perms.length !== raw.length, on: perms.includes("admin") || perms.includes("hub"), always: perms.includes("admin"), blocked: false, off: !p.active }; }) });
     }
     if (b.act === "campdep") { // 23 Dec 2026 (Mark): camp shifts into Deputy, one button per approved person and day
       const C = await import("../_shared/campdep.ts"), x = b as Record<string, unknown>;
