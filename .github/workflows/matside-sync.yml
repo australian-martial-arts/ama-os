@@ -44,6 +44,8 @@ jobs:
       - if: steps.sha.outputs.go == '1'
         name: Commit if changed
         run: |
+          # 27 Dec 2026: Matside's service worker clears every cache on the site, which would delete the songs saved by /music/ and /double/. Clear only its own.
+          sed -i "s/keys.filter((k) => k !== CACHE)/keys.filter((k) => k.startsWith('matside-') \&\& k !== CACHE)/" _matside/out/sw.js
           rm -rf site/matside && cp -r _matside/out site/matside && echo "${{ steps.sha.outputs.sha }}" > site/matside/.matside-sha && rm -rf _matside
           git config user.name "AMA Matside bot"
           git config user.email "matside-bot@users.noreply.github.com"

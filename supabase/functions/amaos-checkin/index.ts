@@ -301,9 +301,9 @@ Deno.serve(async (req) => {
     if (act === "pinlogin") {
       const school = SCHOOLS.find((x) => x === s(b.school)); if (!school) return json({ ok: false, error: "Choose your school." });
       const j = await pinWho(b.mobile, b.pin); if (!j.ok) return json({ ok: false, error: j.error });
-      const token = newToken(), name = ("Double class: " + s(j.name)).slice(0, 40);
+      const token = newToken(), mus = s(b.app) === "music", name = ((mus ? "Music: " : "Double class: ") + s(j.name)).slice(0, 40); // 27 Dec 2026: the music page (/music/) signs in the same way
       const d = await sql`insert into ama_os.checkin_devices (school, name, token_hash, created_by) values (${school}, ${name}, ${await sha256(token)}, ${s(j.name)}) returning id`;
-      await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${s(j.name)}, '', 'staff', 'double class page signed in (PIN)', ${sql.json({ school, device: d[0].id } as never)})`;
+      await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${s(j.name)}, '', 'staff', ${mus ? "music page signed in (PIN)" : "double class page signed in (PIN)"}, ${sql.json({ school, device: d[0].id } as never)})`;
       return json({ ok: true, token, school, name, who: s(j.name) });
     }
 
@@ -344,11 +344,14 @@ Deno.serve(async (req) => {
       // 15 Dec 2026 (Tate): the Double class app turns alerts on for itself (the school it is showing)
       // 18 Dec 2026 (Tate): the Double class page's Spotify remote (the Spotify app on the same tablet, AMA's account)
       if (act === "musiclog") { // 19 Dec 2026: what the Double class page played, for the music report (amaos-conn musreport)
-        const L = (Array.isArray(b.plays) ? b.plays : []).slice(0, 30) as Record<string, unknown>[], sch = SCHOOLS.find((x) => x === s(b.school)) ?? dev.school;
-        for (const p of L) { const sec = Math.round(Number(p.seconds)), t = new Date(s(p.at)); if (!(sec >= 3 && sec <= 3600) || isNaN(+t) || Math.abs(Date.now() - +t) > 2 * 864e5) continue;
+        const mus = b.app === "music", L = (Array.isArray(b.plays) ? b.plays : []).slice(0, mus ? 50 : 30) as Record<string, unknown>[], sch = SCHOOLS.find((x) => x === s(b.school)) ?? dev.school;
+        for (const p of L) { const sec = Math.round(Number(p.seconds)), t = new Date(s(p.at)); if (!(sec >= 3 && sec <= 3600) || isNaN(+t) || Math.abs(Date.now() - +t) > (mus ? 14 : 2) * 864e5) continue; // 27 Dec 2026: the music page keeps its log while offline and sends it later
           const ymd = new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(t);
-          await sql`insert into ama_os.music_plays (device_id, school, ymd, started_at, seconds, title, artist, playlist, class_name, class_start, class_end)
-            values (${dev.id}, ${sch}, ${ymd}, ${t.toISOString()}, ${sec}, ${s(p.title).slice(0, 200)}, ${s(p.artist).slice(0, 200)}, ${s(p.list).slice(0, 100)}, ${s(p.cls).slice(0, 100)}, ${s(p.start).slice(0, 5)}, ${s(p.end).slice(0, 5)})`; }
+          await sql`insert into ama_os.music_plays (device_id, school, ymd, started_at, seconds, title, artist, playlist, class_name, class_start, class_end, page, uid)
+            values (${dev.id}, ${SCHOOLS.find((x) => x === s(p.school)) ?? sch}, ${ymd}, ${t.toISOString()}, ${sec}, ${s(p.title).slice(0, 200)}, ${s(p.artist).slice(0, 200)}, ${s(p.list).slice(0, 100)}, ${s(p.cls).slice(0, 100)}, ${s(p.start).slice(0, 5)}, ${s(p.end).slice(0, 5)}, ${mus ? "music" : "double"}, ${mus && p.uid ? s(p.uid).slice(0, 40) : null}) on conflict (device_id, uid) do nothing`; }
+        // the music page also says what it is doing, for Check-in tablets > Tablets (an iPhone can't report its volume or battery)
+        if (mus && b.state) { const k = b.state as Row, cl = (v: unknown, n: number) => s(v).replace(/[\u0000-\u001f<>]/g, "").slice(0, n);
+          await sql`update ama_os.checkin_devices set kiosk = ${sql.json({ app: "music", at: new Date().toISOString(), school: sch, playing: !!k.playing, song: cl(k.song, 120), list: cl(k.list, 60), saved: (Array.isArray(k.saved) ? k.saved : []).slice(0, 12).map((x) => cl(x, 60)) } as never)} where id = ${dev.id}`; }
         return json({ ok: true });
       }
       if (act === "dblbeat") { // 19 Dec 2026 (Tate: "I want to see it on the back end"): the Double class page says, once a minute, what FreeKiosk reports and what's playing
@@ -364,7 +367,7 @@ Deno.serve(async (req) => {
         const age = cmd ? Date.now() - new Date(s(cmd.at)).getTime() : 1e12;
         return json({ ok: true, cmd: cmd && ((s(cmd.do) === "reload" && age < 15 * 60000) || (s(cmd.do) === "music" && age < 2 * 60000)) ? cmd : null });
       }
-      if (act === "music") { const M = await import("../_shared/music.ts"); return json({ ...(await M.musPlay()), fk: (await settingsOf(dev.school)).fk }); } // 18 Dec 2026: AMA's own songs
+      if (act === "music") { const M = await import("../_shared/music.ts"); return json({ ...(await M.musPlay(s(b.app) === "music" ? "music" : "double")), school: dev.school, fk: (await settingsOf(dev.school)).fk }); } // 18 Dec 2026: AMA's own songs
       if (act === "spotify" || act === "spdo") { const S = await import("../_shared/spotify.ts"); return json(act === "spotify" ? await S.spState(s(b.dev), !!b.lists) : await S.spDo(s(b.op), b)); }
       if (act === "dblpushkey") return json({ ok: true, key: await pushPublicKey() });
       if (act === "dblpush") return json(await saveDblSub(dev, SCHOOLS.find((x) => x === s(b.school)) ?? dev.school, (b.sub ?? {}) as { endpoint?: string; keys?: { p256dh?: string; auth?: string } }));
@@ -626,9 +629,9 @@ Deno.serve(async (req) => {
     // 13 Dec 2026 (Tate): the double class page, opened in a browser already signed in to AMA OS: no PIN needed.
     if (act === "oslogin") {
       const school = SCHOOLS.find((x) => x === s(b.school)) ?? SCHOOLS[0];
-      const token = newToken(), name = ("Double class: " + me.name).slice(0, 40);
+      const token = newToken(), mus = s(b.app) === "music", name = ((mus ? "Music: " : "Double class: ") + me.name).slice(0, 40);
       const d = await sql`insert into ama_os.checkin_devices (school, name, token_hash, created_by) values (${school}, ${name}, ${await sha256(token)}, ${me.name}) returning id`;
-      await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, 'double class page signed in (AMA OS)', ${sql.json({ school, device: d[0].id } as never)})`;
+      await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${mus ? "music page signed in (AMA OS)" : "double class page signed in (AMA OS)"}, ${sql.json({ school, device: d[0].id } as never)})`;
       return json({ ok: true, token, school, name, who: me.name });
     }
     if (act === "clslogin") return json(await classIpad(SCHOOLS.find((x) => x === s(b.school)) ?? SCHOOLS[0], me.name, "AMA OS", b.old)); // the class iPad, signed in to AMA OS in this browser

@@ -76,7 +76,7 @@ export async function trialNsTick(now = Date.now()) {
   const R = await rules(); if (!R.on) return [];
   const out: string[] = [], P = await import("./push.ts"), C = await import("./clockin.ts");
   for (const school of SCHOOLS) {
-    const tab = await sql`select 1 from ama_os.checkin_devices where school = ${school} and revoked_at is null and last_seen > now() - interval '1 hour' limit 1`;
+    const tab = await sql`select 1 from ama_os.checkin_devices where school = ${school} and revoked_at is null and name not like 'Music%' and coalesce(kiosk->>'app', '') <> 'music' and last_seen > now() - interval '1 hour' limit 1`; // 27 Dec 2026: a phone on the music page isn't a check-in tablet
     if (!tab.length) continue; // no tablet in use there: attendance can't be told from check-ins
     const byEv = new Map<string, Awaited<ReturnType<typeof trialsToday>>>();
     for (const x of await trialsToday(school)) { const l = byEv.get(x.ev) ?? []; l.push(x); byEv.set(x.ev, l); }
