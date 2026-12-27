@@ -9,7 +9,9 @@ import { GMAIL_BOX, GMAIL_REDIRECT } from "./gmail.ts";
 type Row = Record<string, unknown>;
 const s = (v: unknown) => String(v ?? "");
 export const GOOGLE_SCOPES = ["https://www.googleapis.com/auth/spreadsheets", "https://www.googleapis.com/auth/drive", "https://www.googleapis.com/auth/calendar"];
-const SCOPES = GOOGLE_SCOPES.join(" ") + " openid email";
+// 27 Dec 2026 (Tate: "Build code copy"): reading the hub's code (Apps Script API), asked for but not required, so a sign-in without it still works
+export const SCRIPT_SCOPE = "https://www.googleapis.com/auth/script.projects.readonly";
+const SCOPES = GOOGLE_SCOPES.join(" ") + " " + SCRIPT_SCOPE + " openid email";
 const BACK = "https://ama-os.train-ama.com/";
 export const HUB_SHEET = "1niFP6iyjEbWINasYw2S3mMBy6j-uV_s2vEFgCsbyq6s"; // the hub's main spreadsheet (HOLD.sheetId in Code.gs)
 let tok = { v: "", exp: 0 };
@@ -46,7 +48,7 @@ export async function googleCallback(url: URL): Promise<Response> {
   if (missing.length) return page("Google left out " + missing.map((x) => x.split("/").pop()).join(", ") + ". Press Connect Google again and tick every box.");
   const by = decodeURIComponent(p[1]);
   await sql`insert into ama_os.connections (name, value, set_by) values ('GOOGLE_REFRESH', ${s(j.refresh_token)}, ${by + " (Google sign-in)"}) on conflict (name) do update set value = excluded.value, set_by = excluded.set_by, set_at = now()`;
-  await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${by}, '', '', 'google connected', ${sql.json({ box: GMAIL_BOX, scopes: GOOGLE_SCOPES } as never)})`.catch(() => {});
+  await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${by}, '', '', 'google connected', ${sql.json({ box: GMAIL_BOX, scopes: GOOGLE_SCOPES, script: got.includes(SCRIPT_SCOPE) } as never)})`.catch(() => {});
   tok = { v: s(j.access_token), exp: Date.now() + (Number(j.expires_in) || 3000) * 1000 - 60000 };
   return page("Connected. AMA OS can now use info@'s Sheets, Drive and Calendar.");
 }
@@ -75,4 +77,49 @@ export async function googleStatus() {
     check("Calendar", "https://www.googleapis.com/calendar/v3/users/me/calendarList?maxResults=1"),
     check("Sheets", "https://sheets.googleapis.com/v4/spreadsheets/" + HUB_SHEET + "?fields=properties.title")]);
   return { ok: true, connected: true, box: GMAIL_BOX, by: s(r.set_by), at: r.set_at, checks };
+}
+
+// ---------- A copy of the hub's live code (27 Dec 2026, Tate: "Build code copy")
+// The repo's apps-script/ copy is only as good as the last backup, and the old way needed a backup code nobody has. This reads the live
+// code with info@'s Google access and saves it to ama_os.hub_backup, where the "Hub backup" workflow commits it to the repo.
+// Read only: nothing in the hub is changed. Mark or Tate, from the Connections screen.
+const KEEP = ["Code.gs", "HubUi.html", "CalendarAdmin.gs", "appsscript.json"];
+// The Toolkit's pieces (CLAUDE.md): a copy without them is the wrong project or a broken hub, so it isn't saved
+export const TK_MARKERS = { "Code.gs": ["amaSso_", "Black-belt-prep-system", "cbSkipSync", "'cbreply'", "'bbcalls'", "'bbcallout'", "AMA_SSO_SECRET", "CB_SKIP_KEY", "CB_REPLY_KEY", "PREP_HUB_KEY"], "HubUi.html": ["bbCallsRender", "hbAmaTkPick"] } as Record<string, string[]>;
+/** Apps Script's own file list ({name, type, source}) as the repo names its files. */
+export function scriptFiles(files: { name?: string; type?: string; source?: string }[]) {
+  const ext: Record<string, string> = { server_js: ".gs", html: ".html", json: ".json" };
+  return files.map((f) => ({ name: s(f.name) + (ext[s(f.type).toLowerCase()] ?? ""), content: s(f.source) })).filter((f) => KEEP.includes(f.name));
+}
+export function markersMissing(files: { name: string; content: string }[]) {
+  const out: string[] = [];
+  for (const [n, want] of Object.entries(TK_MARKERS)) { const f = files.find((x) => x.name === n); if (!f) { out.push(n); continue; } for (const w of want) if (!f.content.includes(w)) out.push(n + ": " + w); }
+  return out;
+}
+export async function hubCodeCopy(by: string, b: Row) {
+  let id = s(b.script).trim(); const m = /\/(?:projects|d)\/([A-Za-z0-9_-]{20,})/.exec(id); if (m) id = m[1];
+  if (id && !/^[A-Za-z0-9_-]{20,}$/.test(id)) return { ok: false, error: "That isn't a script ID. Copy it from the Apps Script editor: Project settings, Script ID." };
+  if (!id) id = s((await sql`select value from ama_os.settings where key = 'hub_script_id'`)[0]?.value);
+  if (!id) return { ok: false, needId: true, error: "Paste the hub's Script ID (Apps Script editor: Project settings, Script ID)." };
+  const version = s(b.version).trim().slice(0, 60) || "live " + new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", day: "numeric", month: "short", year: "numeric" }).format(new Date());
+  let files: { name: string; content: string }[] = [], how = "", why: string[] = [];
+  try { // a standalone script: Drive can export it with the access AMA OS already has
+    const r = await fetch("https://www.googleapis.com/drive/v3/files/" + id + "/export?mimeType=" + encodeURIComponent("application/vnd.google-apps.script+json"), { headers: { Authorization: "Bearer " + await googleAccess() } });
+    if (r.ok) { files = scriptFiles(((await r.json()) as { files?: [] }).files ?? []); how = "Drive"; } else why.push("Drive " + r.status);
+  } catch (e) { why.push("Drive: " + s((e as Error).message).slice(0, 80)); }
+  if (!files.length) try { // attached to the spreadsheet: only the Apps Script API can read it
+    const j = await gapi("https://script.googleapis.com/v1/projects/" + id + "/content") as { files?: [] };
+    files = scriptFiles(j.files ?? []); how = "Apps Script API";
+  } catch (e) { why.push("Apps Script API: " + s((e as Error).message).slice(0, 160)); }
+  if (!files.length) return { ok: false, error: "Couldn't read the hub's code. " + why.join("; "), help: [
+    "In Google Cloud (project 856592344591) turn on the Apps Script API.",
+    "Signed in as info@, open script.google.com/home/usersettings and turn on Google Apps Script API.",
+    "Then press Connect Google again and tick every box, including \"View your Google Apps Script projects\".",
+    "info@ needs at least view access to the hub's Apps Script project."] };
+  const miss = markersMissing(files);
+  if (miss.length) return { ok: false, error: "That copy is missing the Toolkit's pieces (" + miss.slice(0, 6).join(", ") + "), so it wasn't saved. Check the Script ID is the hub's." };
+  for (const f of files) await sql`insert into ama_os.hub_backup (name, content, version) values (${f.name}, ${f.content}, ${version}) on conflict (name) do update set content = excluded.content, version = excluded.version, at = now()`;
+  await sql`insert into ama_os.settings (key, value, set_by, set_at) values ('hub_script_id', ${id}, ${by}, now()) on conflict (key) do update set value = excluded.value, set_by = excluded.set_by, set_at = now()`;
+  await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${by}, '', '', 'hub code copied', ${sql.json({ version, how, files: files.map((f) => f.name + " " + f.content.length) } as never)})`.catch(() => {});
+  return { ok: true, version, how, files: files.map((f) => ({ name: f.name, chars: f.content.length })) };
 }
