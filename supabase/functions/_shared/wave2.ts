@@ -1,6 +1,6 @@
 // 8 Dec 2026 (Mark): wave 2 of moving the hub into AMA OS. Same rules and wording as the hub; records come from the tabs the
 // hub sends, with AMA OS changes not yet copied to the hub laid on top. Anything that sends a message stays in the hub.
-import { AU } from "./au.ts";
+import { AU, dtf } from "./au.ts";
 import { can, sql } from "./amaos.ts";
 import { rows, stamp, writeRecord } from "./holds.ts";
 import { day, tab } from "./wave1.ts";
@@ -9,7 +9,7 @@ type Row = Record<string, unknown>;
 const TZ = "Australia/Sydney";
 const s = (v: unknown) => String(v ?? "").trim();
 const last9 = (v: unknown) => String(v ?? "").replace(/\D/g, "").slice(-9);
-const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date());
+const today = () => dtf("en-CA", { timeZone: TZ }).format(new Date());
 const diff = (a: string, b: string) => Math.round((new Date(a + "T12:00:00Z").getTime() - new Date(b + "T12:00:00Z").getTime()) / 864e5);
 const addDays = (d: string, n: number) => { const t = new Date(d + "T12:00:00Z"); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
 const fmtDay = (d: string) => d ? AU({ timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).format(new Date(d + "T00:00:00Z")).replace(",", "") : "";
@@ -38,7 +38,7 @@ async function ghlTrialFacts(fu: Row[], enrolled: Set<string>, stageBy: Record<s
         out.push({ id: e.id, cid: e.contactId ?? "", t: new Date(s(e.startTime)).getTime(), st: s(e.appointmentStatus).toLowerCase(), title: s(e.title), loc, cls: (s(cn[s(e.calendarId)]).split("|").map((x) => x.trim()).slice(2).join(" ")) || "Trial" }); }
     return out; });
   const promo = new Set(await G.promoCids().catch(() => [] as string[]));
-  const ymd = (ms: number) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date(ms));
+  const ymd = (ms: number) => dtf("en-CA", { timeZone: TZ }).format(new Date(ms));
   const later: Record<string, string> = {}; for (const e of evs) { if (/cancel|noshow|no-show/.test(s(e.st)) || !s(e.cid)) continue; const d = ymd(Number(e.t)); if (d > (later[s(e.cid)] ?? "")) later[s(e.cid)] = d; }
   const have = new Set(fu.map((r) => s(r["Event ID"]))), seen = new Set<string>(), un: Unreported[] = [];
   for (const e of evs.sort((a, b) => Number(a.t) - Number(b.t))) {

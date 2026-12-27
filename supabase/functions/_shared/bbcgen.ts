@@ -270,13 +270,16 @@ async function layoutOne(r: Row) {
   } catch (e) { await lput(k, { h: "", bh: h, err: String((e as Error).message ?? e).slice(0, 160), at: Date.now() }); } // bh: which text failed
 }
 export async function bbcLayoutRun(n = 6) {
-  const rows = await sql`select programme, kind, ord, title, body from ama_os.instr_course where source = ${SRC} order by programme, ord`;
-  const L = await sql`select key, data from ama_os.cache where key like 'bbclay:%'`, have: Record<string, Row> = {}; for (const x of L) have[String(x.key).slice(7)] = x.data as Row;
+  // 27 Dec 2026 (CPU limit): this runs every 5 minutes, so the database gives each text's fingerprint (the same one sha() makes) and whether its
+  // pages are there; the texts and pages themselves (over 7 MB) stay where they are, except the texts about to be laid out.
+  const rows = await sql`select programme, kind, ord, title, left(encode(sha256(convert_to(body, 'UTF8')), 'hex'), 16) as h from ama_os.instr_course where source = ${SRC} order by programme, ord`;
+  const L = await sql`select key, (data - 'pages') || jsonb_build_object('pages', jsonb_typeof(data->'pages') is not distinct from 'array') as data from ama_os.cache where key like 'bbclay:%'`, have: Record<string, Row> = {}; for (const x of L) have[String(x.key).slice(7)] = x.data as Row;
   const todo: Row[] = [];
   for (const r of rows) { const d = have[r.programme + "|" + r.ord]; if (d && d.run && Date.now() - Number(d.run) < 9 * 60000) continue;
-    if (d && d.h && d.h === await sha(String(r.body))) continue; if (d && d.err && Date.now() - Number(d.at) < 10 * 60000) continue;
-    if (d && d.err === "too long" && (!d.bh || d.bh === await sha(String(r.body)))) continue; // 16 Dec 2026 (Tate, API credit): a piece too long to lay out fails the same way every time (each try paid for up to 24,000 tokens): not tried again until its text changes
+    if (d && d.h && d.h === r.h) continue; if (d && d.err && Date.now() - Number(d.at) < 10 * 60000) continue;
+    if (d && d.err === "too long" && (!d.bh || d.bh === r.h)) continue; // 16 Dec 2026 (Tate, API credit): a piece too long to lay out fails the same way every time (each try paid for up to 24,000 tokens): not tried again until its text changes
     todo.push(r); if (todo.length >= Math.min(8, n)) break; }
+  for (const r of [...todo]) { const x = (await sql`select body from ama_os.instr_course where source = ${SRC} and programme = ${String(r.programme)} and ord = ${Number(r.ord)} limit 1`)[0]; if (x) r.body = x.body; else todo.splice(todo.indexOf(r), 1); } // gone since the list was read: nothing to lay out
   for (const r of todo) await lput("bbclay:" + r.programme + "|" + r.ord, { h: "", run: Date.now() });
   await bg(Promise.all(todo.map(layoutOne)));
   return { ok: true, started: todo.length, laidOut: L.filter((x) => (x.data as Row).pages).length, written: rows.length };
