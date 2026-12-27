@@ -49,3 +49,12 @@ export async function phonebookKeyOk(given: string) {
   const want = s((await sql`select value from ama_os.connections where name = 'PHONEBOOK_KEY'`)[0]?.value);
   if (!want || given.length !== want.length) return false; let d = 0; for (let i = 0; i < want.length; i++) d |= want.charCodeAt(i) ^ given.charCodeAt(i); return d === 0;
 }
+/** For Mark or Tate setting up the phone: the phonebook address (made once) and how many contacts it holds. */
+export async function phonebookSetup() {
+  let k = s((await sql`select value from ama_os.connections where name = 'PHONEBOOK_KEY'`)[0]?.value);
+  if (!k) { const b = crypto.getRandomValues(new Uint8Array(24)); k = btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    await sql`insert into ama_os.connections (name, value, set_by) values ('PHONEBOOK_KEY', ${k}, 'AMA OS') on conflict (name) do nothing`;
+    k = s((await sql`select value from ama_os.connections where name = 'PHONEBOOK_KEY'`)[0]?.value); }
+  const pb = await phonebook(), host = (Deno.env.get("SUPABASE_URL") ?? "").replace(/^https?:\/\//, "");
+  return { ok: true, path: host + "/functions/v1/amaos-sync/pb/" + k, count: pb.count, at: pb.at };
+}
