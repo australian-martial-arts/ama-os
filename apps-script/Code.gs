@@ -681,6 +681,7 @@ function runSends_(now, due, dryRun) {
 // ---------------------------------------------------------------- CALENDAR SYNC
 
 function syncCalendars() {
+  if (amaosOwns_('calsync')) return; /* 27 Dec 2026 (Tate): AMA OS keeps the trial calendars */
   const map = JSON.parse(PropertiesService.getScriptProperties().getProperty('CALENDAR_MAP') || '{}');
   if (!Object.keys(map).length) throw new Error('Run setup() first.');
 
@@ -21059,6 +21060,7 @@ function gnSyncInstall() {
   gnSync();
 }
 function gnSync() {
+  if (amaosOwns_('gnsheet')) return; /* 27 Dec 2026 (Tate): AMA OS keeps the grading numbers sheet */
   const lock = LockService.getScriptLock(); if (!lock.tryLock(20000)) return;
   try {
     const ss = SpreadsheetApp.openById(GNUMS.sheetId), tz = CONFIG.timezone, now = new Date();
@@ -24848,7 +24850,7 @@ function amaosWrite_(b) {
   if (b.act === 'eosreply') return amaosEosReply_(who, b); // 8 Dec 2026: end-of-shift check confirmed in AMA OS
   if (b.act === 'wdays') return { ok: true, wd: myWorkDays_({ name: String(b.who || '') }) }; // 7 Dec 2026: the days this person works (roster), for 'days late' in AMA OS
   if (b.act === 'push') { const okTabs = ['Holds', 'Cancellations', 'New members', 'Trial follow-up', REQ.tab, REF.tab, 'Absentees', 'Sales chase', STOCK.tab, STOCK.logTab, PV.tabs.inst[0], PV.tabs.avail[0], PV.tabs.book[0], HEADLV.tab, TRAINREQ.tab, SHIFTOFF.tab, CLOSED.tab, PARTY.tabs.parties, MC.tab, BBCF.tab, STAFFLV.tab, STAFFCFG.extraTab, PAYTILE.logTab, TBOOK.tab, EFCATT.tab, LDG.tab, 'Camp roster', 'Camp roster log', CAMP_CO.tab /* 18 Dec 2026: unpaid camp checkouts for AMA OS */, EVCAL.tab, EVT.cgd.ev, EVT.cgd.pp, EPB.tab, EVT.pno.ev, EVT.pno.pp, PROMOS.handTab, PROMOS.logTab, PROMOS.attTab, PROMOS.joinTab, PROMOS.fuTab, PREP.tab]; if ((b.tabs || []).indexOf(STOCK.tab) > -1 && (b.tabs || []).indexOf(STOCK.logTab) < 0) b.tabs = (b.tabs || []).concat([STOCK.logTab]); (b.tabs || []).forEach(function (t) { if (okTabs.indexOf(t) > -1) { try { amaosSyncTab_(t); } catch (e) { } } else if (t === 'Abs extras') { try { amaosAbsExtras_(); } catch (e) { } } }); return { ok: true }; } // 7 Dec 2026: AMA OS asks for a tab straight after a hub action, so its own lists are current // 7 Dec 2026: AMA OS asks the hub to copy its changes in straight away
-  if (b.act === 'route' && b.body && b.body.kind === 'owns') return { ok: true, flows: ['clock', 'preshift', 'latehu', 'tkskip', 'bbctab'] }; // 27 Dec 2026 (Tate): the newer automations this hub stands down for, checked before AMA OS takes one over
+  if (b.act === 'route' && b.body && b.body.kind === 'owns') return { ok: true, flows: ['clock', 'preshift', 'latehu', 'tkskip', 'bbctab', 'calsync', 'gnsheet'] }; // 27 Dec 2026 (Tate): the newer automations this hub stands down for, checked before AMA OS takes one over
   if (b.act === 'route') {
     /* 27 Nov 2026 (Mark): AMA OS runs hub actions AS the signed-in staff member (matched by mobile on Hub staff, must be Active),
        through the hub's own handler, so the hub's permissions, texts, notes and logs apply exactly as in the hub. Allow-listed kinds only. */

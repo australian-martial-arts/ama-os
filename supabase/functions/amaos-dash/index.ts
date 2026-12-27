@@ -612,6 +612,10 @@ async function refresh(what: string, school: string) {
   if (what.startsWith("clocksim:")) return await (await import("../_shared/clock.ts")).clockPreview(what.slice(9)) as Record<string, unknown>; // 27 Dec 2026: what the Deputy rules would have done that day (changes nothing)
   if (what === "latepreview") return await (await import("../_shared/clock.ts")).lateTick({ preview: true }) as Record<string, unknown>;
   if (what === "feeds") return await (await import("../_shared/feeds.ts")).feedTick() as Record<string, unknown>; // 27 Dec 2026: the four EFC tabs made by AMA OS (compared only, until each is handed over)
+  if (what === "calsync") return await (await import("../_shared/gjobs.ts")).calTick() as Record<string, unknown>; // 27 Dec 2026: trial calendars (only once AMA OS owns them)
+  if (what === "gnsheet") return await (await import("../_shared/gjobs.ts")).gnTick() as Record<string, unknown>; // the grading numbers sheet (only once AMA OS owns it)
+  if (what === "calpreview" || what === "gnpreview") { const G = await import("../_shared/gjobs.ts"), r = await (what === "calpreview" ? G.calPreview() : G.gnTick(true)).catch((e) => ({ ok: false, error: String((e as Error).message ?? e).slice(0, 200) })); // what they would write: counts only, nothing is written
+    await sql`insert into ama_os.cache (key, data, at) values (${what}, ${sql.json(r as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`; return r as Record<string, unknown>; }
   if (what === "feedbuild") return await (await import("../_shared/feeds.ts")).feedBuildTick() as Record<string, unknown>;
   if (what === "tabkeep") return await (await import("../_shared/tabkeep.ts")).keepTick() as Record<string, unknown>; // 27 Dec 2026: the tidying the hub does when it sends a tab (counted only, until each is handed over)
   if (what === "tkskip") return await (await import("../_shared/toolkit.ts")).skipCompare() as Record<string, unknown>; // 27 Dec 2026: AMA OS's skip list next to the Toolkit's (changes nothing)
@@ -1338,7 +1342,7 @@ Deno.serve(async (req) => {
       if (!["mark", "tate"].includes(me.first)) return json({ ok: false, error: "Only Mark or Tate can switch this." });
       const flow = String((b as { flow?: string }).flow ?? ""), on = !!(b as { on?: boolean }).on, AUTO = (await import("../_shared/send.ts")).HUB_FLOWS;
       if (!AUTO[flow]) return json({ ok: false, error: "Unknown flow." });
-      if (on && ["clock", "preshift", "latehu", "tkskip"].includes(flow)) { // 27 Dec 2026: these need new hub code to stand down. Ask the hub first, or both would send.
+      if (on && ["clock", "preshift", "latehu", "tkskip", "calsync", "gnsheet"].includes(flow)) { // 27 Dec 2026: these need new hub code to stand down. Ask the hub first, or both would send.
         const h = await hubCall(String(me.name), await phoneOf(me.email), { kind: "owns" }) as { flows?: string[] };
         if (!(h.flows ?? []).includes(flow)) return json({ ok: false, error: "The hub's code doesn't know how to stand down for this yet. Update the hub first (docs/hub-change-2026-12-27.md)." }); }
       if (flow === "referrals" && on) await sql`insert into ama_os.settings (key, value, set_by, set_at) values ('ref_rewards_from', ${new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date())}, ${me.name}, now()) on conflict (key) do nothing`; // 12 Dec 2026: thank-you texts for referrals from the switch on
@@ -1825,6 +1829,7 @@ Deno.serve(async (req) => {
       if (NATIVE.misc && kind === "caudit") { const r = await classAudit({ name: String(me.name) }, body, tab).catch((e) => String(body.act ?? "") === "add" ? { ok: false, error: "Not saved: " + String((e as Error).message ?? e).slice(0, 120) } : null);
         if (r) return String(body.act ?? "") === "add" ? await wrote(r) : json(r); } // 8 Dec 2026: class audits done by AMA OS
       if (NATIVE.misc && kind === "todo") return json(await todo({ name: String(me.name) }, body, () => hubCall(me.name, String(me.login ?? ""), { kind: "todo", act: "list" }) as Promise<Record<string, unknown>>).catch((e) => ({ ok: false, error: "Not saved: " + String((e as Error).message ?? e).slice(0, 120) }))); // 8 Dec 2026: to-do lists owned by AMA OS
+      if (kind === "docopen") { try { return json(await (await import("../_shared/gjobs.ts")).docOpen({ hubRole }, body, tab)); } catch (e) { console.log("docopen native failed, hub instead: " + String((e as Error).message ?? e).slice(0, 120)); } } // 27 Dec 2026: signed forms opened from Google Drive by AMA OS
       if (NATIVE.misc && kind === "clog") { const op = String(body.op ?? "list"); // 8 Dec 2026: contact log done by AMA OS
         if (op === "add") return await wrote(await contactLog({ name: String(me.name) }, body, tab).catch((e) => ({ ok: false, error: "Not saved: " + String((e as Error).message ?? e).slice(0, 120) })));
         try { return json(await contactLog({ name: String(me.name) }, body, tab)); } catch (e) { console.log("clog native failed, hub instead: " + String((e as Error).message ?? e).slice(0, 120)); } }

@@ -8,7 +8,7 @@ Run `supabase/owner/0201_toolkit_links.sql`. It adds eight functions; no Toolkit
 Club sign-ups need it as soon as the branch is live: until it is run, `bbcalls` gives an error (nothing in AMA OS shows it yet).
 
 ## 2. Hub code (Apps Script editor, then deploy as usual)
-The edits are in `apps-script/Code.gs`, each marked `27 Dec 2026 (Tate)` or using `amaosOwns_('clock' | 'preshift' | 'latehu' | 'tkskip')`:
+The edits are in `apps-script/Code.gs`, each marked `27 Dec 2026 (Tate)` or using `amaosOwns_('clock' | 'preshift' | 'latehu' | 'tkskip' | 'calsync' | 'gnsheet')`:
 
 | Function | Change |
 | --- | --- |
@@ -17,6 +17,8 @@ The edits are in `apps-script/Code.gs`, each marked `27 Dec 2026 (Tate)` or usin
 | `geoTick_` | first line also stops for `'clock'` |
 | `payPreTick_` | first line also stops for `'preshift'` |
 | `lateHuDaily` | first line also stops for `'latehu'` |
+| `syncCalendars` | first line: stop if `amaosOwns_('calsync')` |
+| `gnSync` | first line: stop if `amaosOwns_('gnsheet')` |
 | `amaosWrite_` | before `if (b.act === 'route')`: answer `kind: 'owns'` with the list it stands down for |
 | `amaosOutboxTick` | `BBC sign-ups` is in the hub's own spreadsheet; an add that is already there is skipped |
 
@@ -31,6 +33,8 @@ AMA OS asks the hub before it takes any of these, and refuses if this change isn
 | Shift starts in 30 minutes | Mark's OK. Same words as the hub |
 | Lateness heads-up | refresh `latepreview`. The hub only sends this if its own switch is on; AMA OS sends once this is switched, so check Mark wants it automatic |
 | Recommendations | the join page has to ask AMA OS first (step 4). The family text has the same words but the link is now `ama-os.train-ama.com/join/` |
+| Trial calendars | refresh `calpreview`: most should be "same". Only events the sync made itself are touched |
+| Grading numbers sheet | refresh `gnpreview`: sheet and hub counts should match |
 | Black Belt Club sign-ups | amaos-dash `{act: "tabowner", tab: "BBC sign-ups", owner: "amaos"}` |
 
 ## 4. Addresses to change in GHL
@@ -40,4 +44,4 @@ AMA OS asks the hub before it takes any of these, and refuses if this change isn
 
 ## Still the hub's
 The end-of-shift check (`payEosTick_`), `amaosHoldsPush`, `amaosOutboxTick`, `mydayparts`, the events booking pages (`evpub`, `evbook`, `evref`),
-prep, calendar sync, the grading numbers sheet, backups, video uploads, signed forms and member videos.
+prep, the code backup (stops with the hub; the code is in this repo) and member videos.

@@ -168,10 +168,14 @@ function gnPace(o: any, now: Date, prev: ReturnType<typeof gnPrevCurve>) {
 }
 export async function gnums(first: string) {
   if (!(GNUMS.reviewers.includes(first) || (VIEW.includes(first) && !GNUMS.marketingOnly.includes(first)))) return { ok: false, error: "Grading numbers are for the grading and management team." };
-  const row = (await tab("GNUMS read", "_none"))[0] as Row | undefined; if (!row?.hist) throw new Error("GNUMS read not sent by the hub yet");
-  const S = row as unknown as S, now = new Date(), nice = (x: string) => x ? EEEdMMM(syd(x)) : "";
+  const row = (await (await import("./gjobs.ts")).gnRow()) ?? (await tab("GNUMS read", "_none"))[0] as Row | undefined; if (!row?.hist) throw new Error("GNUMS read not sent by the hub yet"); // 27 Dec 2026: AMA OS's own read once it keeps the sheet
+  return await gnumsBuild(row as unknown as S);
+}
+/** The numbers themselves, from the sheet as read and the Toolkit's report (fetched if not given). */
+export async function gnumsBuild(S: S, given?: Row): Promise<Row> {
+  const now = new Date(), nice = (x: string) => x ? EEEdMMM(syd(x)) : "";
   const out: Row = { ok: true, at: nowText() };
-  const T = await feed(); out.toolkit = T.ok ? { ok: true } : { ok: false, error: T.error };
+  const T = given ? { ok: true, data: given } as { ok: boolean; data?: Row; error?: string } : await feed(); out.toolkit = T.ok ? { ok: true } : { ok: false, error: T.error };
   const D = (T.data ?? {}) as Row, wk = now.getTime() - 7 * 864e5;
   // deno-lint-ignore no-explicit-any
   const grp: Record<string, any> = {}; GNUMS.groups.forEach((gp) => { grp[gp.key] = { key: gp.key, label: gp.label, sub: gp.sub, eligible: 0, invited: 0, booked: 0, week: 0, dates: {}, belts: {}, firstBooking: null }; });

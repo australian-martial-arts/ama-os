@@ -127,13 +127,15 @@ export type Src = { today: string; pulledAt: string; stamp: string; members: Row
   passes: Record<string, { belt: string; date: string; programme: string }> };
 const names = (m: Row) => { const f = s(m["First name"]), l = s(m["Last name"]); if (f || l) return [f, l]; const p = s(m["Student"]).split(/\s+/); return [p[0] ?? "", p.slice(1).join(" ")]; };
 const parents = (m: Row) => { const f = s(m["Parent first"]), l = s(m["Parent last"]); if (f || l) return [f, l]; const p = s(m["Parent"]).split(/\s+/); return [p[0] ?? "", p.slice(1).join(" ")]; };
+/** Mobiles as the hub's sheet has them in these two tabs: 0412 345 678. */
+const mob = (v: unknown) => { const d = s(v).replace(/\D/g, "").replace(/^61(?=4\d{8}$)/, "0"); return /^04\d{8}$/.test(d) ? d.slice(0, 4) + " " + d.slice(4, 7) + " " + d.slice(7) : d || ""; };
 const LIVE = ["School", "Member ID", "Reference", "Student", "Age", "Parent", "Mobile", "Email", "Groups", "Last attended", "Days since", "Classes this month", "Total classes", "Next invoice", "Next amount", "Overdue", "Enrolled on", "Hub hold", "Flags"];
 
 export function buildLive(x: Src): FRow[] {
   return x.members.map((m) => ({ key: s(m["Member ID"]), data: { ...tidy(Object.fromEntries(LIVE.map((k) => [k, m[k]]))), "Pulled at": x.pulledAt } }));
 }
 export function buildParents(x: Src): FRow[] {
-  return x.members.map((m) => { const [f, l] = parents(m); return { key: s(m["Member ID"]), data: tidy({ "School": m["School"], "Member ID": m["Member ID"], "Parent first name": f, "Parent last name": l, "Parent mobile": m["Mobile"], "Parent email": m["Email"] }) }; });
+  return x.members.map((m) => { const [f, l] = parents(m); return { key: s(m["Member ID"]), data: tidy({ "School": m["School"], "Member ID": m["Member ID"], "Parent first name": f, "Parent last name": l, "Parent mobile": mob(m["Mobile"]), "Parent email": m["Email"] }) }; });
 }
 export function buildStudents(x: Src): FRow[] {
   const dob = new Map(x.grades.map((g) => [g.efc_id, g.dob]));
@@ -154,7 +156,7 @@ export function buildGrading(x: Src): FRow[] {
     if (p && p.date > prom && beltInfo(prog, p.belt)) { belt = p.belt; prom = p.date; classes = att.filter((a) => a.ymd > prom).length; }
     const b = beltInfo(prog, belt); if (!b || (prog === "Little Dragon" && !ldReady(dob, x.today))) continue;
     const [f, l] = names(m), o = x.old.grading.get(g.efc_id) ?? {};
-    best.set(g.efc_id, { key: g.efc_id, data: tidy({ "School": m["School"], "Member ID": g.efc_id, "Reference": m["Reference"], "First name": f, "Last name": l, "Age": m["Age"], "DOB": sheetDay(dob) || o["DOB"], "Mobile": m["Mobile"], "Email": m["Email"],
+    best.set(g.efc_id, { key: g.efc_id, data: tidy({ "School": m["School"], "Member ID": g.efc_id, "Reference": m["Reference"], "First name": f, "Last name": l, "Age": m["Age"], "DOB": sheetDay(dob) || o["DOB"], "Mobile": mob(m["Mobile"]), "Email": m["Email"],
       "Programme": prog, "Belt": b.belt, "Rank": b.rank, "Next belt": b.next, "Classes needed": b.need, "Classes since belt": classes, "Promoted": sheetDay(prom), "Weeks at belt": prom ? Math.max(0, Math.floor(gap(x.today, prom) / 7)) : "",
       "Classes last month": habits(att, s(m["School"]), x.today).c30, "Membership per week": x.subs.get(g.efc_id) || o["Membership per week"], "Last attended": sheetDay(m["Last attended"]), "Enrolled on": sheetDay(m["Enrolled on"]), "Pulled at": x.stamp }) });
   }
@@ -188,8 +190,9 @@ async function writeFeed(tab: string, rows: FRow[]) {
 const canGrades = async () => !!(await sql`select to_regprocedure('ama_os.tk_grades()') is not null as y`)[0]?.y;
 /** Everything the four tabs need, and why any of them can't be built yet. */
 async function load() {
-  const { efcMembers } = await import("./reports.ts"), why: Record<string, string> = {}, today = ymdNow(), now = new Date();
-  const M = await efcMembers(), per = new Map<string, number>(); (M?.rows ?? []).forEach((r) => per.set(s(r["School"]), (per.get(s(r["School"])) ?? 0) + 1));
+  const { membersSaved } = await import("./efc.ts"), W1 = await import("./wave1.ts"), why: Record<string, string> = {}, today = ymdNow(), now = new Date();
+  const hold = W1.pauses(await W1.tab("Holds", "Request ID"), [], today).hold; // the hub's own words ("On hold until 9 Jan", "Hold requested (...)"), so the label and the flags match its tab
+  const M = await membersSaved(Object.fromEntries(Object.entries(hold).map(([m, h]) => [m, h.text || "On hold"]))) as { at: string; rows: Row[] } | null, per = new Map<string, number>(); (M?.rows ?? []).forEach((r) => per.set(s(r["School"]), (per.get(s(r["School"])) ?? 0) + 1));
   const stale = !M || Date.now() - new Date(M.at).getTime() > 3 * 36e5, gone = SCHOOLS.filter((x) => !per.get(x));
   if (stale || gone.length) FEEDS.forEach((f) => { why[f] = stale ? "AMA OS's EFC copy is more than 3 hours old" : "no members for " + gone.join(", "); });
   const from = shift(today, -(NEED - 1)), scans = Number((await sql`select count(*)::int n from ama_os.efc_class_scans where ymd >= ${from} and ymd <= ${today}`)[0].n), need = NEED * SCHOOLS.length;
