@@ -1,12 +1,14 @@
 # Hub change and switch-over steps (27 Dec 2026; hub v593 deployed 27 Dec with these edits)
 
-**Repo copy = live v593 (27 Dec):** copied from the live hub with Connections > Google > Copy the hub's code (commit 41dc2dc).
-Edits that were in the copy but never deployed, now only in git history (bring back from the commit if wanted, then deploy):
-- `campedit` (edit a camp booking, 18 Dec, a45a0ef) and `campcomp` (free place, 23 Dec); both also missing from `AMAOS_ROUTE`
-- the camp page for Bianca (`campCanSee_`, 22 Dec); Tate as a camp roster admin (19 Dec); camp days that the sheet turned into a date (23 Dec)
-- private lessons read-only in the hub (`PV.moved`, 10 Dec): **the live hub still lets staff change private lessons**, which AMA OS now runs
+**Next hub deploy (prepared 27 Dec, commit after 41dc2dc):** `apps-script/Code.gs` is live v593 plus the edits that were never deployed:
+- camp: `campedit` and `campcomp` (and in `AMAOS_ROUTE`), the camp page for Bianca (`campCanSee_`), Tate as a camp roster admin,
+  camp days the sheet turned into a date
+- private lessons read-only in the hub (`PV.moved`, 10 Dec): the live hub still lets staff change private lessons, which AMA OS now runs
 - `mhub` and `bbcsignup` in `AMAOS_ROUTE`
-The camp checkouts and their reminder (17-18 Dec) are live.
+- stand-downs added 27 Dec by the other session: `mailin`, `payreport`, `efcbill`, `efcuse` (each does nothing until AMA OS owns that job)
+HubUi.html, CalendarAdmin.gs and appsscript.json are unchanged. Checked: the file parses, and every Toolkit marker is in it.
+How: Connections > Google > Copy the hub's code first. If the "Hub backup" run then shows changes, the hub moved on since v593: stop and
+compare. Otherwise replace the whole of Code.gs in the editor with this file, save, deploy a new version, and press Copy code again.
 
 What this is: AMA OS can now do the hub's Toolkit jobs, the recommendation log, the Deputy clock-on check, the 30-minute shift reminder,
 the lateness heads-up and Black Belt Club sign-ups. **All of it is off, and the hub still does every one.** Switch them one at a time.
