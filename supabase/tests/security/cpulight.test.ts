@@ -43,3 +43,21 @@ Deno.test({ name: "the database's fingerprint of a lesson is the one the course 
     assertEquals((await db`select left(encode(sha256(convert_to(${t}::text, 'UTF8')), 'hex'), 16) as h`)[0].h, js); }
   for (const f of ["bjjgen.ts", "bbcgen.ts"]) assert(Deno.readTextFileSync(new URL(S + f, import.meta.url)).includes("left(encode(sha256(convert_to(body, 'UTF8')), 'hex'), 16) as h"));
 } });
+
+Deno.test({ name: "a page of GHL conversations is saved in one write, the same as one at a time", ...o, fn: async () => {
+  await db.unsafe(`create schema if not exists ama_os; drop table if exists ama_os.sms_threads; create table ama_os.sms_threads (id text primary key, contact_id text not null default '', name text not null default '', phone text not null default '', unread int not null default 0, conv_at timestamptz, status text not null default 'open', updated_at timestamptz);
+    insert into ama_os.sms_threads (id, name, phone, status) values ('c1', 'Kept name', '+61400000001', 'done')`);
+  const { saveConvs } = await import(S + "texts.ts"), t = 1.7982e12;
+  await saveConvs([{ id: "c2", contactId: "k2", fullName: "Two Test", phone: "+61400000002", unreadCount: 3, lastMessageDate: t }, { id: "c1", contactId: "k1", lastMessageDate: t + 1000 }, { id: "", fullName: "No id" },
+    { id: "c3", contactId: "k3", fullName: "Three", lastMessageDate: null }, { id: "c2", contactId: "k2", unreadCount: 0, lastMessageDate: t + 5 }]);
+  const r = await db`select id, contact_id, name, phone, unread, conv_at, status from ama_os.sms_threads order by id`;
+  assertEquals(r.map((x) => [x.id, x.contact_id, x.name, x.phone, x.unread, x.conv_at ? x.conv_at.getTime() : null, x.status]), [["c1", "k1", "Kept name", "+61400000001", 0, t + 1000, "done"], ["c2", "k2", "Two Test", "+61400000002", 0, t + 5, "open"], ["c3", "k3", "Three", "", 0, null, "open"]]);
+  await saveConvs([]);
+} });
+
+Deno.test("the evening report stops being rebuilt only once every text and email has gone", async () => {
+  const { reportsDone } = await import(S + "teamreport.ts"), all = ["sms sent", "email already: sent 7:01 pm"];
+  assert(reportsDone(all, 1)); assert(reportsDone([...all, "sms queued", "email already: failed - x"], 2)); // "already: failed" = its 3 tries are used up
+  assert(!reportsDone(all, 2)); assert(!reportsDone(["sms sent"], 1)); assert(!reportsDone([], 0)); // someone's email couldn't be tried
+  for (const x of ["failed - timeout", "not sent - switched off in Messages", "would send"]) assert(!reportsDone(["sms sent", "email " + x], 1), x);
+});

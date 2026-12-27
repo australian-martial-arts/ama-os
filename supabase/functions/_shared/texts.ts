@@ -39,11 +39,15 @@ async function users(): Promise<Record<string, string>> {
 const convRow = (c: Row) => ({ id: s(c.id), contact_id: s(c.contactId), name: s(c.fullName || c.contactName || c.email || c.phone).slice(0, 120), phone: s(c.phone),
   unread: Number(c.unreadCount) || 0, conv_at: c.lastMessageDate ? new Date(Number(c.lastMessageDate) || s(c.lastMessageDate)) : null });
 
-async function saveConvs(list: Row[]) {
-  for (const c of list) { const r = convRow(c); if (!r.id) continue;
-    await sql`insert into ama_os.sms_threads (id, contact_id, name, phone, unread, conv_at) values (${r.id}, ${r.contact_id}, ${r.name}, ${r.phone}, ${r.unread}, ${r.conv_at})
+/** 27 Dec 2026 (CPU limit): the page of conversations saved in one go (it was a write for each, 100 of them every 20 seconds). In id order, so
+ *  the quick sync and the 2-minute one can't block each other; a conversation listed twice counts once, the later one with any blanks filled in. */
+export async function saveConvs(list: Row[]) {
+  const by = new Map<string, ReturnType<typeof convRow>>();
+  for (const c of list) { const r = convRow(c), was = by.get(r.id); if (!r.id) continue; by.set(r.id, was ? { ...r, name: r.name || was.name, phone: r.phone || was.phone } : r); }
+  const rows = [...by.values()].sort((a, b) => a.id < b.id ? -1 : 1); if (!rows.length) return;
+  await sql`insert into ama_os.sms_threads ${sql(rows as never, "id", "contact_id", "name", "phone", "unread", "conv_at")}
       on conflict (id) do update set contact_id = excluded.contact_id, name = case when excluded.name <> '' then excluded.name else sms_threads.name end,
-      phone = case when excluded.phone <> '' then excluded.phone else sms_threads.phone end, unread = excluded.unread, conv_at = excluded.conv_at, updated_at = now()`; }
+      phone = case when excluded.phone <> '' then excluded.phone else sms_threads.phone end, unread = excluded.unread, conv_at = excluded.conv_at, updated_at = now()`;
 }
 async function convPage(after?: number) {
   const q: Record<string, string | number> = { locationId: LOC, limit: 100, sort: "desc", sortBy: "last_message_date" }; if (after) q.startAfterDate = after;

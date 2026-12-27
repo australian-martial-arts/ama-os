@@ -64,16 +64,21 @@ export async function buildReport() {
 export async function teamReportTick(force = false) {
   if (!(await owns("staffreport"))) return { ok: true, skipped: "the hub sends this" };
   const now = new Date(), h = Number(new Intl.DateTimeFormat("en-AU", { timeZone: TZ, hour: "numeric", hourCycle: "h23" }).format(now)); if (!force && (h < 19 || h >= 21)) return { ok: true, skipped: "7pm" };
-  const B = await buildReport(), day = ymd(now), out: string[] = [];
+  // 27 Dec 2026 (CPU limit): this runs every 5 minutes from 7pm to 9pm, and building the report is heavy. Once today's have all gone it isn't built again.
+  const day = ymd(now); if (!force && (await sql`select 1 from ama_os.cache where key = 'teamreport_done' and data->>'day' = ${day}`).length) return { ok: true, skipped: "sent" };
+  const B = await buildReport(), out: string[] = []; let people = 0;
   const staff = await sql`select name, coalesce(phone, '') as phone from ama_os.staff where lower(split_part(name, ' ', 1)) = any(${ACT.reportTo})`;
   for (const p of staff) {
-    const to = s(p.phone); if (!to) continue; const first = s(p.name).split(" ")[0].toLowerCase();
+    const to = s(p.phone); if (!to) continue; people++; const first = s(p.name).split(" ")[0].toLowerCase();
     out.push("sms " + await deliver("report:" + day + ":" + first, { flow: "staffreport", record: day, kind: "sms", channel: "sms", to, body: B.txt }, () => sendSms(to, B.txt)));
     const cid = await contactByPhone(to).catch(() => ""), c = cid ? ((((await (await import("./ghl.ts")).ghl("/contacts/" + cid).catch(() => null)) as Row | null)?.contact ?? {}) as Row) : {}, email = s(c.email);
     if (cid && email) { const html = B.mail.split("\n").map((l) => l.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/^ {2}/, "&nbsp;&nbsp;&nbsp;&nbsp;")).join("<br>");
       out.push("email " + await deliver("reportmail:" + day + ":" + first, { flow: "staffreport", record: day, kind: "email", channel: "email", to: email, subject: "AMA daily team report - " + B.R.day, body: "AMA daily team report - " + B.R.day }, () => sendEmailHtml(cid, email, "AMA daily team report - " + B.R.day, html, B.mail))); }
   }
+  if (reportsDone(out, people)) await sql`insert into ama_os.cache (key, data, at) values ('teamreport_done', ${sql.json({ day } as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
   return { ok: true, n: out.length, out };
 }
+/** Everyone's text and email has gone (or is finished with). A failed one, one switched off in Messages, or an email whose GHL contact couldn't be read is tried again. */
+export const reportsDone = (out: string[], people: number) => people > 0 && out.length === people * 2 && out.every((x) => /^(sms|email) (already: |sent|queued)/.test(x));
 /** Builds today's report and returns counts only (nothing sent). */
 export async function teamReportPreview() { const B = await buildReport(); return { ok: true, staffWithActions: Object.keys(B.R.by).length, waiting: B.R.waiting.length, team: B.team.length, queues: B.q.length, textLen: B.txt.length, mailLines: B.mail.split("\n").length, err: B.err, partsKeys: B.partsKeys }; }
