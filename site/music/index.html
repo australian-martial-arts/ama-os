@@ -188,6 +188,8 @@
     try { const c = await store();
       for (;;) { const lists = RAW.filter((l) => keep.has(l.id)).sort((a, b) => (b.id === view) - (a.id === view)), t = lists.flatMap(missing).find((x) => !bad.has(x.id)); if (!t || !device) break;
         if (!t.url || Date.now() - urlAt > 11 * 36e5) { if (loading || Date.now() - askAt < 60000) break; askAt = Date.now(); refresh(); break; } // refresh starts this again
+        const twin = t.size && all().find((x) => x.id !== t.id && have.has(x.id) && x.size === t.size && x.id.split('/')[1] === t.id.split('/')[1]); // already here from another playlist: no second download
+        if (twin) { const m = await c.match(K(twin.id)); if (m) { await c.put(K(t.id), m); have.add(t.id); drawTop(); drawNav(); mark(t.id); continue; } }
         try { const r = await fetch(t.url); if (!r.ok) throw new Error('http'); const b = await r.blob(); if (b.size < 1000 || (t.size && b.size !== t.size)) throw new Error('short');
           if (!keep.has(t.id.split('/')[0])) continue; // removed while it was coming down
           await c.put(K(t.id), new Response(b, { headers: { 'content-type': b.type || 'audio/mpeg' } })); have.add(t.id); drawTop(); drawNav(); mark(t.id); }

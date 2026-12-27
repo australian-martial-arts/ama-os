@@ -92,6 +92,50 @@ export async function musUp(b: Row) {
   const j = await r.json().catch(() => ({})) as Row; if (!r.ok) return { ok: false, error: "Could not start the upload: " + s(j.message || j.error).slice(0, 120) };
   return { ok: true, path, url: SB + "/storage/v1" + s(j.url) };
 }
+// 27 Dec 2026 (Tate: "a better way to upload, and faster", "if it's already there it can be in multiple playlists, no point uploading again"):
+// each playlist keeps its own copy of a song, but the copy is made inside the store, so nothing is sent again.
+type Have = { path: string; list: string; key: string; size: number };
+async function library(): Promise<Have[]> {
+  const dirs = (await listDir("p/")).filter((x) => !x.id).map((x) => s(x.name));
+  return (await Promise.all(dirs.map(async (d) => (await listDir("p/" + d + "/")).filter((x) => x.id && AUDIO.test(s(x.name)))
+    .map((x) => ({ path: "p/" + d + "/" + s(x.name), list: d, key: s(x.name), size: Number((x.metadata as Row | null)?.size ?? -1) }))))).flat();
+}
+async function copyTo(from: string, to: string) {
+  const r = await fetch(SB + "/storage/v1/object/copy", { method: "POST", headers: { ...H, "x-upsert": "true" }, body: JSON.stringify({ bucketId: BUCKET, sourceKey: from, destinationKey: to }) }); await r.body?.cancel(); return r.ok; }
+async function each<T, R>(L: T[], n: number, f: (x: T) => Promise<R>) { const out: R[] = new Array(L.length); let i = 0; await Promise.all(Array.from({ length: Math.min(n, L.length) }, async () => { while (i < L.length) { const k = i++; out[k] = await f(L[k]); } })); return out; }
+
+/** Links for up to 40 files at once. Already in this playlist (same name and size): skipped. In another playlist: copied from there. */
+export async function musUps(b: Row) {
+  const id = b.list ? slugOf(s(b.list)) : "", F = (Array.isArray(b.files) ? b.files : []).slice(0, 40) as Row[]; if (!id) return { ok: false, error: "Name the playlist first." };
+  await ensureBucket(); const lib = await library();
+  return { ok: true, files: await each(F, 10, async (f): Promise<Row> => { const n = s(f.name), k = keyOf(n), same = AUDIO.test(n) && Number(f.size) > 0 ? lib.filter((x) => x.key === k && x.size === Number(f.size)) : [];
+    if (same.some((x) => x.list === id) || (same.length && await copyTo(same[0].path, "p/" + id + "/" + k))) return { skip: true };
+    const r = await musUp({ list: id, file: n }) as Row; return r.ok ? { url: r.url } : { error: r.error }; }) };
+}
+/** After a playlist file goes in: any of its songs that are already in another playlist are copied across. */
+export async function musFill(b: Row) {
+  const id = b.list ? slugOf(s(b.list)) : ""; if (!id) return { ok: false, error: "Name the playlist first." };
+  const lib = await library(), mine = new Set(lib.filter((x) => x.list === id).map((x) => x.key)), want = [...new Set(parseM3u(await readText("p/" + id + "/list.m3u8")).tracks.map((t) => t.key))].filter((k) => k && !mine.has(k));
+  const from = want.map((k) => lib.find((x) => x.key === k)).filter((x): x is Have => !!x);
+  return { ok: true, copied: (await each(from, 10, (x) => copyTo(x.path, "p/" + id + "/" + x.key))).filter(Boolean).length };
+}
+/** Adds songs to a playlist's file (so they have proper names and a place in the order) and copies the ones picked from other playlists. */
+export async function musAdd(b: Row) {
+  const id = b.list ? slugOf(s(b.list)) : ""; if (!id) return { ok: false, error: "Name the playlist first." };
+  await ensureBucket(); const lib = await library(), one = (v: unknown) => s(v).replace(/[\r\n]+/g, " ").trim().slice(0, 200);
+  let S = ((Array.isArray(b.songs) ? b.songs : []).slice(0, 1000) as Row[]).map((x) => ({ name: one(x.name), key: x.from ? s(x.from).split("/").pop() ?? "" : keyOf(one(x.name)), from: s(x.from) })).filter((x) => x.key);
+  const pick = S.filter((x) => x.from), mine = new Set(lib.filter((x) => x.list === id).map((x) => x.key));
+  const done = await each(pick, 10, async (x) => { if (mine.has(x.key)) return true; const f = lib.find((y) => y.path === x.from && y.key === x.key); return f ? await copyTo(f.path, "p/" + id + "/" + x.key) : false; });
+  const failed = new Set(pick.filter((_, i) => !done[i]).map((x) => x.key)); S = S.filter((x) => !failed.has(x.key));
+  const was = await readText("p/" + id + "/list.m3u8"); // a file that's there but didn't read must not be written over: that would lose the order
+  if (!was && (await listDir("p/" + id + "/")).some((x) => x.name === "list.m3u8")) return { ok: false, error: "The playlist file didn't open just now. Try again." };
+  const seen = new Set(parseM3u(was).tracks.map((t) => t.key));
+  let t = was ? was.replace(/\s*$/, "\n") : "#EXTM3U\n#EXTPLAYLIST:" + (one(b.list) || id) + "\n" + [...mine].map((k) => k + "\n").join(""); if (!was) for (const k of mine) seen.add(k);
+  for (const x of S) if (!seen.has(x.key)) { seen.add(x.key); t += "#EXTINF:0," + (x.from ? x.name : x.name.replace(/\.[A-Za-z0-9]{2,5}$/, "")) + "\n" + x.key + "\n"; }
+  const r = await fetch(SB + "/storage/v1/object/" + BUCKET + "/p/" + id + "/list.m3u8", { method: "POST", headers: { apikey: SK, Authorization: "Bearer " + SK, "Content-Type": "text/plain", "x-upsert": "true" }, body: t }); await r.body?.cancel();
+  if (!r.ok) return { ok: false, error: "The playlist didn't save. Try again." };
+  return { ok: true, added: pick.length - failed.size, failed: failed.size };
+}
 export async function musDel(b: Row) {
   const paths = ((b.paths ?? []) as unknown[]).map(s).filter((p) => /^p\/[a-z0-9-]+\/[a-z0-9.]+$/.test(p));
   if (b.list) { const id = slugOf(s(b.list)); for (const f of await listDir("p/" + id + "/")) if (f.id) paths.push("p/" + id + "/" + s(f.name)); }
