@@ -1,0 +1,18 @@
+{
+  "id": "/music/",
+  "name": "AMA Music",
+  "short_name": "AMA Music",
+  "description": "AMA's class music. Download a playlist and it plays with no internet.",
+  "start_url": "/music/",
+  "scope": "/music/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#121212",
+  "theme_color": "#121212",
+  "lang": "en-AU",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

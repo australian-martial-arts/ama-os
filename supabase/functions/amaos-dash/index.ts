@@ -1503,6 +1503,7 @@ Deno.serve(async (req) => {
         const V = await import("../_shared/voicemember.ts"), kids = await V.kidsNamed(String(body.mobile ?? ""), String(body.name ?? ""));
         return json({ ok: true, kids: kids.map((k) => ({ first: k.first, school: k.school, groups: k.groups })), next: kids[0] ? (await V.nextClasses(kids[0], () => true))?.slice(0, 8) : null });
       }
+      if (kind === "phonebook" && (me.first === "mark" || me.first === "tate")) return json(await (await import("../_shared/phonebook.ts")).phonebookSetup()); // 27 Dec 2026: Sydenham desk phone's phonebook address
       if (kind === "voicekey" && (me.first === "mark" || me.first === "tate")) { // 16 Dec 2026: the AI receptionist (amaos-voice): its key and URLs, booking on/off, last calls
         if (typeof body.on === "boolean") await sql`insert into ama_os.settings (key, value, set_by) values ('voice_booking', ${body.on ? "on" : "off"}, ${me.name}) on conflict (key) do update set value = excluded.value, set_by = excluded.set_by, set_at = now()`;
         if (typeof body.change === "boolean") await sql`insert into ama_os.settings (key, value, set_by) values ('voice_change', ${body.change ? "on" : "off"}, ${me.name}) on conflict (key) do update set value = excluded.value, set_by = excluded.set_by, set_at = now()`; // moving and cancelling trials by phone

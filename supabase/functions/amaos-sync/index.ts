@@ -22,6 +22,11 @@ function mapRole(name: string, hubRole: string) {
 
 const sameKey = (a: string, b: string) => { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
 Deno.serve(async (req) => {
+  // 27 Dec 2026 (Tate): the Sydenham desk phone (Grandstream GRP2601) downloads its phonebook from .../amaos-sync/pb/<PHONEBOOK_KEY>/phonebook.xml
+  { const m = /\/pb\/([A-Za-z0-9_-]{20,80})\/phonebook\.xml$/.exec(new URL(req.url).pathname);
+    if (m && req.method === "GET") { const P = await import("../_shared/phonebook.ts");
+      if (!(await P.phonebookKeyOk(m[1]))) return new Response("Not found", { status: 404 });
+      const pb = await P.phonebook(); return new Response(pb.xml, { headers: { "content-type": "text/xml; charset=utf-8", "cache-control": "no-store" } }); } }
   if (req.method === "GET" && new URL(req.url).searchParams.get("spotify") === "cb") { const S = await import("../_shared/spotify.ts"); return await S.spCallback(new URL(req.url)); } // 18 Dec 2026: Spotify sends Mark or Tate back here
   if (req.method === "GET" && new URL(req.url).searchParams.get("youtube") === "cb") { const Y = await import("../_shared/youtube.ts"); return await Y.ytCallback(new URL(req.url)); } // 23 Dec 2026: Google sends an admin back here after connecting YouTube (the link is signed)
   if (req.method === "GET" && new URL(req.url).searchParams.get("gmail") === "cb" && /^g[0-9a-z]+\./.test(new URL(req.url).searchParams.get("state") ?? "")) { const GG = await import("../_shared/google.ts"); return await GG.googleCallback(new URL(req.url)); } // 27 Dec 2026: Connect Google (Sheets, Drive, Calendar) comes back to the Gmail return address
