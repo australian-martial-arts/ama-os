@@ -122,6 +122,11 @@ Deno.serve(async (req) => {
       await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${g.staff.name}, ${g.staff.login}, ${g.staff.role}, 'connection-set', ${sql.json({ name })})`;
       return json({ ok: true, ...(await test(name)) });
     }
+    if (act === "google" || act === "googleconnect") { // 27 Dec 2026: Connect Google (info@'s Sheets, Drive and Calendar), pressed once by Mark
+      const GG = await import("../_shared/google.ts");
+      if (act === "google") return json(await GG.googleStatus());
+      if (!["mark", "tate"].includes(g.staff.first)) return json({ ok: false, error: "Mark or Tate connects Google." }, 403);
+      return json(await GG.googleConnectUrl(g.staff.name)); }
     if (act === "spconnect") { // 18 Dec 2026: the Spotify sign-in link (Mark or Tate)
       if (!["mark", "tate"].includes(g.staff.first)) return json({ ok: false, error: "Mark or Tate connects Spotify." }, 403);
       const S = await import("../_shared/spotify.ts"); return json(await S.spConnectUrl(g.staff.name)); }

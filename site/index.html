@@ -1315,6 +1315,19 @@
             api('amaos-conn', { act: 'set', name: n, value: v }).then(function (r) { inp.value = ''; show(r); if (r.ok !== undefined) setTimeout(loadConns, 1500); }); };
           box.querySelector('[data-t]').onclick = function () { out.textContent = 'Testing…'; out.style.color = ''; api('amaos-conn', { act: 'test', name: n }).then(show); };
         });
+        /* 27 Dec 2026 (Mark, via Tate): Connect Google: info@'s Sheets, Drive and Calendar for the jobs moving off the hub. Mark presses it once. */
+        el.querySelector('p.note').insertAdjacentHTML('afterend', '<div class="box" id="ggBox"><h3>Google (Sheets, Drive, Calendar)</h3><p class="note">Checking…</p></div>');
+        var gg = $('ggBox'), ggMsg = (function () { try { var m = new URLSearchParams(location.search).get('gg'); if (m) history.replaceState(history.state, '', location.pathname + location.hash); return m || ''; } catch (e) { return ''; } })();
+        var ggDraw = function (r) {
+          if (!r || !r.ok) { gg.querySelector('.note').textContent = (r && r.error) || 'Couldn\u2019t check.'; return; }
+          var me = String((ME && ME.first) || (DJ && DJ.me && DJ.me.first) || '').toLowerCase(), can = /^(mark|tate)/.test(me);
+          gg.innerHTML = '<h3>Google (Sheets, Drive, Calendar)</h3>' + (ggMsg ? '<p class="msg ' + (/^Connected/.test(ggMsg) ? 'ok' : 'err') + '">' + esc(ggMsg) + '</p>' : '') +
+            '<p class="note">AMA OS uses <b>' + esc(r.box) + '</b>\u2019s Google Sheets, Drive and Calendar for the jobs moving off the hub (the hub\u2019s spreadsheet, signed forms and photos in Drive, the trial calendars). Google sign-in, pressed once. AMA OS never sees the password.</p>' +
+            (r.connected ? '<p class="note" style="margin:6px 0">Connected by ' + esc(r.by) + ', ' + esc(when(r.at)) + '.</p><ul class="note" style="margin:0 0 8px 18px;padding:0">' + (r.checks || []).map(function (c) { return '<li>' + esc(c.name) + ': ' + (c.ok ? '<span style="color:var(--ok)">working</span>' : '<span style="color:var(--err)">' + esc(c.error || 'not working') + '</span>') + '</li>'; }).join('') + '</ul>' : '<p class="note" style="margin:6px 0"><b>Not connected yet.</b></p>') +
+            (can ? '<button class="btn" type="button" id="ggGo" style="width:auto;padding:9px 18px">' + (r.connected ? 'Connect Google again' : 'Connect Google') + '</button> <span class="note" id="ggErr"></span><p class="note" style="margin-top:8px">Sign in as ' + esc(r.box) + ' and tick every box Google shows.</p>' : '<p class="note">Mark connects this.</p>');
+          var b = $('ggGo'); if (b) b.onclick = function () { b.disabled = true; api('amaos-conn', { act: 'googleconnect' }).then(function (x) { if (x && x.ok && x.url) location.href = x.url; else { b.disabled = false; $('ggErr').textContent = (x && x.error) || 'Couldn\u2019t start.'; } }); };
+        };
+        api('amaos-conn', { act: 'google' }).then(ggDraw);
         /* 18 Dec 2026 (Tate): the "is an admin clocked in at Marrickville?" link for GHL workflows (Deputy and Matside) */
         el.insertAdjacentHTML('beforeend', '<div class="box" id="admOn"><h3>Is an admin clocked in? (link for GHL)</h3><p class="note">Loading…</p></div>');
         var ad = $('admOn'), adDraw = function (r) { if (!r || !r.ok) { ad.querySelector('.note').textContent = (r && r.error) || 'Only owners can see this.'; return; }
