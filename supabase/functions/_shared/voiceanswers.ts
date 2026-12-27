@@ -1,6 +1,7 @@
 // 21 Dec 2026 (Tate): Kate learns from what she couldn't answer. From the weekly report, Tate or Mark types an answer once; Mark approves it (one he adds
 // himself counts as approved); from then on Kate gets it with "Find classes" (answers_say). Kept in ama_os.settings 'voice_answers'. Removing keeps the record.
 import { sql } from "./amaos.ts";
+import { type Skip, skipEdit } from "./gapskip.ts";
 type Row = Record<string, unknown>;
 export type Answer = { id: string; q: string; a: string; by: string; at: string; ok_by?: string; ok_at?: string; off?: string };
 const s = (v: unknown) => String(v ?? "").trim(), now = () => new Date().toISOString();
@@ -27,4 +28,13 @@ export async function answersEdit(me: { first: string; name: string }, b: Row) {
     if (!done) return { ok: false, error: "That answer is no longer on the list." };
   }
   return { ok: true, mark: isMark, answers: (await all()).filter((x) => !x.off).sort((x, y) => (x.ok_at ? 1 : 0) - (y.ok_at ? 1 : 0) || y.at.localeCompare(x.at)) };
+}
+/** 27 Dec 2026 (Tate): questions that don't need an answer (gapskip.ts). */
+export async function skips(): Promise<Skip[]> { try { const v = JSON.parse(s((await sql`select value from ama_os.settings where key = 'voice_gaps_skip'`)[0]?.value) || "[]"); return Array.isArray(v) ? v : []; } catch (e) { console.log("gap skips: " + e); return []; } }
+export async function skipSave(me: { name: string }, b: Row) {
+  const done = await sql.begin(async (tx) => { // one change at a time
+    await tx`insert into ama_os.settings (key, value, set_by) values ('voice_gaps_skip', '[]', ${me.name}) on conflict (key) do nothing`;
+    const list = skipEdit(JSON.parse(s((await tx`select value from ama_os.settings where key = 'voice_gaps_skip' for update`)[0]?.value) || "[]") as Skip[], b, me.name, now()); if (!list) return false;
+    await tx`update ama_os.settings set value = ${JSON.stringify(list)}, set_by = ${me.name}, set_at = now() where key = 'voice_gaps_skip'`; return true; });
+  return done ? { ok: true } : { ok: false, error: "That question is no longer on the list. Reload the page." };
 }
