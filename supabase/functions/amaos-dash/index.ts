@@ -14,6 +14,7 @@ import { canEdit, EDITABLE, editFree, editOn, editSet, hubWriteScreens, nativeWr
 import { ghlConnected, ghlMediaList, ghlProbe, lastMessages, trialsFromGhl } from "../_shared/ghl.ts";
 import { membersSaved, pullSchool, SCHOOLS as EFC_SCHOOLS } from "../_shared/efc.ts";
 import { sha256 } from "../_shared/amaos.ts";
+import { HUB_EXEC, hubCall, hubSave, isBgJob } from "../_shared/hubcall.ts";
 import { holdAction, holdList } from "../_shared/holds.ts";
 import { cancelAction, cancelFastTrack, newMemberAction, trialCheckSave } from "../_shared/native.ts";
 import { absentList, cancelList, chaseList, stockItem, stockList, stockMove, cancelSent, newMemberList, referralList, requestAction, requestAdd, requestList, tab, day } from "../_shared/wave1.ts";
@@ -126,12 +127,6 @@ const HUB_LOOKUP_KINDS = new Set(["holdefc", "holdinv", "holdstats", "tidytext",
 const READ_KINDS = new Set(["myday", "mywork", "approvals", "nmlist", "abslist", "chaselist", "cxlist", "cxsent", "followups", "holdlist", "reqlist", "replylist", "reflist", "stocklist", "pvlist", "printreq", "hubreq", "check", "shifts", "failpay", "absvideo", "liveatt", "partyhub", "camphub", "links", "ihub", "epblist", "payroster", "payweek", "payleave", "paycover", "paystaff", "gradelist", "efcchecks", "efclive", "efcuse", "trialopts", "todo", "upcoming", "stars", "staff", "ppf", "skills", "myavail", "evcal", "mgmt", "mgmtpeople", "ytd", "retention", "moves", "upd"]); // screens that only read (SWR.READ in site/index.html)
 const hubKey = (first: string, body: Record<string, unknown>) => "hub:" + first + ":" + String(body.kind) + ["act", "loc", "school", "date", "from", "days", "mon"].filter((k) => body[k] != null && body[k] !== "").map((k) => ":" + String(body[k])).join("");
 const phoneOf = async (email: unknown) => String((await sql`select coalesce(phone, '') as p from ama_os.staff where email = ${String(email)}`)[0]?.p ?? "");
-async function hubCall(who: string, mobile: string, body: Record<string, unknown>) {
-  const key = Deno.env.get("AMAOS_SYNC_KEY") ?? ""; if (!key) return { ok: false, error: "AMA OS can't reach the hub yet (no sync key)." } as Record<string, unknown>;
-  const r = await fetch(HUB_EXEC, { method: "POST", headers: { "content-type": "application/json" }, redirect: "follow",
-    body: JSON.stringify({ kind: "amaoswrite", key, who, act: "route", mobile, body }), signal: AbortSignal.timeout(100000) }).catch(() => new Response(JSON.stringify({ ok: false, error: "The hub took too long to answer. Try again." }), { status: 504 }));
-  return await r.json().catch(() => ({ ok: false, error: "The hub didn't answer properly (" + r.status + ")." })) as Record<string, unknown>;
-}
 /** 7 Dec 2026: ask the hub to copy AMA OS changes into its sheets now (it also does every 5 minutes). */
 /** 8 Dec 2026: My work built by AMA OS. Queues come from AMA OS's own My Day (the saved parts, newest of anyone's if this person has none). */
 async function myworkNative(me: { name: string; first: string; login?: string }, hubRole: string, approvals: () => Promise<Record<string, unknown>[]>) {
@@ -182,10 +177,6 @@ async function hubCallAct(who: string, b: Record<string, unknown>) {
 /** 8 Dec 2026: a list opened on its own screen is also saved as My Day's copy (My Day reads the GHL-heavy lists from these). */
 let REPLY_RUN: Promise<Record<string, unknown>> | null = null; // 15 Dec 2026: one Waiting-on-us build at a time
 async function mydaySave(n: string, r: Record<string, unknown>) { if (r && r.ok !== false) await sql`insert into ama_os.cache (key, data, at) values (${"myday_" + n}, ${sql.json(r as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`.catch(() => {}); return r; }
-async function hubSave(ck: string, data: Record<string, unknown>) {
-  await sql`insert into ama_os.cache (key, data, at) values (${ck}, ${sql.json(data as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
-}
-const HUB_EXEC = "https://script.google.com/macros/s/AKfycby0ZH6268IMypMEv7gjQFRdBxZ0L1jxe7LB780wEya8XRjiOAKf4pbO6MOFOrJVO35J/exec";
 // 8 Dec 2026 (Tate): who sees money (pay) and management (mgmt) is now in ama_os.permissions (was the MONEY and MGMT name lists)
 const SCHOOLS = ["Marrickville", "Concord", "Sydenham", "Auburn", "Sylvania"];
 type Row = Record<string, unknown>;
@@ -418,22 +409,7 @@ async function refresh(what: string, school: string) {
     try { const BB = await import("../_shared/bbcgen.ts"); const r = await BB.bbcTick(); if (r) console.log("bbc course: started " + r.started.length + ", " + r.done + "/" + r.total + " done"); } catch (e) { console.log("bbcgen " + String(e).slice(0, 200)); } // 15 Dec 2026: Black Belt Club and Masters Club courses being written // 14 Dec 2026: BJJ courses being written
     try { const BG = await import("../_shared/bjjgen.ts"); const r = await BG.bjjTick(); if (r) console.log("bjj course: started " + r.started.length + ", " + r.done + "/" + r.total + " done"); } catch (e) { console.log("bjjgen " + String(e).slice(0, 200)); }
     return { ok: true, bg: true }; }
-  if (what === "bgjobs") { // 15 Dec 2026: background builders (BJJ and BBC courses, watchdog, My Day warm-up, scorecard, coach numbers), one after another
-    // 15 Dec 2026: My Day first (staff wait on it), the course writers last (they can use the rest of the time)
-    // 27 Dec 2026 (CPU limit): started by its own timer (amaosbgjobs), away from the email run; that run starts it only if the timer hasn't
-    await sql`insert into ama_os.cache (key, data, at) values ('bgjobs_at', '{}'::jsonb, now()) on conflict (key) do update set at = now()`.catch(() => {});
-    try { const hr = Number(new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", hour: "numeric", hourCycle: "h23" }).format(new Date())); // 15 Dec 2026 (Mark: "it should be instant"): My Day's shared lists kept fresh in business hours, so nobody waits for them
-      if (hr >= 6 && hr < 21 && !(await sql`select 1 from ama_os.cache where key = 'mdwarm' and at > now() - interval '4 minutes'`).length) { await sql`insert into ama_os.cache (key, data, at) values ('mdwarm', '{}'::jsonb, now()) on conflict (key) do update set at = now()`; const MD = await import("../_shared/myday.ts"); const t = Date.now(); await MD.mydayQueues({} as never); console.log("myday lists warmed " + (Date.now() - t) + "ms");
-        const mk0 = (await sql`select name, coalesce(phone, '') as mobile from ama_os.staff where lower(split_part(name, ' ', 1)) = 'mark' and active limit 1`)[0]; // 15 Dec 2026: the shared hub part of My Day
-        if (mk0) { const p = await (await import("../_shared/mdparts.ts")).partsShared(() => hubCall(String(mk0.name), String(mk0.mobile), { kind: "mydayparts" }).catch(() => null) as Promise<Record<string, unknown> | null>); // 27 Dec 2026: AMA OS's own once switched, compared until then
-          if (p?.ok) await hubSave("mydayparts:all", p); } } } catch (e) { console.log("mdwarm " + String(e).slice(0, 160)); }
-    try { if (!(await sql`select 1 from ama_os.cache where key = 'watchdog' and at > now() - interval '9 minutes'`).length) { const WD = await import("../_shared/watchdog.ts"); console.log("watchdog: " + JSON.stringify(await WD.watchScan()).slice(0, 300)); } } catch (e) { console.log("watchdog " + String(e).slice(0, 200)); } // 15 Dec 2026: every 10 minutes
-    try { await sql`select ama_os.refresh_call('staffnums')`; } catch (e) { console.log("staffnums start " + String(e).slice(0, 160)); }
-    return { ok: true, bg: true }; }
-  if (what === "staffnums") { // 27 Dec 2026 (CPU limit): the scorecard and the coach's 4-week numbers in their own run, after the background jobs
-    try { if (!(await sql`select 1 from ama_os.cache where key = 'kpiboard_all' and at > now() - interval '25 minutes'`).length) { const K = await import("../_shared/kpi.ts"); const x = await K.kpiBoard(); await sql`insert into ama_os.cache (key, data, at) values ('kpiboard_all', ${sql.json(x as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`; } } catch (e) { console.log("kpiboard " + String(e).slice(0, 160)); } // 15 Dec 2026: the My Day coach reads this kept copy
-    try { const CO = await import("../_shared/coach.ts"); const n = await CO.coachPrep(2); if (n) console.log("coach 4-week numbers built for " + n); } catch (e) { console.log("coachprep " + String(e).slice(0, 160)); }
-    return { ok: true, bg: true }; }
+  if (isBgJob(what)) return await (await import("../_shared/bgjobs.ts")).bgRun(what); // 27 Dec 2026 (CPU limit): the timers run these in amaos-bg; here only when asked for by hand
   if (what === "efc") return await pullSchool(EFC_SCHOOLS.includes(school) ? school : "Marrickville");
   if (what === "hubwarm") {
     // 27 Nov 2026 (Mark: "far too slow to load"): keeps EVERY screen of each preview person ready, so it opens at once (7am to 9pm).
@@ -515,13 +491,6 @@ async function refresh(what: string, school: string) {
     const X = await import("../_shared/xmasroster.ts"), v = await X.xrView(), kind = (t: string) => t.replace(/[A-Z][a-z]+(?: [A-Z][a-z]+)?(?='s| is| [0-9])/g, "<name>").replace(/\d{1,2}(:\d{2})?(am|pm)/g, "<t>").slice(0, 70);
     return { ok: true, availRead: v.availRead, uaTypes: v.uaTypes, uaSample: (v as Record<string, unknown>).uaSample, uaStats: (v as Record<string, unknown>).uaStats, uaInfo: (v as Record<string, unknown>).uaInfo, avail: v.days.map((d) => d.date.slice(5) + ":" + JSON.stringify(((d as { avail?: { st: string }[] }).avail ?? []).reduce((o: Record<string, number>, x) => { o[x.st] = (o[x.st] || 0) + 1; return o; }, {}))).join(" "), people: v.people.length, units: v.units.map((u) => u.school + "/" + u.name + "=" + u.role), days: v.days.map((d) => d.date + " " + (d.closed ? "closed" : (d.schools as Record<string, unknown>[]).map((x) => {
       const f = x.flags as { lvl: string; t: string }[]; return String(x.school).slice(0, 4) + " cls" + (x.classes as unknown[]).length + " sh" + (x.shifts as unknown[]).length + " ms" + (x.msOnly as unknown[]).length + " exp" + x.expected + " " + JSON.stringify(x.checks) + " flags[" + f.map((y) => y.lvl[0] + ":" + kind(y.t)).join(" | ") + "]"; }).join(" ; "))) };
-  }
-  if (what.startsWith("w3check")) { // 14 Dec 2026: wave 3 side-by-side checks, as Mark (also hourly from the scheduled refresh)
-    const mk = (await sql`select name, coalesce(phone, '') as mobile, coalesce(hub_role, '') as hub_role from ama_os.staff where lower(split_part(name, ' ', 1)) = 'mark' limit 1`)[0];
-    if (!mk) return { ok: false };
-    const W = await import("../_shared/wave3.ts");
-    const r3 = { ok: true, log: await W.w3Check((b: Record<string, unknown>) => hubCall(String(mk.name), String(mk.mobile), b), { name: String(mk.name), first: "mark", hubRole: String(mk.hub_role) }, what.split(":")[1] || undefined, what.split(":")[2] === "dev") };
-    if (what === "w3check") console.log("wave3 check: " + JSON.stringify(r3).slice(0, 400)); return r3;
   }
   if (what.startsWith("campfind:")) { const W1 = await import("../_shared/wave1.ts"), ids = what.slice(9).split(","), [bk, co] = await Promise.all([W1.tab("Camp bookings", "Booking ID").catch(() => []), W1.tab("Camp checkouts", "Booking ID").catch(() => [])]) as Record<string, unknown>[][]; // 21 Dec 2026: statuses only
     return { ok: true, bookings: bk.length, checkouts: co.length, lastBooking: bk.map((r) => String(r["Booking ID"] ?? "")).filter((x) => /^HC12(19|2)/.test(x)).length, ids: ids.map((id) => ({ id, inBookings: bk.filter((r) => String(r["Booking ID"]) === id).map((r) => String(r["Status"] ?? "") + " / days " + String(r["Days"] ?? "").split(",").length + " / today " + /2026-12-21|21 Dec|21\/12/.test(String(r["Days"] ?? "")) + " / week " + String(r["Days"] ?? "").split(",").filter((d) => /2026-12-2[1-3]|2[1-3] Dec/.test(d)).length), inCheckouts: co.filter((r) => String(r["Booking ID"]) === id).map((r) => String(r["Status"] ?? "")) })) }; }
