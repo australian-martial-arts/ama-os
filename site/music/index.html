@@ -25,6 +25,7 @@
   :root{--bg:#121312;--panel:#1a1b1a;--panel2:#262826;--line:rgba(240,241,238,.09);--fg:#f0f1ee;--sub:#abaea9;--mut:#8b8f89;--acc:#4fc878;--err:#ff9a8a;--ease:cubic-bezier(.22,1,.36,1);color-scheme:dark}
   *{box-sizing:border-box} [hidden]{display:none!important}
   html,body{height:100%} body{margin:0;background:var(--bg);color:var(--fg);font:400 16px/1.4 Archivo,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+  html,body,body :not(input){touch-action:manipulation} /* Tate: no double tap to zoom (scrolling and pinching still work) */
   button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation} button:disabled{opacity:.4;cursor:default}
   :focus-visible{outline:2px solid var(--fg);outline-offset:2px} svg{display:block;width:24px;height:24px;flex:none}
   .cut{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -326,6 +327,7 @@
     const nx = t && loop !== 'one' ? byId(step(1, loop === 'all')) : null; const nid = nx && nx.id !== P.id ? nx.id : ''; $('nx').textContent = nid ? 'Next: ' + name(nx).m : ''; $('ol').querySelectorAll('.q').forEach((b) => b.classList.toggle('on', b.dataset.q === nid)); if ($('pAll')) $('pAll').innerHTML = shuf ? IC.shuf + 'Shuffle' : IC.play + 'Play all'; $('pp').innerHTML = on ? IC.pause : IC.play; $('pp').setAttribute('aria-label', on ? 'Pause' : 'Play');
     $('shuf').className = 'tg' + (shuf ? ' on' : ''); $('shuf').setAttribute('aria-pressed', String(shuf)); $('loop').className = 'tg' + (loop !== 'off' ? ' on' : ''); $('loop').innerHTML = IC.loop + (loop === 'one' ? '<i>1</i>' : ''); $('loop').setAttribute('aria-label', { all: 'Repeat: whole playlist', one: 'Repeat: this song', off: 'Repeat: off' }[loop]);
     if ('mediaSession' in navigator) navigator.mediaSession.playbackState = !t ? 'none' : on ? 'playing' : 'paused'; }
+  document.addEventListener('dblclick', (e) => { if (!/INPUT|SELECT/.test(e.target.tagName)) e.preventDefault(); }, { passive: false }); // older iPads zoom on this instead
   $('art').innerHTML = LOGO; $('shuf').innerHTML = IC.shuf; $('prev').innerHTML = IC.prev; $('next').innerHTML = IC.next;
   $('pp').onclick = toggle; $('next').onclick = () => go(1); $('prev').onclick = () => go(-1);
   $('shuf').onclick = () => { shuf = !shuf; LS.set('Shuf', shuf); order(P.id); drawPlayer(); if (!AU.paused) ready(); };
