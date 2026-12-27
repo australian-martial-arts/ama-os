@@ -1,4 +1,10 @@
-# Hub change and switch-over steps (27 Dec 2026, NOT deployed yet)
+# Hub change and switch-over steps (27 Dec 2026; hub v593 deployed 27 Dec with these edits)
+
+**Repo copy vs live (27 Dec, Tate):** v593 was deployed with the 27 Dec edits only; Tate says the 17-18 Dec camp edits in
+`apps-script/Code.gs` (commits 57e6a9a, a45a0ef, 58fb098, a619fc8, 8a3539b) were never deployed. But the live hub pushes a
+"Camp checkouts" tab (23 rows, with Reminded and the statuses checkout / booked / not paid - closed), which only that code makes,
+so some of it may be live. The last backup in `ama_os.hub_backup` is v574 (8 Dec). Until a v593 backup is in the repo, don't
+deploy from this copy: compare with the live editor first.
 
 What this is: AMA OS can now do the hub's Toolkit jobs, the recommendation log, the Deputy clock-on check, the 30-minute shift reminder,
 the lateness heads-up and Black Belt Club sign-ups. **All of it is off, and the hub still does every one.** Switch them one at a time.
