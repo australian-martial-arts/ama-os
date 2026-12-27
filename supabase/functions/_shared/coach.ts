@@ -3,6 +3,7 @@
 // today and over the last 4 weeks (against the team), their latest one-on-one (the parts they can see, never the private notes) and the
 // AMA Playbook, then picks the 3 to 5 things that matter most, why, and one thing to grow in. Made twice a day per person and kept, so
 // My Day opens instantly. Preview on Mark's and Tate's logins first (COACH_LIVE); Mark opens it to everyone.
+import { dtf } from "./au.ts";
 import { sql } from "./amaos.ts";
 import { key } from "./keys.ts";
 import { claudeFetch } from "./claude.ts";
@@ -13,8 +14,8 @@ export const COACH_LIVE = { all: true, who: ["mark", "tate"] }; // 15 Dec 2026 (
 export const coachCan = (first: string) => COACH_LIVE.all || COACH_LIVE.who.includes(first.toLowerCase());
 const MODEL = "claude-sonnet-5-5";
 const TZ = "Australia/Sydney";
-const ymdOf = (t: number) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date(t));
-const hourNow = () => Number(new Intl.DateTimeFormat("en-AU", { timeZone: TZ, hour: "numeric", hourCycle: "h23" }).format(new Date()));
+const ymdOf = (t: number) => dtf("en-CA", { timeZone: TZ }).format(new Date(t));
+const hourNow = () => Number(dtf("en-AU", { timeZone: TZ, hour: "numeric", hourCycle: "h23" }).format(new Date()));
 
 async function ai(system: string, user: string) {
   const k = await key("ANTHROPIC_API_KEY"); if (!k) throw new Error("No AI key set up.");

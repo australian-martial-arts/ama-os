@@ -37,7 +37,8 @@ async function known() {
     return { M, E };
   });
 }
-async function who(phone: unknown, email: unknown) { const K = await known(); return K.M[m9(phone)] || K.E[em(email)] || ""; }
+/** Looks people up in one copy of known() (27 Dec 2026: it was read and unpacked again for every conversation, which used up CPU time). */
+async function whoIs() { const K = await known(); return (phone: unknown, email: unknown) => K.M[m9(phone)] || K.E[em(email)] || ""; }
 
 async function claude(system: string, user: string, max = 4000) {
   const k = await secretKey("ANTHROPIC_API_KEY"); if (!k) throw new Error("No AI key.");
@@ -61,9 +62,9 @@ The LATEST line is the newest message in full; earlier lines may say "text not s
 async function waiting() {
   const r = await ghl("/conversations/search", { locationId: LOC, limit: 100, sortBy: "last_message_date", sort: "desc", lastMessageDirection: "inbound" }) as { conversations?: Row[] };
   const now = Date.now(), cs = (r.conversations ?? []).filter((c) => { const t = Number(c.lastMessageDate) || 0; return t > now - 14 * 864e5 && t < now - 15 * 60000 && s(c.lastMessageDirection || "inbound") === "inbound"; });
-  const prev = ((await sql`select data from ama_os.cache where key = 'wd_triage2'`)[0]?.data ?? {}) as Record<string, Row>, out: Row[] = [], todo: Row[] = [];
+  const prev = ((await sql`select data from ama_os.cache where key = 'wd_triage2'`)[0]?.data ?? {}) as Record<string, Row>, out: Row[] = [], todo: Row[] = [], who = await whoIs();
   for (const c of cs.slice(0, 80)) {
-    const id = s(c.id), at = Number(c.lastMessageDate) || 0, fam = await who(c.phone, c.email);
+    const id = s(c.id), at = Number(c.lastMessageDate) || 0, fam = who(c.phone, c.email);
     if (fam === "staff") continue;
     const item: Row = { id, cid: s(c.contactId), name: s(c.fullName || c.contactName || c.phone || c.email), phone: s(c.phone), email: s(c.email), at, type: s(c.lastMessageType).replace("TYPE_", "").toLowerCase(), last: s(c.lastMessageBody).slice(0, 400), family: fam, unread: Number(c.unreadCount) || 0 };
     const p = prev[id]; if (p && Number(p.at) === at) Object.assign(item, { needs: p.needs, kind: p.kind, why: p.why, action: p.action, reply: p.reply }); else todo.push(item);
@@ -92,9 +93,9 @@ async function waiting() {
 async function wrongPeople() {
   const end = new Date(), start = new Date(Date.now() - 16 * 864e5), ymd = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(d);
   const r = await ghl("/forms/submissions", { locationId: LOC, formId: SEQ.enquiry.form, startAt: ymd(start), endAt: ymd(end), limit: 100 }) as { submissions?: Row[] };
-  const stopped = ((await sql`select data from ama_os.cache where key = 'wd_stopped'`)[0]?.data ?? {}) as Record<string, Row>, out: Row[] = [];
+  const stopped = ((await sql`select data from ama_os.cache where key = 'wd_stopped'`)[0]?.data ?? {}) as Record<string, Row>, out: Row[] = [], who = await whoIs();
   for (const x of r.submissions ?? []) {
-    const o = (x.others ?? {}) as Row, phone = x.phone ?? o.phone, email = x.email ?? o.email, fam = await who(phone, email);
+    const o = (x.others ?? {}) as Row, phone = x.phone ?? o.phone, email = x.email ?? o.email, fam = who(phone, email);
     const consent = Object.entries(o).find(([k]) => /marketing/i.test(k))?.[1];
     const noMkt = /no/i.test(s(consent));
     if (!fam && !noMkt) continue;

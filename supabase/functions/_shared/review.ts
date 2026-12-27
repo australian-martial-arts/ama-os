@@ -1,6 +1,7 @@
 // 10 Dec 2026 (Mark): one-button staff review pack for managers. Everything AMA OS and the hub record against a staff member's
 // name over a chosen period: sales, trials, calls, retention, admin work, and their Deputy shifts against the roster.
 // Counts only (no family contact details leave the server). Each number also shows the team total, so it reads in context.
+import { dtf } from "./au.ts";
 import { sql } from "./amaos.ts";
 import { dep, depAll } from "./deputy.ts";
 
@@ -32,7 +33,7 @@ const TABS = [...new Set(M.map((m) => m[2]).concat(["Shift changes", "EFC live"]
 export function ymd(v: unknown): string {
   const t = s(v).trim(); let m = t.match(/^(\d{4})-(\d{2})-(\d{2})/); if (m && !/T/.test(t)) return m[0];
   m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); if (m) return m[3] + "-" + m[2].padStart(2, "0") + "-" + m[1].padStart(2, "0");
-  const d = new Date(t); return isNaN(d.getTime()) ? "" : new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(d);
+  const d = new Date(t); return isNaN(d.getTime()) ? "" : dtf("en-CA", { timeZone: "Australia/Sydney" }).format(d);
 }
 export const firstOf = (v: unknown) => s(v).trim().split(/[\s,/(]+/)[0].toLowerCase();
 

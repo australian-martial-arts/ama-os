@@ -2,6 +2,7 @@
 // Each one goes live on its own only after AMA OS's answer matches the hub's answer, checked side by side as Mark (w3Check, run by the
 // scheduled refresh). While they differ, or if the native read fails, the hub keeps doing it. The check stores only where the answers
 // differ (the path and the kind of value), never the values themselves. Anything that texts or emails stays with the hub.
+import { dtf } from "./au.ts";
 import { sql } from "./amaos.ts";
 import { absentList, ABSC } from "./wave1.ts";
 import { promoRead } from "./promos.ts";
@@ -32,7 +33,7 @@ import { tab } from "./wave1.ts";
 const LDG = { day: "Thu 10 Dec 2026, 3:45pm at Marrickville (all schools)", approvers: ["mark", "sarah", "hakan"], orderers: ["busra", "mark"], belts: ["Yellow", "Orange", "Going for master belt", "Other colour"] };
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 /** A hub date cell as the hub shows it with 'd MMM' (a date cell), or the text as it is. */
-export const dMMM = (v: unknown) => { const t = s(v); if (!ISO.test(t)) return t; const d = new Date(t); return isNaN(d.getTime()) ? t : new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", day: "numeric", month: "short" }).format(d).replace(/\.$/, ""); };
+export const dMMM = (v: unknown) => { const t = s(v); if (!ISO.test(t)) return t; const d = new Date(t); return isNaN(d.getTime()) ? t : dtf("en-AU", { timeZone: "Australia/Sydney", day: "numeric", month: "short" }).format(d).replace(/\.$/, ""); };
 export async function ldgList(me: Me) {
   const first = me.name.trim().split(" ")[0].toLowerCase(), rows = await tab("LD grading", "ID");
   return { ok: true, day: LDG.day, canApprove: LDG.approvers.includes(first), canOrder: LDG.orderers.includes(first), belts: LDG.belts,
@@ -64,17 +65,17 @@ const CAMP = { live: true, textsOn: false, coordinator: "Hakan", rosterAdmins: [
   themes: { 1: { name: "Bo Staff Day", heroes: ["Bo staff", "Dodgeball", "Floor is lava and indoor ball games"] }, 2: { name: "Nunchuck Day", heroes: ["Single and double nunchucks", "Flying side kick challenges", "Trampolines and dodgeball"] }, 3: { name: "Kama and Nerf Wars Day", heroes: ["Kamas", "Nerf wars", "Tumble track flips and tricks", "Handstands and handstand walking"] }, 4: { name: "Sword and Board Breaking Day", heroes: ["Swords", "Board breaking", "Dodgeball"] }, 5: { name: "Superhero and Nerf Wars Day", heroes: ["Superhero outfit day", "Nerf wars", "All weapons"] } } as Record<number, { name: string; heroes: string[] }>,
   runSheet: [["8:30", "Staff set up"], ["9:00", "Arrival, free play, make friends"], ["9:15", "Welcome and rules"], ["9:30", "Obstacle course / Olympics"], ["10:00", "Theme activity 1: the first of the day's headline activities (see Daily themes)"], ["10:30", "Morning tea and movie"], ["11:15", "Game"], ["12:00", "Theme activity 2: the second headline activity"], ["1:00", "Lunch and movie"], ["1:45", "Theme activity 3: the third headline activity"], ["2:15", "Game / challenge"], ["2:45", "Prepare showcase"], ["2:55", "Parent showcase / performance"], ["3:00", "Pickup"]] };
 const TZ = "Australia/Sydney";
-const fmtT = (v: unknown, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-AU", { timeZone: TZ, ...o }).format(new Date(s(v)));
+const fmtT = (v: unknown, o: Intl.DateTimeFormatOptions) => dtf("en-AU", { timeZone: TZ, ...o }).format(new Date(s(v)));
 const day10 = (v: unknown) => s(v).slice(0, 10);
-const atLog = (v: unknown) => { const t = s(v); if (!ISO.test(t)) return t; const d = new Date(t); const p = new Intl.DateTimeFormat("en-AU", { timeZone: TZ, day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }).formatToParts(d); const g = (k: string) => p.find((x) => x.type === k)?.value ?? "";
+const atLog = (v: unknown) => { const t = s(v); if (!ISO.test(t)) return t; const d = new Date(t); const p = dtf("en-AU", { timeZone: TZ, day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }).formatToParts(d); const g = (k: string) => p.find((x) => x.type === k)?.value ?? "";
   return g("day") + " " + g("month").replace(/\.$/, "") + " " + g("hour") + ":" + g("minute") + " " + g("dayPeriod").toUpperCase(); }; // hub 'd MMM h:mm a'
 /** The open camp days from a date on, as yyyy-mm-dd (for a booking link with the days already picked). */
 export const campOpen = (rows: Row[], from: string) => { const open = campForCallers(rows, from).open_days; return campDays().map((d) => s(d.date)).filter((d) => d >= from && open.includes(campLong(d))); };
-const campLong = (d: string) => new Intl.DateTimeFormat("en-AU", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(new Date(d + "T12:00:00Z")).replace(",", "");
+const campLong = (d: string) => dtf("en-AU", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(new Date(d + "T12:00:00Z")).replace(",", "");
 /** 17 Dec 2026 (Tate): what the AI receptionist can tell a parent about camp: the days left (full ones apart), each weekday's theme, and the day itself. */
 export function campForCallers(rows: Row[], from: string) {
   const taken: Record<string, number> = {}; rows.filter((r) => /^paid/i.test(s(r["Status"]))).forEach((r) => s(r["Days"]).split(",").map((x) => x.trim().slice(0, 10)).filter(Boolean).forEach((d) => { taken[d] = (taken[d] || 0) + 1; }));
-  const L = (d: string) => new Intl.DateTimeFormat("en-AU", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(new Date(d + "T12:00:00Z")).replace(",", "");
+  const L = (d: string) => dtf("en-AU", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(new Date(d + "T12:00:00Z")).replace(",", "");
   const left = campDays().map((d) => s(d.date)).filter((d) => d >= from), N = ["", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays"];
   return { only_at: CAMP.school, hours: CAMP.hours, open_days: left.filter((d) => (taken[d] || 0) < CAMP.cap).map(L), full_days: left.filter((d) => (taken[d] || 0) >= CAMP.cap).map(L),
     themes: Object.entries(CAMP.themes).map(([k, t]) => N[+k] + ": " + t.name + " (" + t.heroes.join(", ").toLowerCase() + ")") };
@@ -86,7 +87,7 @@ function campDays() {
     const th = CAMP.themes[wd], wk = (() => { // Java 'w' (US weeks: Sunday start, week 1 holds 1 January), as the hub's Utilities.formatDate
       const y = t.getUTCFullYear(), w1 = (yy: number) => { const j = new Date(Date.UTC(yy, 0, 1)); return j.getTime() - j.getUTCDay() * 864e5; };
       const tt = Date.UTC(y, t.getUTCMonth(), t.getUTCDate()); if (tt >= w1(y + 1)) return "1"; return String(Math.floor((tt - w1(y)) / (7 * 864e5)) + 1); })();
-    out.push({ date: ymd, label: new Intl.DateTimeFormat("en-AU", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).format(t).replace(",", ""), theme: th.name, heroes: th.heroes, week: wk });
+    out.push({ date: ymd, label: dtf("en-AU", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).format(t).replace(",", ""), theme: th.name, heroes: th.heroes, week: wk });
   }
   return out;
 }
@@ -116,7 +117,7 @@ export async function campResend(me: Me, b: Row) {
 /* 22 Dec 2026 (Tate: "build it out fully into amaos"): Edit and Move days on a camp booking, done by AMA OS (hub campEdit_ / campMove_),
    for everyone who sees the camp page, Bianca included. Each change goes to the hub's Camp bookings tab by sheet row. Sends nothing. */
 const campRow = async (row: number) => (await tab("Camp bookings", "Booking ID")).find((x) => x._row === row);
-const stamp = () => new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", day: "numeric", month: "short" }).format(new Date());
+const stamp = () => dtf("en-AU", { timeZone: "Australia/Sydney", day: "numeric", month: "short" }).format(new Date());
 async function rowSet(row: number, f: Row, who: string) { await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values ('Camp bookings', ${String(row)}, '_row', 'set', ${sql.json(f as never)}, ${who})`; }
 export async function campEdit(me: Me, b: Row): Promise<Row> {
   if (!CAMP_VIEW.includes(me.first.toLowerCase())) return { ok: false, error: "Management only." };
@@ -261,7 +262,7 @@ export async function campHub(me: Me, b: Row) {
   const [rows, staffRows, appr, log, people] = await Promise.all([tab("Camp bookings", "Booking ID"), tab("Camp staff", "Emp ID"), tab("Camp roster", "Emp ID"), tab("Camp roster log", "At"), depMeta().then((m) => m.people)]);
   for (const r of rows) if (ISO.test(s(r["Days"]))) r["Days"] = s(r["Days"]).slice(0, 10); // hub campRows_: a single day the sheet turned into a date reads back as the day
   // 23 Dec 2026: an added day once joined a sheet date as "Fri Jan 08 2027 00:00:00 GMT+1100 (...)": read each part back as its day
-  const syd = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(d);
+  const syd = (d: Date) => dtf("en-CA", { timeZone: "Australia/Sydney" }).format(d);
   for (const r of rows) if (/GMT|[A-Z][a-z]{2} [A-Z][a-z]{2} \d/.test(s(r["Days"]))) r["Days"] = s(r["Days"]).split(/,(?![^(]*\))/).map((x) => x.trim()).filter(Boolean).map((x) => /^\d{4}-\d\d-\d\d/.test(x) ? x.slice(0, 10) : (isNaN(Date.parse(x.replace(/ \(.*\)$/, ""))) ? x : syd(new Date(Date.parse(x.replace(/ \(.*\)$/, "")))))).join(", ");
   if (!appr.length && !log.length && !b._dev) throw new Error("the Camp roster tabs haven't come from the hub yet");
   const days = campDays(), showTest = !CAMP.live || !!b.test;
@@ -341,7 +342,7 @@ const EVCAL: Record<string, any> = { tab: 'Events calendar', year: 2027, live: f
     ['Focus', '#3a73c4'], ['Perseverance', '#5b4fb8'], ['Leadership', '#8a4fb0'], ['Health & Nutrition', '#c23b3b'], ['Positivity', '#7a4b2a'], ['Generosity', '#1d1d1d']] };
 /** Apps Script's String(date): "Mon Dec 14 2026 10:05:00 GMT+1100 (Australian Eastern Daylight Time)". */
 function gasDateString(v: unknown) { const t = s(v); if (!ISO.test(t)) return t; const d = new Date(t);
-  const p = new Intl.DateTimeFormat("en-US", { timeZone: TZ, weekday: "short", month: "short", day: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false, timeZoneName: "longOffset" }).formatToParts(d), g = (k: string) => p.find((x) => x.type === k)?.value ?? "";
+  const p = dtf("en-US", { timeZone: TZ, weekday: "short", month: "short", day: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false, timeZoneName: "longOffset" }).formatToParts(d), g = (k: string) => p.find((x) => x.type === k)?.value ?? "";
   const off = g("timeZoneName").replace("GMT", "").replace(":", "") || "+0000", dst = off === "+1100";
   return g("weekday") + " " + g("month") + " " + g("day") + " " + g("year") + " " + g("hour").replace(/^24$/, "00") + ":" + g("minute") + ":" + g("second") + " GMT" + off + " (Australian Eastern " + (dst ? "Daylight" : "Standard") + " Time)"; }
 const jsonOf = (v: unknown) => { try { const o = JSON.parse(s(v) || "{}"); return o && typeof o === "object" ? o : {}; } catch (_) { return {}; } };
@@ -367,7 +368,7 @@ const EPB_URL = "https://martialartsmentors.com/epb-builder?a=QdBvnCQfaMwALdqeCd
 export async function epbList(me: Me) {
   if (!EPBWHO.includes(me.name.toLowerCase().split(" ")[0])) return { ok: false, error: "Not allowed." };
   const [m, rows] = await Promise.all([depMeta(), tab("Staff documents", "Saved at")]);
-  const dmy = (v: unknown) => ISO.test(s(v)) ? new Intl.DateTimeFormat("en-AU", { timeZone: TZ, day: "numeric", month: "short", year: "numeric" }).format(new Date(s(v))).replace(/\.$/, "") : s(v);
+  const dmy = (v: unknown) => ISO.test(s(v)) ? dtf("en-AU", { timeZone: TZ, day: "numeric", month: "short", year: "numeric" }).format(new Date(s(v))).replace(/\.$/, "") : s(v);
   const saved = rows.filter((r) => r["Deputy ID"]).map((r) => ({ at: dmy(r["Saved at"]), by: r["Saved by"] ?? "", name: r["Staff member"] ?? "", id: Number(r["Deputy ID"]), what: r["What"] ?? "", files: r["Files"] ?? "", link: r["Folder link"] ?? "", deputy: r["Deputy note"] ?? "" })).reverse();
   return { ok: true, url: EPB_URL, people: [...m.people].sort((a, b) => a.name.localeCompare(b.name)).map((p) => ({ id: p.id, name: p.name })), saved, schools: m.schools };
 }

@@ -1,5 +1,5 @@
 // AMA OS reads GHL directly (its own key from ama_os.connections), the same way the hub does.
-import { AU } from "./au.ts";
+import { AU, dtf } from "./au.ts";
 import { key as secretKey } from "./keys.ts";
 import { sql } from "./amaos.ts";
 
@@ -62,7 +62,7 @@ async function pool<A, B>(items: A[], n: number, fn: (a: A) => Promise<B>) { con
   await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => { while (i < items.length) { const k = i++; out[k] = await fn(items[k]); } })); return out; }
 
 /** Epoch ms of midnight in Sydney on a YYYY-MM-DD day (handles daylight saving). */
-const OFFSET_FMT = new Intl.DateTimeFormat("en-US", { timeZone: TZ, timeZoneName: "shortOffset" }), MIDNIGHTS = new Map<string, number>(); // 12 Dec 2026: made once (it was being made for every date)
+const OFFSET_FMT = dtf("en-US", { timeZone: TZ, timeZoneName: "shortOffset" }), MIDNIGHTS = new Map<string, number>(); // 12 Dec 2026: made once (it was being made for every date)
 export function sydMidnight(day: string) {
   const hit = MIDNIGHTS.get(day); if (hit !== undefined) return hit;
   const guess = new Date(day + "T00:00:00Z").getTime();
@@ -71,7 +71,7 @@ export function sydMidnight(day: string) {
   const v = guess - off(guess - 12 * 36e5) * 60000; MIDNIGHTS.set(day, v); return v;
 }
 const fmt = (ms: number, o: Intl.DateTimeFormatOptions) => AU({ timeZone: TZ, ...o }).format(new Date(ms));
-const ymd = (ms: number) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date(ms));
+const ymd = (ms: number) => dtf("en-CA", { timeZone: TZ }).format(new Date(ms));
 const dayText = (ms: number) => fmt(ms, { weekday: "short", day: "numeric", month: "short" }).replace(",", "");
 const timeText = (ms: number) => fmt(ms, { hour: "numeric", minute: "2-digit", hour12: true }).toLowerCase().replace(/\s/g, " ");
 const short = (full: string) => { const p = String(full || "").trim().split(/\s+/).filter(Boolean); return !p.length ? "" : p.length === 1 ? p[0] : p[0] + " " + p[p.length - 1].charAt(0).toUpperCase() + "."; };
@@ -329,7 +329,7 @@ export async function trialsToday(school: string) {
         return { name: [c.firstName, c.lastName].filter(Boolean).join(" ") || c.name || "Unknown", tags: (c.tags ?? []).map((t: string) => String(t).trim().toLowerCase()), kids: [f[CF.student_1], f[CF.student_2]].filter(Boolean).map(String) } as Contact;
       } catch { return null; } });
     if (!c) continue;
-    const start = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(e.startTime));
+    const start = dtf("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(e.startTime));
     (c.kids.length ? c.kids : [c.name]).forEach((name, i) => out.push({ ev: e.id, cid: String(e.contactId), i, name: String(name).trim(), tags: c.tags, cls: String((e as Ev & { cls?: string }).cls || "Class"), start,
       promo: promo.has(String(e.contactId)), parent: c.name, t: new Date(e.startTime).getTime() }));
   }

@@ -5,13 +5,14 @@
 //   4. whoever logged it ("Taken by").
 // The holds dashboard (Sarah, Mark and Tate) shows each person's holds done, started, approved and put into EFC, and who started
 // the holds someone else finished. Read only, apart from setting "Done by".
+import { dtf } from "./au.ts";
 import { sql } from "./amaos.ts";
 import { rows } from "./holds.ts";
 
 type Row = Record<string, unknown>;
 const s = (v: unknown) => String(v ?? "").trim();
 const TZ = "Australia/Sydney";
-const ymd = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(d);
+const ymd = (d: Date) => dtf("en-CA", { timeZone: TZ }).format(d);
 const dayOf = (v: unknown) => { const t = s(v); if (/^\d{4}-\d{2}-\d{2}/.test(t) && !/T/.test(t)) return t.slice(0, 10);
   const m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); if (m) return m[3] + "-" + m[2].padStart(2, "0") + "-" + m[1].padStart(2, "0");
   const d = new Date(t); return isNaN(d.getTime()) ? "" : ymd(d); };

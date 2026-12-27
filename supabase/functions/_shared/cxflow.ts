@@ -4,6 +4,7 @@
 // cxNotifyCoordinator_, cxCareText_). Staff messages go as AMA OS alerts to the people chosen in Automations (a text to anyone
 // with no alerts set up), and say "in AMA OS" where they pointed at the hub.
 // Until AMA OS owns 'cancel_care' (Automations), nothing is sent: each message is recorded as 'would send'.
+import { dtf } from "./au.ts";
 import { sql } from "./amaos.ts";
 import { termsText, warmTerms } from "./terms.ts";
 import { day } from "./flows.ts";
@@ -24,10 +25,10 @@ const SELF_APPROVE = ["busra"]; // hub CANCEL.selfApprove
 const LIST_URL = "/#/requests", LIST_LINK = "https://ama-os.train-ama.com/#/requests";
 
 const ms = (v: unknown) => { const t = s(v); if (!t) return 0; const n = Date.parse(t); return isNaN(n) ? 0 : n; };
-const todayYmd = () => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date());
-const hourNow = () => Number(new Intl.DateTimeFormat("en-AU", { timeZone: TZ, hour: "numeric", hour12: false }).format(new Date()));
+const todayYmd = () => dtf("en-CA", { timeZone: TZ }).format(new Date());
+const hourNow = () => Number(dtf("en-AU", { timeZone: TZ, hour: "numeric", hour12: false }).format(new Date()));
 const addDays = (d: string, n: number) => { const t = new Date(d + "T00:00:00Z"); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
-const yYmd = (d: string) => d ? new Intl.DateTimeFormat("en-AU", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short", year: "numeric" }).format(new Date(d + "T00:00:00Z")).replace(",", "") : ""; // cxDateText_
+const yYmd = (d: string) => d ? dtf("en-AU", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short", year: "numeric" }).format(new Date(d + "T00:00:00Z")).replace(",", "") : ""; // cxDateText_
 function kids(t: unknown) {
   const seen = new Set<string>(), n = s(t).split(/,|&|\band\b|\//i).map((x) => x.trim().split(/\s+/)[0]).filter((x) => { if (!x || seen.has(x.toLowerCase())) return false; seen.add(x.toLowerCase()); return true; });
   return { text: !n.length ? "your child" : n.length === 1 ? n[0] : n.slice(0, -1).join(", ") + " and " + n[n.length - 1], plural: n.length > 1 };
@@ -38,7 +39,7 @@ function uniformText(u: unknown) {
   if (/^Not sure/i.test(x)) return "We will check whether a uniform or equipment balance applies and let you know before your final payment.";
   return "No uniform or equipment balance applies.";
 }
-const dWhen = (v: unknown) => { const n = ms(v); if (!n) return ""; const p = new Intl.DateTimeFormat("en-AU", { timeZone: TZ, weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true }).formatToParts(new Date(n));
+const dWhen = (v: unknown) => { const n = ms(v); if (!n) return ""; const p = dtf("en-AU", { timeZone: TZ, weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true }).formatToParts(new Date(n));
   const g = (t: string) => p.find((x) => x.type === t)?.value ?? ""; return `${g("weekday")} ${g("day")} ${g("month")} ${g("year")}, ${g("hour")}:${g("minute")} ${g("dayPeriod").toUpperCase()}`; };
 
 /** cxDetails_ */
