@@ -14,7 +14,9 @@
      - Nothing downloads until someone taps Download on a playlist (the whole library is about 1 GB). A downloaded playlist picks up new songs itself.
      - Mark or Tate choose which playlists and songs each school gets (same place in AMA OS); a school shows nothing until some are switched on.
      - The playlists are remembered too, so with no internet the app opens and plays what is saved.
-     - What plays here is NOT counted in the class music report: that is only for the Double class page.
+     - What plays is logged for the class music report in AMA OS (Outside classes: every class that isn't Little Dragons). iPhones freeze a page when
+       it is locked or swiped away, so the log is written as the song plays, kept on the phone while offline, and sent when it can be.
+       An iPhone never tells a page its volume, so a song playing silently still counts.
      Signs in like Double class; on a device already signed in there, that sign-in is used. -->
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
@@ -140,7 +142,7 @@
   }
   // Signing out takes the songs off this device too, unless the Double class page here still uses them.
   async function signOut(msg) {
-    stopAll(); if (own && !msg) call({ act: 'bye', device: own }).catch(() => {});
+    stopAll(); if (own && !msg) await plSend(); if (own && !msg) call({ act: 'bye', device: own }).catch(() => {});
     const dead = device; own = device = ''; RAW = []; LS.del('Device'); LS.set('NoAuto', 1);
     if (msg && localStorage.getItem(DBL) === dead) localStorage.removeItem(DBL);
     ['Lists', 'Keep', 'At', 'Gone'].forEach(LS.del); L = []; keep = new Set(); have = new Set();
@@ -246,6 +248,24 @@
   function toggle() { if (!P.id) { if (listOf(view)) playList(view); return; } if (!AU.paused) { P.want = false; AU.pause(); return; } if (!P.src) { P.fails = 0; play(P.id); return; } P.want = true; AU.play().catch(() => {}); }
   function go(d) { if (!P.id) return toggle(); if (d < 0 && AU.currentTime > 4) { AU.currentTime = 0; return; } const id = step(d, true); P.fails = 0; if (id && id !== P.id) play(id, P.want); else if (id) AU.currentTime = 0; else if (listOf(view)) playList(view); }
   function stopAll() { P.seq++; P.want = false; AU.pause(); AU.removeAttribute('src'); AU.load(); free(P.src); dropNext(); P.id = P.src = P.list = ''; P.ord = []; now(''); }
+  // ---------- the class music report: each stretch of a song that really played ----------
+  const PL = { q: LS.get('Plays', []), cur: null, saved: 0, busy: false };
+  function plKeep() { LS.set('Plays', PL.q); LS.set('Open', PL.cur); }
+  function plUpd() { const c = PL.cur; if (!c) return; c.seconds = Math.max(c.seconds, Math.min((Date.now() - Date.parse(c.at)) / 1000, AU.currentTime - c.pos)); if (Date.now() - PL.saved > 5000) { PL.saved = Date.now(); plKeep(); } }
+  function plClose() { const c = PL.cur; PL.cur = null; if (c && c.seconds >= 3) { c.seconds = Math.min(3600, Math.round(c.seconds)); PL.q = PL.q.concat(c).slice(-3000); } plKeep(); }
+  function plOpen() { if (AU.paused || AU.seeking) return; plClose(); const t = byId(P.id); if (!t) return;
+    PL.cur = { uid: Date.now().toString(36) + Math.random().toString(36).slice(2, 10), at: new Date().toISOString(), seconds: 0, pos: AU.currentTime, title: t.title, artist: t.artist || '', list: (listOf(P.list) || {}).name || '', school }; }
+  async function plSend() { if (PL.busy || !device || !navigator.onLine) return; PL.busy = true;
+    try { for (let n = 0; n < 70; n++) { const out = PL.q.slice(0, 50), t = byId(P.id); if (!out.length && !own) break;
+        const state = own ? { playing: !AU.paused, song: t ? (t.artist ? t.artist + ' - ' : '') + t.title : '', list: (listOf(P.list) || {}).name || '', saved: L.filter((l) => !missing(l).length).map((l) => l.name) } : undefined;
+        const r = await call({ act: 'musiclog', app: 'music', device, school, plays: out, state }); if (!r || !r.ok) break;
+        const sent = new Set(out.map((x) => x.uid)); PL.q = PL.q.filter((x) => !sent.has(x.uid)); plKeep(); if (!PL.q.length) break; } } catch (e) {} PL.busy = false; }
+  PL.cur = LS.get('Open', null); plClose(); // the app was closed mid-song: what had played by then still counts
+  AU.addEventListener('timeupdate', plUpd); AU.addEventListener('playing', plOpen); AU.addEventListener('seeked', plOpen);
+  AU.addEventListener('seeking', plClose); AU.addEventListener('emptied', plClose); AU.addEventListener('waiting', plClose);
+  AU.addEventListener('pause', () => { plUpd(); plClose(); if (!AU.ended) setTimeout(plSend, 500); }); AU.addEventListener('ended', () => { plUpd(); plClose(); });
+  document.addEventListener('visibilitychange', () => { plUpd(); plKeep(); plSend(); }); window.addEventListener('online', plSend); window.addEventListener('pagehide', () => { plUpd(); plKeep(); });
+  setInterval(() => { if (PL.q.length || !AU.paused) plSend(); }, 60000);
   AU.addEventListener('ended', () => { if (loop === 'one') { AU.currentTime = 0; AU.play().catch(() => {}); return; }
     const id = step(1, loop === 'all'); if (id && id !== P.id) play(id); else if (id) { AU.currentTime = 0; AU.play().catch(() => {}); } else { P.want = false; say('End of the playlist.'); drawPlayer(); } });
   AU.addEventListener('error', () => { if (!P.src || !AU.getAttribute('src')) return; if (!have.has(P.id) && AU.error && AU.error.code === 2) netBad = true; free(P.src); failed(); });
@@ -272,7 +292,7 @@
   // ---------- starting ----------
   async function start() { $('sign').hidden = true; $('app').hidden = false; $('out').hidden = !own; // on the Double class sign-in there is nothing of its own to sign out of
     keep = new Set(LS.get('Keep', [])); RAW = LS.get('Lists', []); pick(); draw(); await readHave();
-    const a = LS.get('At', null); if (a && ((listOf(a.list) || {}).tracks || []).some((t) => t.id === a.id)) { P.list = a.list; P.id = a.id; order(a.id); now(); } draw(); refresh(); }
+    const a = LS.get('At', null); if (a && ((listOf(a.list) || {}).tracks || []).some((t) => t.id === a.id)) { P.list = a.list; P.id = a.id; order(a.id); now(); } draw(); refresh(); setTimeout(plSend, 3000); }
   window.addEventListener('online', () => { netBad = false; if (device) { draw(); refresh(); } }); window.addEventListener('offline', () => { if (device) draw(); });
   setInterval(() => { if (!device || !navigator.onLine) return; if (netBad || Date.now() - urlAt > 3 * 36e5) refresh(); else fill(); }, 60000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && device && navigator.onLine && (netBad || Date.now() - urlAt > 6e5)) refresh(); });

@@ -344,11 +344,14 @@ Deno.serve(async (req) => {
       // 15 Dec 2026 (Tate): the Double class app turns alerts on for itself (the school it is showing)
       // 18 Dec 2026 (Tate): the Double class page's Spotify remote (the Spotify app on the same tablet, AMA's account)
       if (act === "musiclog") { // 19 Dec 2026: what the Double class page played, for the music report (amaos-conn musreport)
-        const L = (Array.isArray(b.plays) ? b.plays : []).slice(0, 30) as Record<string, unknown>[], sch = SCHOOLS.find((x) => x === s(b.school)) ?? dev.school;
-        for (const p of L) { const sec = Math.round(Number(p.seconds)), t = new Date(s(p.at)); if (!(sec >= 3 && sec <= 3600) || isNaN(+t) || Math.abs(Date.now() - +t) > 2 * 864e5) continue;
+        const mus = b.app === "music", L = (Array.isArray(b.plays) ? b.plays : []).slice(0, mus ? 50 : 30) as Record<string, unknown>[], sch = SCHOOLS.find((x) => x === s(b.school)) ?? dev.school;
+        for (const p of L) { const sec = Math.round(Number(p.seconds)), t = new Date(s(p.at)); if (!(sec >= 3 && sec <= 3600) || isNaN(+t) || Math.abs(Date.now() - +t) > (mus ? 14 : 2) * 864e5) continue; // 27 Dec 2026: the music page keeps its log while offline and sends it later
           const ymd = new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(t);
-          await sql`insert into ama_os.music_plays (device_id, school, ymd, started_at, seconds, title, artist, playlist, class_name, class_start, class_end)
-            values (${dev.id}, ${sch}, ${ymd}, ${t.toISOString()}, ${sec}, ${s(p.title).slice(0, 200)}, ${s(p.artist).slice(0, 200)}, ${s(p.list).slice(0, 100)}, ${s(p.cls).slice(0, 100)}, ${s(p.start).slice(0, 5)}, ${s(p.end).slice(0, 5)})`; }
+          await sql`insert into ama_os.music_plays (device_id, school, ymd, started_at, seconds, title, artist, playlist, class_name, class_start, class_end, page, uid)
+            values (${dev.id}, ${SCHOOLS.find((x) => x === s(p.school)) ?? sch}, ${ymd}, ${t.toISOString()}, ${sec}, ${s(p.title).slice(0, 200)}, ${s(p.artist).slice(0, 200)}, ${s(p.list).slice(0, 100)}, ${s(p.cls).slice(0, 100)}, ${s(p.start).slice(0, 5)}, ${s(p.end).slice(0, 5)}, ${mus ? "music" : "double"}, ${mus && p.uid ? s(p.uid).slice(0, 40) : null}) on conflict (device_id, uid) do nothing`; }
+        // the music page also says what it is doing, for Check-in tablets > Tablets (an iPhone can't report its volume or battery)
+        if (mus && b.state) { const k = b.state as Row, cl = (v: unknown, n: number) => s(v).replace(/[\u0000-\u001f<>]/g, "").slice(0, n);
+          await sql`update ama_os.checkin_devices set kiosk = ${sql.json({ app: "music", at: new Date().toISOString(), school: sch, playing: !!k.playing, song: cl(k.song, 120), list: cl(k.list, 60), saved: (Array.isArray(k.saved) ? k.saved : []).slice(0, 12).map((x) => cl(x, 60)) } as never)} where id = ${dev.id}`; }
         return json({ ok: true });
       }
       if (act === "dblbeat") { // 19 Dec 2026 (Tate: "I want to see it on the back end"): the Double class page says, once a minute, what FreeKiosk reports and what's playing
