@@ -324,7 +324,7 @@ Deno.serve(async (req) => {
       return json(await linkTablet(s(b.nonce), b.school, b.name, s(j.name), "PIN"));
     }
     // ---------- the tablet ----------
-    if (["state", "search", "student", "signin", "staff", "remove", "roster", "photos", "undo", "names", "lead", "photo", "clock", "clocklist", "clockfor", "clockfind", "clockres", "setschool", "lddouble", "ldbelts", "ldbeltset", "ldbeltlog", "dblpushkey", "dblpush", "dblpushoff", "beat", "spotify", "spdo", "music", "musiclog", "evdash", "evdo", "dblbeat", "ldmove"].includes(act)) {
+    if (["state", "search", "student", "signin", "staff", "remove", "roster", "photos", "undo", "names", "lead", "photo", "clock", "clocklist", "clockfor", "clockfind", "clockres", "setschool", "lddouble", "ldbelts", "ldbeltset", "ldbeltlog", "dblpushkey", "dblpush", "dblpushoff", "beat", "spotify", "spdo", "music", "musiclog", "musdev", "bye", "evdash", "evdo", "dblbeat", "ldmove"].includes(act)) {
       let dev = await deviceOf(s(b.device));
       // 19 Dec 2026 (Tate): the staff class iPad (train-ama.com/class) is staff mode without the PIN: it was connected by a staff member signed in as themselves
       const ipad = !!dev?.staff_ipad; if (ipad) b.pin = "class-ipad";
@@ -337,6 +337,12 @@ Deno.serve(async (req) => {
         const r = await sql`select name, array(select perm from ama_os.permissions p where lower(p.email) = lower(st.email)) as perms from ama_os.staff st where active and lower(name) = lower(${s(dev.created_by)}) limit 1`;
         return r.length ? { name: s(r[0].name), perms: r[0].perms as string[] } : null; };
       if (!dev) return json({ ok: false, unpaired: true, error: "This tablet isn't connected. Ask a staff member for a code." }, 401);
+      if (act === "musdev") { // 27 Dec 2026 (Tate): the hidden dev panel on the music page. 5 wrong codes lock it on that device for 5 minutes
+        const lk = "musdev_fail_" + dev.id; if (!(await hitLimit(sql, lk, 5, 300))) return json({ ok: false, error: "Too many wrong codes. Wait 5 minutes." });
+        const want = s((await sql`select value from ama_os.connections where name = 'MUSIC_DEV_CODE'`)[0]?.value); if (!want) return json({ ok: false, error: "No dev code is set yet. Set it in AMA OS: Check-in tablets, Music, Dev code." });
+        if ((await sha256(s(b.code))) !== (await sha256(want))) return json({ ok: false, error: "Wrong code." });
+        await sql`delete from ama_os.cache where key = ${lk}`; return json({ ok: true, dev: true });
+      }
       if (act === "bye") { // the tablet or the double class page disconnected itself
         await sql`update ama_os.checkin_devices set revoked_at = now(), revoked_by = 'Disconnected on the device' where id = ${dev.id} and revoked_at is null`;
         return json({ ok: true });
