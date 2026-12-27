@@ -1538,6 +1538,7 @@ Deno.serve(async (req) => {
         return json(await missedList()); }
       if (kind === "callnow") { // 18 Dec 2026: everyone, like My Day (Mark's OK, via Tate) // 18 Dec 2026 (Tate): missed calls to return now, on Home (Mark and Tate first)
         const [{ callNow }, { callbacksOpen }] = await Promise.all([import("../_shared/voicemissedcall.ts"), import("../_shared/myday.ts")]); return json(await callNow(await callbacksOpen(), me.name, body.done)); }
+      if (kind === "voicegapskip" && (me.first === "mark" || me.first === "tate")) { const { skipSave } = await import("../_shared/voiceanswers.ts"); return json(await skipSave(me as never, body)); } // 27 Dec 2026 (Tate): not needed / put back
       if (kind === "voiceanswers" && (me.first === "mark" || me.first === "tate")) { const { answersEdit } = await import("../_shared/voiceanswers.ts"); return json(await answersEdit(me as never, body)); } // 21 Dec 2026 (Tate)
       if (kind === "voicecbtext" && (me.first === "mark" || me.first === "tate")) { const { cbTextCfg } = await import("../_shared/voicecbtext.ts"); return json(await cbTextCfg(me.name, body.on)); } // 21 Dec 2026 (Tate)
       if (kind === "voicelinks" && (me.first === "mark" || me.first === "tate")) { const { linkCfg } = await import("../_shared/voiceevents.ts"); return json(await linkCfg(me.name, body.on, body.days)); } // 17 Dec 2026: booking link texts, on or off
