@@ -275,3 +275,4 @@ A member family can ask when their child can come to class next. Kate uses "My t
 - Staff callers are asked "press 1 for Marrickville, or 2 for Sydenham" (said up to twice): 1 or no key goes to the usual Marrickville step, 2 rings the Sydenham phone (no follow-up if it isn't answered).
 - Kate's "Connect to staff" counts a Sydenham admin as staff on too.
 - GHL user "sydenham phone" forwards to its Deskphone (SIP); the workflow picker still labels it "(Web App)", which is only a stale label.
+- **Staff calls (27 Dec, later)**: the keypad prompt greets them by first name ("Hi Sarah, press 1 for Marrickville, or 2 for Sydenham"). If Sydenham doesn't answer, they hear "Sydenham didn't pick up, so I'll try Marrickville now" and go to the Marrickville staff step; if that isn't answered either, the usual message and voicemail. Staff voicemails now come to My Day as a card "Staff message from Sarah: ..." (`voicemailSweep`; staff numbers used to be left out).
