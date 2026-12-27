@@ -156,7 +156,7 @@
   // RAW: every playlist that is on for some school; L: what the school picked at the top gets, without the songs switched off there
   let RAW = [], school = LS.get('School', '') || localStorage.getItem('amaDoubleSchool') || '';
   function setSchool(x) { school = x; LS.set('School', x); pick(); }
-  function pick() { dropNext(); L = RAW.filter((l) => !l.schools || l.schools[school]).map((l) => { const off = new Set(((l.schools || {})[school] || []).map((k) => l.id + '/' + k)); return { ...l, tracks: l.tracks.filter((t) => !off.has(t.id)) }; }).filter((l) => l.tracks.length);
+  function pick() { dropNext(); L = RAW.filter((l) => l.schools && l.schools[school]).map((l) => { const off = new Set(((l.schools || {})[school] || []).map((k) => l.id + '/' + k)); return { ...l, tracks: l.tracks.filter((t) => !off.has(t.id)) }; }).filter((l) => l.tracks.length);
     $('school').innerHTML = SCHOOLS.map((x) => '<option' + (x === school ? ' selected' : '') + '>' + x + '</option>').join(''); }
   $('school').onchange = () => { setSchool($('school').value); topKey = ''; q = ''; if (P.list) order(P.id); draw(); fill(); };
   let L = [], view = '', q = '', netBad = false, urlAt = 0, loading = null;
@@ -168,7 +168,8 @@
     if (device !== used) return;
     if (r.unpaired) { await signOut('This device was disconnected in AMA OS. Sign in again.'); return; }
     if (!r.ok) { loadErr = r.error || 'Could not load the music.'; return; }
-    loadErr = ''; const got = (r.lists || []).filter((l) => l.tracks && l.tracks.length); if (!got.length && r.page !== 'music') return; // an empty answer only counts when the server says it is the music page's own list
+    if (r.page !== 'music') { loadErr = 'The music page is being updated. Try again in a few minutes.'; return; } // 27 Dec 2026: an older server answers with every playlist, Little Dragons ones too: never show those
+    loadErr = ''; const got = (r.lists || []).filter((l) => l.tracks && l.tracks.length); // an empty list is right when nothing is switched on
     if (!school) setSchool(r.school || SCHOOLS[0]); RAW = got; pick(); urlAt = Date.now(); LS.set('Lists', RAW.map((l) => ({ id: l.id, name: l.name, schools: l.schools, tracks: l.tracks.map((t) => ({ id: t.id, size: t.size, title: t.title, artist: t.artist })) })));
     await prune();
   })().finally(() => { loading = null; if (device) { draw(); fill(); if (!AU.paused) ready(); } })); }
