@@ -60,10 +60,10 @@
   .up{max-height:62vh;overflow:auto;overscroll-behavior:contain;margin:0 -8px} .up ul{list-style:none;margin:0;padding:0} .up h4{margin:16px 8px 4px;font-size:15px;font-weight:600;color:var(--sub)}
   li{position:relative} li b i{font-style:normal;font-weight:400;font-size:15px;color:var(--mut)} li:has(.q)>button:first-child{padding-right:72px}
   li .q{position:absolute;right:4px;top:4px;width:56px;height:56px;display:grid;place-items:center;color:var(--mut)} li .q.on{color:var(--acc)}
-  li button:not(.q){width:100%;display:grid;grid-template-columns:32px minmax(0,1fr) 20px;gap:12px;align-items:center;text-align:left;height:64px;padding:0 8px;border-radius:6px;transition:background-color .15s var(--ease)}
+  li button:not(.q){width:100%;display:grid;grid-template-columns:32px 48px minmax(0,1fr) 20px;gap:12px;align-items:center;text-align:left;height:64px;padding:0 8px;border-radius:6px;transition:background-color .15s var(--ease)}
   li button:not(.q):active:not(:disabled){background:var(--panel2)} @media(hover:hover){li button:not(.q):hover:not(:disabled){background:var(--panel2)}}
   li .n{justify-self:center;color:var(--sub);font-size:16px;font-variant-numeric:tabular-nums} li b{display:block;font-weight:500;font-size:17px} li small{display:block;color:var(--sub);font-size:14px;margin-top:2px}
-  li.now b{color:var(--acc)} li .sv{color:var(--acc)} li .sv svg{width:18px;height:18px} ol.all .sv{display:none} ul li button:not(.q){grid-template-columns:minmax(0,1fr)} ol.all li button:not(.q){grid-template-columns:32px minmax(0,1fr)}
+  li.now b{color:var(--acc)} li .sv{color:var(--acc)} li .sv svg{width:18px;height:18px} ol.all .sv{display:none} ul li button:not(.q){grid-template-columns:48px minmax(0,1fr)} ol.all li button:not(.q){grid-template-columns:32px 48px minmax(0,1fr)} .rc{width:48px;height:48px;border-radius:4px;background:#2c2f2c;color:var(--mut)} .rc svg{width:20px;height:20px}
   .eq{display:flex;align-items:flex-end;gap:3px;height:16px;flex:none} .eq i{width:4px;height:16px;border-radius:1px;background:var(--acc);transform-origin:50% 100%;transform:scaleY(.3)}
   .playing .eq i{animation:eq .9s ease-in-out infinite alternate} .playing .eq i:nth-child(2){animation-duration:.65s} .playing .eq i:nth-child(3){animation-duration:1.1s} @keyframes eq{to{transform:scaleY(1)}}
   .note{color:var(--sub);padding:24px 20px;margin:0;max-width:44ch} .err{color:var(--err);font-size:14px;min-height:1.4em;margin:8px 0 0}
@@ -179,6 +179,7 @@
     if (msg && localStorage.getItem(DBL) === dead) localStorage.removeItem(DBL);
     ['Lists', 'Keep', 'At', 'Gone'].forEach(LS.del); L = []; keep = new Set(); have = new Set();
     if (!localStorage.getItem(DBL) && 'caches' in window) await caches.delete(CK).catch(() => {});
+    if ('caches' in window) await caches.delete(CC).catch(() => {}); for (const u of CV.values()) URL.revokeObjectURL(u); CV.clear();
     signView(msg);
   }
   // 27 Dec 2026 (Tate: "remove sign out button, add a hidden dev button for me with code", "no need to change locations too"): tap the AMA Music title five
@@ -211,9 +212,9 @@
     if (!r.ok) { loadErr = r.error || 'Could not load the music.'; return; }
     if (r.page !== 'music') { loadErr = 'The music page is being updated. Try again in a few minutes.'; return; } // 27 Dec 2026: an older server answers with every playlist, Little Dragons ones too: never show those
     loadErr = ''; const got = (r.lists || []).filter((l) => l.tracks && l.tracks.length); // an empty list is right when nothing is switched on
-    if (!school) setSchool(r.school || SCHOOLS[0]); RAW = got; pick(); urlAt = Date.now(); LS.set('Lists', RAW.map((l) => ({ id: l.id, name: l.name, schools: l.schools, tracks: l.tracks.map((t) => ({ id: t.id, size: t.size, title: t.title, artist: t.artist })) })));
+    if (!school) setSchool(r.school || SCHOOLS[0]); RAW = got; pick(); urlAt = Date.now(); LS.set('Lists', RAW.map((l) => ({ id: l.id, name: l.name, schools: l.schools, tracks: l.tracks.map((t) => ({ id: t.id, size: t.size, title: t.title, artist: t.artist, ...(t.cov ? { cov: 1 } : {}) })) })));
     await prune();
-  })().finally(() => { loading = null; if (device) { draw(); fill(); if (!AU.paused) ready(); } })); }
+  })().finally(() => { loading = null; if (device) { draw(); fill(); covers(); if (!AU.paused) ready(); } })); }
   let loadErr = '';
 
   // ---------- saved songs: cache 'ama-music-v1', '/__music/<playlist>/<song>', the same as the Double class page ----------
@@ -239,6 +240,16 @@
     } catch (e) {} finally { filling = false; if (device) { drawTop(); drawOff(); plCovers(); } } }
   function download(l) { full = false; keep.add(l.id); LS.set('Keep', [...keep]); try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {} drawTop(); fill(); }
   function removeDl(l) { ask('Remove the download?', l.name + ' will need the internet to play again.', 'Remove', async () => { keep.delete(l.id); LS.set('Keep', [...keep]); full = false; for (const t of (RAW.find((x) => x.id === l.id) || l).tracks) await drop(t.id).catch(() => {}); draw(); }); }
+
+  // ---------- covers: found by AMA OS (one per song name), kept on the device in their own cache so they show with no internet ----------
+  const CC = 'ama-music-covers', CV = new Map(), cb = (id) => id.split('/').pop().replace(/\.[a-z0-9]+$/, ''); let cvBusy = false, cvMore = false;
+  async function covers() { if (cvBusy) { cvMore = true; return; } if (!('caches' in window)) return; cvBusy = true; const was = device;
+    try { const c = await caches.open(CC), todo = [...new Map(L.slice().sort((a, b) => (b.id === view) - (a.id === view)).flatMap((l) => l.tracks).filter((t) => t.cov && !CV.has(cb(t.id))).map((t) => [cb(t.id), t.cov]))]; let i = 0;
+      await Promise.all([0, 1, 2, 3].map(async () => { while (i < todo.length && device === was) { const [k, u] = todo[i++]; try { let r = await c.match('/__muscov/' + k);
+            if (!r) { if (typeof u !== 'string' || offline() || Date.now() - urlAt > 11 * 36e5) continue; const n = await fetch(u); if (!n.ok) continue; const b = await n.blob(); if (b.size < 500) continue; r = new Response(b, { headers: { 'content-type': 'image/jpeg' } }); await c.put('/__muscov/' + k, r.clone()); }
+            const o = URL.createObjectURL(new Blob([await r.arrayBuffer()], { type: 'image/jpeg' })); if (device !== was) { URL.revokeObjectURL(o); break; } CV.set(k, o); document.querySelectorAll('[data-c="' + k + '"]').forEach((e) => { e.innerHTML = '<img src="' + o + '" alt="">'; }); if (P.id && cb(P.id) === k) drawArt(); } catch (e) {} } }));
+    } catch (e) {} finally { cvBusy = false; if (cvMore) { cvMore = false; covers(); } if (device === was && device) plCovers(); } }
+  const pcv = (t) => '<span class="cv rc" data-c="' + esc(cb(t.id)) + '">' + (CV.has(cb(t.id)) ? '<img src="' + CV.get(cb(t.id)) + '" alt="">' : IC.note) + '</span>';
 
   // ---------- drawing ----------
   function draw() { if (!L.length) { $('nav').innerHTML = $('top').innerHTML = $('ol').innerHTML = navKey = ''; $('note').hidden = false; $('note').textContent = loadErr || (offline() ? 'No internet, and nothing is saved on this device yet. Connect once to load the music.' : loading || !urlAt ? 'Loading the music…' : 'No music has been switched on for ' + school + ' yet. Mark or Tate choose it in AMA OS: Classes, Check-in tablets, Music.'); drawOff(); drawPlayer(); return; }
@@ -268,7 +279,7 @@
     $('bar').hidden = !(want && miss.length); $('bar').firstChild.style.transform = 'scaleX(' + h / n + ')'; $('ol').className = miss.length ? '' : 'all'; // ticks only while some songs aren't saved
     $('dlE').hidden = !(full && want && miss.length); $('dlE').textContent = 'This device is out of space. Remove another download or free some space, then try again.'; }
   function drawList() { const l = listOf(view); if (!l) return; const f = q.trim().toLowerCase(), rows = l.tracks.map((t, i) => ({ t, i })).filter((x) => !f || (x.t.title + ' ' + x.t.artist).toLowerCase().includes(f));
-    $('ol').innerHTML = rows.map(({ t, i }) => { const now = P.id === t.id; const nm = name(t), can = canPlay(t); return '<li' + (now ? ' class="now"' : '') + '><button data-t="' + esc(t.id) + '"' + (now ? ' aria-current="true"' : '') + (can ? '' : ' disabled title="Not saved on this device"') + '><span class="n">' + (now ? '<span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>' : i + 1) + '</span><span class="cut"><b class="cut">' + esc(nm.m) + (nm.x ? ' <i>' + esc(nm.x) + '</i>' : '') + '</b>' + (t.artist ? '<small class="cut">' + esc(t.artist) + '</small>' : '') + '</span><span class="sv">' + (have.has(t.id) ? IC.tick : '') + '</span></button>' + (P.id && !now && can ? '<button class="q" data-q="' + esc(t.id) + '" aria-label="Play ' + esc(nm.m) + ' next" aria-pressed="' + P.q.includes(t.id) + '">' + IC.qn + '</button>' : '') + '</li>'; }).join('');
+    $('ol').innerHTML = rows.map(({ t, i }) => { const now = P.id === t.id; const nm = name(t), can = canPlay(t); return '<li' + (now ? ' class="now"' : '') + '><button data-t="' + esc(t.id) + '"' + (now ? ' aria-current="true"' : '') + (can ? '' : ' disabled title="Not saved on this device"') + '><span class="n">' + (now ? '<span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>' : i + 1) + '</span>' + pcv(t) + '<span class="cut"><b class="cut">' + esc(nm.m) + (nm.x ? ' <i>' + esc(nm.x) + '</i>' : '') + '</b>' + (t.artist ? '<small class="cut">' + esc(t.artist) + '</small>' : '') + '</span><span class="sv">' + (have.has(t.id) ? IC.tick : '') + '</span></button>' + (P.id && !now && can ? '<button class="q" data-q="' + esc(t.id) + '" aria-label="Play ' + esc(nm.m) + ' next" aria-pressed="' + P.q.includes(t.id) + '">' + IC.qn + '</button>' : '') + '</li>'; }).join('');
     $('note').hidden = !!rows.length; $('note').textContent = 'No song here matches “' + q.trim() + '”.'; }
   function mark(id) { const b = [...$('ol').querySelectorAll('button')].find((x) => x.dataset.t === id); if (b) { b.lastChild.innerHTML = IC.tick; b.disabled = false; } }
   $('nav').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.all) openAll(); else look(b.dataset.l); };
@@ -305,11 +316,11 @@
   const own1 = (id) => { let h = 7; for (const c of id) h = (h * 31 + c.charCodeAt(0)) % 360; return 'hsl(' + (h * 137) % 360 + ' 38% 32%)'; }, tone = (id) => (PCV.get(id) || {}).c || own1(id);
   const cvIn = (id) => { const p = PCV.get(id); return p && p.u ? '<img src="' + p.u + '" alt="">' : IC.note; };
   let pcBusy = false;
-  async function plCovers() { if (pcBusy) return; pcBusy = true; try { const c = await store(); for (const l of L) { const s = l.tracks.filter((t) => have.has(t.id)); if ((PCV.get(l.id) || {}).u || !s.length || (PCV.has(l.id) && PCV.get(l.id).n >= Math.min(4, s.length))) continue;
+  async function plCovers() { if (pcBusy) return; pcBusy = true; try { const c = await store(); for (const l of L) { const f = l.tracks.find((t) => CV.has(cb(t.id))), s = l.tracks.filter((t) => have.has(t.id)); if (!(PCV.get(l.id) || {}).own && f) { const o = CV.get(cb(f.id)), col = await new Promise((ok) => { const im = new Image(); im.onload = () => ok(avg(im)); im.onerror = () => ok(''); im.src = o; }); if (col) { PCV.set(l.id, { u: o, c: col, n: 4, own: 1 }); navKey = topKey = ''; if (L.length) { drawNav(); drawTop(); } } continue; } if ((PCV.get(l.id) || {}).u || !s.length || (PCV.has(l.id) && PCV.get(l.id).n >= Math.min(4, s.length))) continue;
         let u = '', col = ''; for (const t of s.slice(0, 4)) { const m = await c.match(K(t.id)), b = m && pic(await m.arrayBuffer()); if (b) { u = URL.createObjectURL(b); break; } }
         if (u) col = await new Promise((ok) => { const im = new Image(); im.onload = () => ok(avg(im)); im.onerror = () => ok(''); im.src = u; }); if (u && !col) { URL.revokeObjectURL(u); u = ''; }
         PCV.set(l.id, { u, c: col, n: Math.min(4, s.length) }); if (u) { navKey = topKey = ''; if (L.length) { drawNav(); drawTop(); } } } } catch (e) {} pcBusy = false; }
-  function drawArt() { const im = $('art').firstChild, u = (P.id && COV.get(P.id)) || '/icons/icon-512.png'; if (im.getAttribute('src') !== u) { im.onerror = () => { im.onerror = null; im.src = '/icons/icon-512.png'; }; im.onload = () => document.documentElement.style.setProperty('--sc', im.src.startsWith('blob:') ? avg(im) || '#2f4a3a' : '#2f4a3a'); im.src = u; } }
+  function drawArt() { const im = $('art').firstChild, u = (P.id && (CV.get(cb(P.id)) || COV.get(P.id))) || '/icons/icon-512.png'; if (im.getAttribute('src') !== u) { im.onerror = () => { im.onerror = null; im.src = '/icons/icon-512.png'; }; im.onload = () => document.documentElement.style.setProperty('--sc', im.src.startsWith('blob:') ? avg(im) || '#2f4a3a' : '#2f4a3a'); im.src = u; } }
   async function source(id) {
     if (have.has(id)) { try { const m = await (await store()).match(K(id)), b = m && await m.arrayBuffer(); if (b && b.byteLength > 1000) { cover(id, b); return URL.createObjectURL(new Blob([b], { type: { m4a: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav', flac: 'audio/flac', ogg: 'audio/ogg', oga: 'audio/ogg', opus: 'audio/ogg' }[id.split('.').pop()] || 'audio/mpeg' })); } // read right into memory: an iPad can stall for good on a file handed over straight from its store
       } catch (e) {} have.delete(id); }
@@ -365,7 +376,7 @@
   $('seek').oninput = () => { drag = true; $('cur').textContent = mmss($('seek').value / 1000 * (AU.duration || 0)); $('seek').style.setProperty('--p', $('seek').value / 10 + '%'); };
   $('seek').onchange = () => { drag = false; if (isFinite(AU.duration)) AU.currentTime = $('seek').value / 1000 * AU.duration; tick(); };
   // Up next: what was put on next (tap the cross to take it off), then what the playlist plays after that. Tapping a song plays it now
-  function drawUp() { const row = (id, x) => { const t = byId(id), nm = name(t); return '<li><button data-t="' + esc(id) + '"><span class="cut"><b class="cut">' + esc(nm.m) + (nm.x ? ' <i>' + esc(nm.x) + '</i>' : '') + '</b><small class="cut">' + esc(t.artist) + '</small></span></button>' + (x ? '<button class="q" data-x="' + esc(id) + '" aria-label="Take ' + esc(nm.m) + ' off">' + IC.x + '</button>' : '') + '</li>'; };
+  function drawUp() { const row = (id, x) => { const t = byId(id), nm = name(t); return '<li><button data-t="' + esc(id) + '">' + pcv(t) + '<span class="cut"><b class="cut">' + esc(nm.m) + (nm.x ? ' <i>' + esc(nm.x) + '</i>' : '') + '</b><small class="cut">' + esc(t.artist) + '</small></span></button>' + (x ? '<button class="q" data-x="' + esc(id) + '" aria-label="Take ' + esc(nm.m) + ' off">' + IC.x + '</button>' : '') + '</li>'; };
     const Q = queued(), C = coming(1, loop === 'all', 12).filter((id) => id !== P.id); $('up').innerHTML = (Q.length ? '<h4>Added by you</h4><ul>' + Q.map((id) => row(id, 1)).join('') + '</ul>' : '') + (C.length ? '<h4>From ' + esc((listOf(P.list) || {}).name || 'the playlist') + '</h4><ul>' + C.map((id) => row(id)).join('') + '</ul>' : ''); }
   function big(on) { if (on && !P.id) return; document.body.classList.toggle('full', on); $('xp').setAttribute('aria-label', on ? 'Back to the playlists' : 'Full screen player'); if (!on) follow(); }
   $('uq').innerHTML = IC.qn; $('xp').innerHTML = IC.up; $('uq').onclick = () => $('nx').onclick(); $('xp').onclick = () => big(!document.body.classList.contains('full')); $('hd').onclick = (e) => { if (!e.target.closest('button') && !document.body.classList.contains('full')) big(true); };
@@ -397,7 +408,7 @@
 
   // ---------- starting ----------
   async function start() { $('sign').hidden = true; $('app').hidden = false;
-    keep = new Set(LS.get('Keep', [])); RAW = LS.get('Lists', []); pick(); draw(); await readHave(); setTimeout(plCovers, 1500);
+    keep = new Set(LS.get('Keep', [])); RAW = LS.get('Lists', []); pick(); draw(); await readHave(); setTimeout(plCovers, 1500); covers();
     const a = LS.get('At', null); if (a && ((listOf(a.list) || {}).tracks || []).some((t) => t.id === a.id)) { P.list = a.list; P.id = a.id; order(a.id); P.t = byId(a.id); now(); if (have.has(a.id)) { const s = P.seq; source(a.id).then((src) => { if (src && s === P.seq && !P.src) setSrc(a.id, src, false, 0); else free(src); }); } } draw(); refresh(); setTimeout(plSend, 3000); }
   window.addEventListener('online', () => { netBad = false; if (device) { draw(); refresh(); } }); window.addEventListener('offline', () => { if (device) draw(); });
   setInterval(() => { if (!device || !navigator.onLine) return; if (netBad || Date.now() - urlAt > 3 * 36e5) refresh(); else fill(); }, 60000);
