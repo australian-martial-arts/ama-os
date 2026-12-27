@@ -109,15 +109,18 @@ export const VOICEMAIL = "Voicemail";
 export async function voicemailSweep(): Promise<number> {
   const rows = await sql`select c.id, c.at, t.phone, t.name, a.transcript, a.summary from ama_os.calls c join ama_os.call_ai a on a.call_id = c.id join ama_os.sms_threads t on t.id = c.conv_id
     where c.dir = 'in' and a.status = 'done' and c.at > now() - interval '3 hours' and a.transcript::text ilike '%unable to answer%'
-      and not exists (select 1 from ama_os.cache k where k.key = 'vm_' || c.id)
-      and right(regexp_replace(t.phone, '\\D', '', 'g'), 9) not in (select right(regexp_replace(coalesce(phone, ''), '\\D', '', 'g'), 9) from ama_os.staff where coalesce(phone, '') <> '')`;
+      and not exists (select 1 from ama_os.cache k where k.key = 'vm_' || c.id)`;
+  // 27 Dec 2026 (Tate): staff voicemails (a staff call nobody answered at either school) come to My Day too, as a staff message
+  const staff = new Map((await sql`select name, phone from ama_os.staff where coalesce(phone, '') <> ''`).map((x) => [d9(s(x.phone)), s(x.name)] as [string, string]).filter(([k]) => k.length === 9));
   let n = 0;
   for (const r of rows) {
     const lines = (r.transcript as { w?: string; text: string }[] ?? []), i = lines.findIndex((l) => /unable to answer/i.test(l.text));
     const said = lines.slice(i + 1).filter((l) => l.w === "c" || l.w === "x").map((l) => l.text).filter((x) => !/team member will give you a call ?back/i.test(x)).join(" ").replace(/\s+/g, " ").trim();
     await sql`insert into ama_os.cache (key, data, at) values (${"vm_" + s(r.id)}, ${sql.json({ words: said.length } as never)}, now()) on conflict (key) do nothing`;
     if (said.split(" ").length < 4) continue; // hung up at the beep
-    const note = "Voicemail: \"" + said.slice(0, 600) + "\"", phone = s(r.phone);
+    const phone = s(r.phone), who = staff.get(d9(phone));
+    if (who) { await sql`insert into ama_os.callbacks (name, mobile, school, topic, students, details, source) values (${who}, ${phone}, '', 'other', '', ${"Staff message from " + who.split(" ")[0] + ": \"" + said.slice(0, 600) + "\""}, ${VOICEMAIL})`; n++; continue; }
+    const note = "Voicemail: \"" + said.slice(0, 600) + "\"";
     const open = (await sql`select id from ama_os.callbacks where status = 'open' and right(regexp_replace(mobile, '\\D', '', 'g'), 9) = ${d9(phone)} and at > now() - interval '1 day' order by at desc limit 1`)[0];
     if (open) await sql`update ama_os.callbacks set details = trim(both ' ' from coalesce(details, '') || ' | ' || ${note}), live_until = null where id = ${open.id}`;
     else await sql`insert into ama_os.callbacks (name, mobile, school, topic, students, details, source) values (${s(r.name) || "Name not given"}, ${phone}, '', 'other', '', ${note}, ${VOICEMAIL})`;
