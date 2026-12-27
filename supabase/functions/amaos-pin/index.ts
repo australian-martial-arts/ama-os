@@ -69,8 +69,11 @@ async function whoami(token: string) {
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ ok: false, error: "Use POST." }, 405);
-  const want = Deno.env.get("AMAOS_PIN_SECRET") ?? "", got = req.headers.get("x-amaos-pin-secret") ?? "";
-  if (want.length < 32 || !same(want, got)) return json({ ok: false, error: "Not allowed." }, 403);
+  // 27 Dec 2026: the Toolkit's hub function sends its secret (PIN_CHECK_SECRET) as "x-ama-secret"; AMA OS's own name is "x-amaos-pin-secret".
+  // Both are accepted, against either secret name (same Supabase project), so flipping the Toolkit's PIN_CHECK_URL doesn't lock everyone out.
+  const got = req.headers.get("x-amaos-pin-secret") ?? req.headers.get("x-ama-secret") ?? "";
+  const wants = [Deno.env.get("AMAOS_PIN_SECRET") ?? "", Deno.env.get("PIN_CHECK_SECRET") ?? ""].filter((w) => w.length >= 32);
+  if (!wants.length || !got || !wants.some((w) => same(w, got))) return json({ ok: false, error: "Not allowed." }, 403);
   try {
     const b = await req.json().catch(() => ({})) as Record<string, unknown>;
     if (b.kind === "login") return json(await login(s(b.mobile), s(b.pin).replace(/\D/g, "")));
