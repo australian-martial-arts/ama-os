@@ -89,7 +89,7 @@ flows: ['clock', 'preshift', 'latehu', 'tkskip', 'bbctab', 'calsync', 'gnsheet',
 | Little Dragons: ask their instructor | Next grading date needed first: `LDG` in `ldgask.ts` (it refuses while the date is past). Let the hub's open questions run out (4 days) |
 | EFC memberships | `efcuse:preview` after about a day: `people.read` should equal `people.people`, and `use` should have built. Compare with the hub's three screens. Enrolled vs attending needs 84 days of class registers first |
 | Shop sales and website stock | `shoptick:preview` must say "reads the hub's sales" (AMA OS uses `STRIPE_SECRET_KEY`, the hub its own shop key: both must be the same Stripe account). Switch with no sale waiting |
-| Grading photos to Member Hub | `tkphotos:preview`: on 27 Dec it showed 662 to copy and only 15 done by the hub, out of 694 in 35 days. Find out why the hub stopped, and OK the backlog, before switching (it copies 15 every 30 minutes) |
+| Grading photos to Member Hub | `tkphotos:preview`: should be near 0. On 27 Dec it was 662: the hub kept getting the same first 15 photos (times cut to the millisecond). Fixed in `amaos-photos`, no hub change; once deployed the hub catches up at 15 every 30 minutes |
 | Black Belt Club sign-ups | amaos-dash `{act: "tabowner", tab: "BBC sign-ups", owner: "amaos"}` |
 
 ## 4. Addresses to change in GHL

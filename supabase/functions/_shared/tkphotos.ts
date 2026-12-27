@@ -23,10 +23,10 @@ export async function photoTick(o: { preview?: boolean } = {}): Promise<Row> {
   if (F.length !== 1) throw new Error(F.length + " Drive folders called " + FOLDER); // never a second folder: the first is the private one
   const { membersSaved } = await import("./efc.ts"), kids = new Map((((await membersSaved({}))?.rows ?? []) as Row[]).map((m) => [s(m["Member ID"]).toLowerCase(), { student: s(m["Student"]), mobile: s(m["Mobile"]) }])), todo = P.filter((p) => !have.has("tk:" + p.photo_id) && kids.has(s(p.id).toLowerCase()));
   if (o.preview) return { ok: true, photos: P.length, already: P.filter((p) => have.has("tk:" + p.photo_id)).length, toCopy: todo.length }; let copied = 0; const errs: string[] = [];
-  for (const p of todo.slice(0, PER_RUN)) try {
+  for (const p of todo) if (copied >= PER_RUN) break; else try {
     const u = await (await fetch(Deno.env.get("SUPABASE_URL") + "/functions/v1/cb", { method: "POST", headers: { "content-type": "application/json", "x-amaos-sync-key": Deno.env.get("AMAOS_SYNC_KEY") ?? "" }, body: JSON.stringify({ act: "amaos-photo", path: p.photo_path }) })).json().catch(() => ({})) as Row; if (!u.url) throw new Error("the Toolkit gave no link");
     const img = await fetch(s(u.url)); if (!img.ok) throw new Error("photo " + img.status); const kid = kids.get(s(p.id).toLowerCase())!, id = await upload(fileName(p, kid.student), s(F[0].id), img), stamp = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, dateStyle: "short", timeStyle: "medium", hourCycle: "h23" }).format(new Date()).replace(",", "");
     await gapi(SHEET + encodeURIComponent("'" + TAB + "'!A:L") + ":append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS", { method: "POST", body: JSON.stringify({ values: [photoRow(p, kid, id, stamp)] }) }); copied++;
-  } catch (e) { errs.push(err(e)); break; } // the rest next run
+  } catch (e) { errs.push(err(e)); if (errs.length >= 3) break; } // one bad photo never holds up the rest; the bad one is tried again next run
   return { ok: true, copied, left: todo.length - copied, ...(errs.length ? { errs } : {}) };
 }
