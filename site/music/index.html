@@ -90,7 +90,7 @@
 <body>
 <div id="sign" class="sign" hidden></div>
 <div id="app" hidden>
-  <header><h1>AMA Music</h1><span class="off" id="off" hidden>Offline</span><select id="school" aria-label="School"></select><button class="pill" id="inst" hidden>Install</button><button class="pill plain" id="out">Sign out</button></header>
+  <header><h1 id="ttl" style="-webkit-user-select:none;user-select:none;touch-action:manipulation">AMA Music</h1><span class="off" id="off" hidden>Offline</span><span id="school" style="color:var(--sub);font-size:14px;font-weight:600"></span><button class="pill" id="inst" hidden>Install</button></header>
   <div class="mid"><nav id="nav" aria-label="Playlists"></nav><main id="main"><div class="top" id="top"></div><ol id="ol"></ol><p class="note" id="note" hidden></p></main></div>
   <section class="pl" aria-label="Player">
     <div class="hd"><div class="art" id="art"></div><div><b class="cut" id="ti">Nothing playing</b><span class="cut" id="ar">Pick a song</span></div></div>
@@ -128,17 +128,17 @@
   function signView(msg) {
     $('app').hidden = true; $('sign').hidden = false; const ss = session(), dbl = localStorage.getItem(DBL);
     $('sign').innerHTML = '<form class="card"><h2>AMA Music</h2><p>Sign in once. Downloaded playlists then play with no internet.</p>' +
-      (dbl ? '<button type="button" class="big" id="asD" style="margin:0 0 8px">Use the Double class sign-in</button>' : ss ? '<button type="button" class="big" id="asO" style="margin:0 0 8px">Continue as ' + esc(ss.name) + '</button>' : '') +
-      (mode === 'pin' ? '<label for="mob">Your mobile</label><input id="mob" type="tel" autocomplete="username"><label for="pin">Your AMA OS PIN</label><input id="pin" type="password" inputmode="numeric" autocomplete="current-password"><label for="sch">School</label><select id="sch">' + SCHOOLS.map((x) => '<option' + (x === school ? ' selected' : '') + '>' + x + '</option>').join('') + '</select>'
+      (dbl ? '<button type="button" class="big" id="asD" style="margin:0 0 8px">Use the Double class sign-in</button>' : ss ? '<button type="button" class="big" id="asO" style="margin:0 0 8px">Continue as ' + esc(ss.name) + '</button>' : '') + (ss && !dbl || mode === 'pin' ? '<label for="sch">School</label><select id="sch">' + SCHOOLS.map((x) => '<option' + (x === school ? ' selected' : '') + '>' + x + '</option>').join('') + '</select>' : '') +
+      (mode === 'pin' ? '<label for="mob">Your mobile</label><input id="mob" type="tel" autocomplete="username"><label for="pin">Your AMA OS PIN</label><input id="pin" type="password" inputmode="numeric" autocomplete="current-password">'
         : '<label for="code">6-digit code</label><input id="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code"><p style="margin:8px 0 0">Make one in AMA OS: Classes, Check-in tablets, Connect a tablet.</p>') +
       '<p class="err" id="err" role="alert">' + esc(msg || '') + '</p><button class="big" id="go">Sign in</button><button type="button" class="lk" id="sw">' + (mode === 'pin' ? 'Use a code instead' : 'Use mobile and PIN instead') + '</button></form>';
     $('sw').onclick = () => { mode = mode === 'pin' ? 'code' : 'pin'; signView(); };
     const run = async (b, f) => { const was = b.textContent; b.disabled = true; b.textContent = 'Signing in…'; $('err').textContent = '';
       try { const r = await f(); if (r.ok && r.token) return signedIn(r); $('err').textContent = r.error || 'That didn’t work.'; } catch (e) { $('err').textContent = 'No internet just now. You need it to sign in.'; }
       b.disabled = false; b.textContent = was; };
-    if ($('asD')) $('asD').onclick = () => { LS.del('NoAuto'); device = dbl; start(); };
-    if ($('asO')) $('asO').onclick = () => run($('asO'), () => call({ act: 'oslogin', app: 'music', school: school || SCHOOLS[0] }, (session() || {}).token));
-    $('sign').firstChild.onsubmit = (e) => { e.preventDefault(); run($('go'), () => mode === 'pin' ? call({ act: 'pinlogin', app: 'music', mobile: $('mob').value, pin: $('pin').value, school: $('sch').value }).then((r) => { if (r.ok) setSchool($('sch').value); return r; }) : call({ act: 'pair', code: $('code').value, name: 'Music page' })); };
+    if ($('asD')) $('asD').onclick = () => { LS.del('NoAuto'); device = dbl; const ds = localStorage.getItem('amaDoubleSchool'); if (ds) setSchool(ds); start(); };
+    if ($('asO')) $('asO').onclick = () => run($('asO'), () => call({ act: 'oslogin', app: 'music', school: $('sch').value }, (session() || {}).token).then((r) => { if (r.ok) setSchool($('sch').value); return r; }));
+    $('sign').firstChild.onsubmit = (e) => { e.preventDefault(); run($('go'), () => mode === 'pin' ? call({ act: 'pinlogin', app: 'music', mobile: $('mob').value, pin: $('pin').value, school: $('sch').value }).then((r) => { if (r.ok) setSchool($('sch').value); return r; }) : call({ act: 'pair', code: $('code').value, name: 'Music page' }).then((r) => { if (r.ok) { school = ''; LS.del('School'); } return r; }) /* the code's own school is used */); };
   }
   // Signing out takes the songs off this device too, unless the Double class page here still uses them.
   async function signOut(msg) {
@@ -149,16 +149,25 @@
     if (!localStorage.getItem(DBL) && 'caches' in window) await caches.delete(CK).catch(() => {});
     signView(msg);
   }
-  $('out').onclick = () => ask('Sign out?', localStorage.getItem(DBL) ? 'You will need to sign in again to play music here.' : 'The downloaded songs come off this device too.', 'Sign out', () => signOut());
-  function ask(h, p, yes, f) { $('dlg').innerHTML = '<h3>' + esc(h) + '</h3><p>' + esc(p) + '</p><div class="acts"><button class="pill" id="dNo">Cancel</button><button class="pill go" id="dYes">' + esc(yes) + '</button></div>'; $('dNo').onclick = () => $('dlg').close(); $('dYes').onclick = () => { $('dlg').close(); f(); }; $('dlg').showModal(); }
+  // 27 Dec 2026 (Tate: "remove sign out button, add a hidden dev button for me with code", "no need to change locations too"): tap the AMA Music title five
+  // times. The code is checked by the server (amaos-checkin musdev), never kept in this page. Signing out and changing school are only in here.
+  let taps = []; $('ttl').onclick = () => { const t = Date.now(); taps = taps.filter((x) => t - x < 3000).concat(t); if (taps.length >= 5) { taps = []; devAsk(); } };
+  function devAsk() { $('dlg').innerHTML = '<form><h3>Dev</h3><label for="dc">Code</label><input id="dc" type="password" inputmode="numeric" autocomplete="off" maxlength="12"><p class="err" id="dErr" role="alert"></p><div class="acts"><button type="button" class="pill" id="dNo">Cancel</button><button class="pill go" id="dYes">Open</button></div></form>';
+    $('dNo').onclick = () => $('dlg').close(); $('dlg').showModal(); $('dc').focus();
+    $('dlg').firstChild.onsubmit = async (e) => { e.preventDefault(); $('dYes').disabled = true; $('dErr').textContent = ''; let r; try { r = await call({ act: 'musdev', device, code: $('dc').value.trim() }); } catch (x) { r = { error: 'No internet. The code is checked online.' }; }
+      if (!$('dc')) return; if (r && r.ok && r.dev) return devShow(); $('dYes').disabled = false; $('dc').value = ''; $('dErr').textContent = (r && r.error) || 'That didn\u2019t work.'; }; }
+  function devShow() { $('dlg').innerHTML = '<h3>Dev</h3><p>' + have.size + ' songs saved on this device. ' + (urlAt ? 'Playlists checked ' + new Date(urlAt).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }) + '.' : 'Playlists not checked since it opened.') + (loadErr ? ' ' + esc(loadErr) : '') + '</p><label for="dSch">School</label><select id="dSch">' + SCHOOLS.map((x) => '<option' + (x === school ? ' selected' : '') + '>' + x + '</option>').join('') + '</select><div class="acts" style="flex-wrap:wrap;margin-top:16px">' + (own ? '<button class="pill" id="dOut">Sign out</button>' : '') + '<button class="pill" id="dRe">Reload</button><button class="pill go" id="dNo">Done</button></div>';
+    $('dSch').onchange = () => { setSchool($('dSch').value); topKey = ''; q = ''; if (P.list) order(P.id); draw(); fill(); };
+    if (own) $('dOut').onclick = () => ask('Sign out?', localStorage.getItem(DBL) ? 'You will need to sign in again to play music here.' : 'The downloaded songs come off this device too.', 'Sign out', () => signOut());
+    $('dRe').onclick = () => location.reload(); $('dNo').onclick = () => $('dlg').close(); }
+  function ask(h, p, yes, f) { $('dlg').innerHTML = '<h3>' + esc(h) + '</h3><p>' + esc(p) + '</p><div class="acts"><button class="pill" id="dNo">Cancel</button><button class="pill go" id="dYes">' + esc(yes) + '</button></div>'; $('dNo').onclick = () => $('dlg').close(); $('dYes').onclick = () => { $('dlg').close(); f(); }; if (!$('dlg').open) $('dlg').showModal(); }
 
   // ---------- the playlists ----------
   // RAW: every playlist that is on for some school; L: what the school picked at the top gets, without the songs switched off there
   let RAW = [], school = LS.get('School', '') || localStorage.getItem('amaDoubleSchool') || '';
   function setSchool(x) { school = x; LS.set('School', x); pick(); }
   function pick() { dropNext(); L = RAW.filter((l) => l.schools && l.schools[school]).map((l) => { const off = new Set(((l.schools || {})[school] || []).map((k) => l.id + '/' + k)); return { ...l, tracks: l.tracks.filter((t) => !off.has(t.id)) }; }).filter((l) => l.tracks.length);
-    $('school').innerHTML = SCHOOLS.map((x) => '<option' + (x === school ? ' selected' : '') + '>' + x + '</option>').join(''); }
-  $('school').onchange = () => { setSchool($('school').value); topKey = ''; q = ''; if (P.list) order(P.id); draw(); fill(); };
+    $('school').textContent = school; }
   let L = [], view = '', q = '', netBad = false, urlAt = 0, loading = null;
   const offline = () => !navigator.onLine || netBad, all = () => RAW.flatMap((l) => l.tracks), byId = (id) => all().find((t) => t.id === id) || (P.t && P.t.id === id ? P.t : undefined), listOf = (id) => L.find((l) => l.id === id);
   const canPlay = (t) => have.has(t.id) || !offline();
@@ -293,7 +302,7 @@
   document.addEventListener('keydown', (e) => { if (e.code === 'Space' && !$('app').hidden && !/INPUT|SELECT|BUTTON/.test(e.target.tagName)) { e.preventDefault(); toggle(); } });
 
   // ---------- starting ----------
-  async function start() { $('sign').hidden = true; $('app').hidden = false; $('out').hidden = !own; // on the Double class sign-in there is nothing of its own to sign out of
+  async function start() { $('sign').hidden = true; $('app').hidden = false;
     keep = new Set(LS.get('Keep', [])); RAW = LS.get('Lists', []); pick(); draw(); await readHave();
     const a = LS.get('At', null); if (a && ((listOf(a.list) || {}).tracks || []).some((t) => t.id === a.id)) { P.list = a.list; P.id = a.id; order(a.id); now(); } draw(); refresh(); setTimeout(plSend, 3000); }
   window.addEventListener('online', () => { netBad = false; if (device) { draw(); refresh(); } }); window.addEventListener('offline', () => { if (device) draw(); });
