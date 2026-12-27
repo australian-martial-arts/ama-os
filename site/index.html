@@ -1325,6 +1325,21 @@
             '<p class="note">AMA OS uses <b>' + esc(r.box) + '</b>\u2019s Google Sheets, Drive and Calendar for the jobs moving off the hub (the hub\u2019s spreadsheet, signed forms and photos in Drive, the trial calendars). Google sign-in, pressed once. AMA OS never sees the password.</p>' +
             (r.connected ? '<p class="note" style="margin:6px 0">Connected by ' + esc(r.by) + ', ' + esc(when(r.at)) + '.</p><ul class="note" style="margin:0 0 8px 18px;padding:0">' + (r.checks || []).map(function (c) { return '<li>' + esc(c.name) + ': ' + (c.ok ? '<span style="color:var(--ok)">working</span>' : '<span style="color:var(--err)">' + esc(c.error || 'not working') + '</span>') + '</li>'; }).join('') + '</ul>' : '<p class="note" style="margin:6px 0"><b>Not connected yet.</b></p>') +
             (can ? '<button class="btn" type="button" id="ggGo" style="width:auto;padding:9px 18px">' + (r.connected ? 'Connect Google again' : 'Connect Google') + '</button> <span class="note" id="ggErr"></span><p class="note" style="margin-top:8px">Sign in as ' + esc(r.box) + ' and tick every box Google shows.</p>' : '<p class="note">Mark connects this.</p>');
+          /* 27 Dec 2026 (Tate): copy the hub's live code into the repo's backup (read only) */
+          if (can && r.connected) {
+            gg.insertAdjacentHTML('beforeend', '<div style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px"><h3 style="margin:0 0 4px">Copy the hub\u2019s code</h3>' +
+              '<p class="note">Reads the hub\u2019s live code with this Google sign-in and saves it as the backup the \u201cHub backup\u201d workflow commits. Changes nothing in the hub.</p>' +
+              '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0"><input id="hcId" placeholder="Script ID (only the first time)" style="flex:2;min-width:200px"><input id="hcVer" placeholder="Version, e.g. v593" style="flex:1;min-width:120px">' +
+              '<button class="btn" type="button" id="hcGo" style="width:auto;padding:9px 18px">Copy code</button></div><div id="hcOut" class="note"></div></div>');
+            $('hcGo').onclick = function () {
+              var btn = $('hcGo'), out = $('hcOut'); btn.disabled = true; out.textContent = 'Reading the hub\u2019s code\u2026';
+              api('amaos-conn', { act: 'hubcode', script: $('hcId').value.trim(), version: $('hcVer').value.trim() }).then(function (x) {
+                btn.disabled = false;
+                if (x && x.ok) { out.innerHTML = '<span style="color:var(--ok)">Saved ' + esc(x.version) + '</span> (through ' + esc(x.how) + '): ' + (x.files || []).map(function (f) { return esc(f.name) + ' ' + Number(f.chars).toLocaleString('en-AU') + ' characters'; }).join(', ') + '. Now run the \u201cHub backup\u201d workflow, or ask Claude to.'; $('hcId').value = ''; return; }
+                out.innerHTML = '<span style="color:var(--err)">' + esc((x && x.error) || 'Couldn\u2019t copy.') + '</span>' + (x && x.help ? '<ol style="margin:6px 0 0 18px;padding:0">' + x.help.map(function (h) { return '<li>' + esc(h) + '</li>'; }).join('') + '</ol>' : '');
+              });
+            };
+          }
           var b = $('ggGo'); if (b) b.onclick = function () { b.disabled = true; api('amaos-conn', { act: 'googleconnect' }).then(function (x) { if (x && x.ok && x.url) location.href = x.url; else { b.disabled = false; $('ggErr').textContent = (x && x.error) || 'Couldn\u2019t start.'; } }); };
         };
         api('amaos-conn', { act: 'google' }).then(ggDraw);

@@ -127,6 +127,9 @@ Deno.serve(async (req) => {
       if (act === "google") return json(await GG.googleStatus());
       if (!["mark", "tate"].includes(g.staff.first)) return json({ ok: false, error: "Mark or Tate connects Google." }, 403);
       return json(await GG.googleConnectUrl(g.staff.name)); }
+    if (act === "hubcode") { // 27 Dec 2026 (Tate): copy the hub's live code into ama_os.hub_backup (read only; the Hub backup workflow commits it)
+      if (!["mark", "tate"].includes(g.staff.first)) return json({ ok: false, error: "Mark or Tate copies the hub's code." }, 403);
+      const GG = await import("../_shared/google.ts"); return json(await GG.hubCodeCopy(g.staff.name, body as Record<string, unknown>)); }
     if (act === "spconnect") { // 18 Dec 2026: the Spotify sign-in link (Mark or Tate)
       if (!["mark", "tate"].includes(g.staff.first)) return json({ ok: false, error: "Mark or Tate connects Spotify." }, 403);
       const S = await import("../_shared/spotify.ts"); return json(await S.spConnectUrl(g.staff.name)); }
