@@ -2,6 +2,7 @@
 //  joinref  the old join page asks if its link is the family's newest. Says only current, replaced or unknown.
 //  cbreply  GHL's "Grading replies -> AMA Toolkit" workflow sends each family's reply, passed on to the Toolkit. Needs the hook key
 //           (ama_os.connections GHL_REPLY_HOOK, made by migration 0201) as ?k= in the address, so only GHL can use it.
+//  evpub, evref, evbook  the public events calendar pages: the events, who invited them, and a free booking (evpub.ts).
 import { sql } from "../_shared/amaos.ts";
 import { refState } from "../_shared/reclog.ts";
 import { tkReply } from "../_shared/toolkit.ts";
@@ -16,6 +17,7 @@ Deno.serve(async (req) => {
     const raw = await req.text(); if (raw.length > 20000) return json({ ok: false }, 413);
     let b: Record<string, unknown> = {}; try { b = JSON.parse(raw); } catch (_) { /* a form post */ b = Object.fromEntries(new URLSearchParams(raw)); }
     if (b.kind === "joinref") return json({ ok: true, state: await refState(b.r) });
+    if (b.kind === "evpub" || b.kind === "evref" || b.kind === "evbook") { const E = await import("../_shared/evpub.ts"); return json(await (b.kind === "evpub" ? E.evPub() : b.kind === "evref" ? E.evRef(b.ref) : E.evBook(b))); }
     if (b.kind === "cbreply") {
       const want = String((await sql`select value from ama_os.connections where name = 'GHL_REPLY_HOOK'`)[0]?.value ?? "");
       if (!same(new URL(req.url).searchParams.get("k") ?? "", want)) return json({ ok: false, error: "Not allowed." }, 403);

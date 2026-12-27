@@ -13,3 +13,11 @@ export async function schema(sql: any) {
   await sql`create table if not exists ama_os.cache (key text primary key, data jsonb, at timestamptz default now())`;
   await sql`truncate ama_os.pin_locks, ama_os.cache`;
 }
+/** A fresh ama_os schema with the hub's tabs, the queue to the hub and the kept answers, made from the real migrations. Tests that use it
+ *  are named tab*.test.ts: the files share one database and run in name order. */
+// deno-lint-ignore no-explicit-any
+export async function hubSchema(db: any, more: string[] = []) {
+  await db.unsafe("drop schema if exists ama_os cascade; create schema ama_os; create table ama_os.staff (email text primary key, name text, role text, preview boolean, active boolean, phone text, hub_role text, synced_at timestamptz, updated_at timestamptz); create table ama_os.cache (key text primary key, data jsonb, at timestamptz default now()); create table ama_os.automations (key text primary key, name text, what text, hub_trigger text, owner text default 'hub', moved_at timestamptz, moved_by text);");
+  for (const f of ["0005_mirror", "0012_records", "0021_hub_outbox", "0023_outbox_append", "0057_mirror_cols", "0078_outbox_ops", ...more])
+    await db.unsafe(Deno.readTextFileSync(new URL(`../../migrations/${f}.sql`, import.meta.url)).replace(/^\s*(revoke|grant) [^;]*;/gm, ""));
+}

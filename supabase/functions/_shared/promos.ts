@@ -222,6 +222,16 @@ export async function promoRead(who: { name: string }, b: Row): Promise<Row> {
   }
   return { ok: false, error: "Unknown action." };
 }
+/** My day's two promotion desk tasks (hub promoDeskTask_ and the promobook line in mydayParts_). */
+export async function promoDesk(): Promise<{ promo: Row | null; promobook: Row | null }> {
+  const L = await promoList(), t = today(), [map, G, A, J] = await Promise.all([cidMap(L), given(), att(), joins()]);
+  const a = (await arrivals(t, L, map, G, A, J)).filter((x) => !x.here || (x.items as Row[]).some((i) => !i.given && i.due)), low = (v: unknown) => s(v).toLowerCase();
+  const line = (x: Row) => { const due = (x.items as Row[]).filter((i) => !i.given && i.due).map((i) => low(i.item) + (/report/i.test(s(i.item)) ? " (instructor fills it in before class)" : ""));
+    return s(x.time) + " " + s(x.who) + " (" + s(x.promo) + (x.prog ? ", " + low(x.prog) : "") + ")" + (due.length ? ": give " + due.join(" + ") : "") + ". " + s(x.collect) + "." + (x.near ? " Talk to them about joining: membership would start " + s(x.startText) + "." : ""); };
+  const tb = await toBook(await people(L, A, J), A);
+  return { promo: a.length ? { t: "Promotion arrivals today", n: a.length, d: a.slice(0, 4).map((x) => s(x.school) + " " + line(x)).join(" ") + (a.length > 4 ? " And more." : "") + " Tick them in (and any hand-outs) in Events > Promotions.", href: "#promos" } : null,
+    promobook: tb.length ? { t: "Promotion families to book in", n: tb.length, d: tb.slice(0, 4).map((x) => s(x.name) + " (" + s(x.promo) + (x.done ? ", " + low(x.label) : ", not started") + ")").join("; ") + (tb.length > 4 ? " and more" : "") + ". They have paid but have no class booked. Book them from Events > Promotions.", href: "#promos" } : null };
+}
 export const PROMO_READ_ACTS = ["list", "day", "people", "wins", "pinfo"];
 
 /* 20 Dec 2026 (Tate: "from each person who are apart of a promotion can u see who joined as a member", then "add joined from EFC"):

@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { JSDOM } from 'jsdom';
 
-const HUB = 'https://script.google.com/macros/s/AKfycby0ZH6268IMypMEv7gjQFRdBxZ0L1jxe7LB780wEya8XRjiOAKf4pbO6MOFOrJVO35J/exec';
+const HUB = 'https://ptdrcxngaptcgswfbjhg.supabase.co/functions/v1/amaos-hook';
 const ORIGIN = 'https://ama-os.train-ama.com';
 const OUT = process.env.OUT || 'site/events-new';
 const ROOT = process.env.ROOT || '/events-new/';

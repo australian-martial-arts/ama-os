@@ -324,7 +324,7 @@ export async function campHub(me: Me, b: Row) {
 // ---------- Events calendar (hub evcal_ act list). Needs the hub to send 'Events calendar', 'Community Growth Days' and 'CGD people'
 // every few minutes (hub change for Tate). The month themes are a hub setting; if Mark has changed them the check will differ.
 // deno-lint-ignore no-explicit-any
-const EVCAL: Record<string, any> = { tab: 'Events calendar', year: 2027, live: false, ghlOn: false, textsOn: false,
+export const EVCAL: Record<string, any> = { tab: 'Events calendar', year: 2027, live: false, ghlOn: false, textsOn: false,
   pageBase: 'https://ama-os.train-ama.com/events/', soonDays: 60,
   headers: ['Id', 'On', 'Title', 'Kind', 'Job', 'Look', 'Schools', 'Start', 'End', 'Times', 'Ages', 'Price', 'Cap', 'Booking', 'Link', 'Blurb', 'Owners', 'Data', 'Updated by', 'Updated at'],
   editors: ['mark', 'sarah', 'hakan', 'ridvan', 'busra', 'laurie','tate'],
@@ -347,7 +347,7 @@ function gasDateString(v: unknown) { const t = s(v); if (!ISO.test(t)) return t;
 const jsonOf = (v: unknown) => { try { const o = JSON.parse(s(v) || "{}"); return o && typeof o === "object" ? o : {}; } catch (_) { return {}; } };
 const ymdCell = (v: unknown) => s(v).replace(/^'/, "").slice(0, 10);
 /** Mark's month themes (hub setting EVCAL_THEMES), as the hub showed them at the last check; the built-in list until then. */
-async function evcalThemes() { const r = (await sql`select data from ama_os.cache where key = 'evcal_themes'`.catch(() => []))[0]; return Array.isArray(r?.data) && (r.data as unknown[]).length === 12 ? r.data : EVCAL.themes; }
+export async function evcalThemes() { const r = (await sql`select data from ama_os.cache where key = 'evcal_themes'`.catch(() => []))[0]; return Array.isArray(r?.data) && (r.data as unknown[]).length === 12 ? r.data : EVCAL.themes; }
 export async function evcalList(me: Me) {
   const first = me.name.toLowerCase().split(" ")[0];
   const [rows, evs, pps, people] = await Promise.all([tab("Events calendar", "Id"), tab("Community Growth Days", "Id"), tab("CGD people", "Id"), depMeta().then((m) => m.people)]);

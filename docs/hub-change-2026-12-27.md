@@ -19,6 +19,7 @@ The edits are in `apps-script/Code.gs`, each marked `27 Dec 2026 (Tate)` or usin
 | `lateHuDaily` | first line also stops for `'latehu'` |
 | `syncCalendars` | first line: stop if `amaosOwns_('calsync')` |
 | `gnSync` | first line: stop if `amaosOwns_('gnsheet')` |
+| `payEosTick_` | after `if (!EOS.on) return;`: stop if `amaosOwns_('shiftend')` |
 | `amaosWrite_` | before `if (b.act === 'route')`: answer `kind: 'owns'` with the list it stands down for |
 | `amaosOutboxTick` | `BBC sign-ups` is in the hub's own spreadsheet; an add that is already there is skipped |
 
@@ -35,6 +36,7 @@ AMA OS asks the hub before it takes any of these, and refuses if this change isn
 | Recommendations | the join page has to ask AMA OS first (step 4). The family text has the same words but the link is now `ama-os.train-ama.com/join/` |
 | Trial calendars | refresh `calpreview`: most should be "same". Only events the sync made itself are touched |
 | Grading numbers sheet | refresh `gnpreview`: sheet and hub counts should match |
+| End-of-shift check | refresh `eospreview` after the last shift shows today's messages (cache `eospreview`). Same words as the hub |
 | Black Belt Club sign-ups | amaos-dash `{act: "tabowner", tab: "BBC sign-ups", owner: "amaos"}` |
 
 ## 4. Addresses to change in GHL
@@ -42,6 +44,16 @@ AMA OS asks the hub before it takes any of these, and refuses if this change isn
 - Workflow "Grading replies -> AMA Toolkit": post to `/functions/v1/amaos-hook?k=<key>` with `kind: cbreply`. The key is made by migration
   0201 in `ama_os.connections` (`GHL_REPLY_HOOK`). Never put it in the repo. Change the address, don't add a second one, or replies go twice.
 
+## 5. My day's last hub parts
+AMA OS works them out itself every 4 minutes beside the hub's copy and writes what differs to `ama_os.cache` `mydayparts_check`.
+Needs `supabase/owner/0205_grade_calls.sql` run first (the Toolkit's grading calls, read only). When `diff` is empty or explained:
+`insert into ama_os.cache (key, data, at) values ('mydayparts_native', '{"on": true}', now()) on conflict (key) do update set data = excluded.data;`
+If any part can't be read the hub's copy is still used, until the hub is off.
+
+## 6. Events calendar pages
+`site/events`, `site/events-new` and the page builder use `amaos-hook` (`evpub`, `evref`, `evbook`), not the hub. Staff changes save in AMA OS.
+Still in test, as in the hub: bookings are marked TEST until `ama_os.cache` `evcal_live` is `{"live": true}`. That is Mark's call.
+
 ## Still the hub's
-The end-of-shift check (`payEosTick_`), `amaosHoldsPush`, `amaosOutboxTick`, `mydayparts`, the events booking pages (`evpub`, `evbook`, `evref`),
-prep, the code backup (stops with the hub; the code is in this repo) and member videos.
+`amaosHoldsPush`, `amaosOutboxTick`, the camp page (until 27 Jan), the month themes and message wording on the Events calendar screen,
+the code backup (stops with the hub; the code is in this repo) and member videos.

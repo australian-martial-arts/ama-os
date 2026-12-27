@@ -1,5 +1,5 @@
 // 27 Dec 2026 (Tate): the Deputy autopilot, the 30-minute shift reminder and the lateness heads-up, done by AMA OS (hub dpaTick_, geoTick_, payPreTick_, lateHu*).
-// The end-of-shift check (hub payEosTick_, automation clock_alerts) is still the hub's. Same rules and
+// The end-of-shift check (hub payEosTick_) is at the bottom, with its own switch (shift_end). Same rules and
 // words as the hub, approved by Mark 16, 23, 26 and 29 Nov 2026:
 //  5 min after a shift starts with nobody clocked on: one text (1 = here and forgot, 2 = running late, 3 = not working)
 //  20 min in with no clock-on and no reply: the manager on duty, Mark, Hakan and Sarah are told
@@ -308,4 +308,77 @@ export async function lateTick(o: { preview?: boolean } = {}) {
     await outbox("Staff records", "SR" + Date.now().toString(36).toUpperCase() + id, "Id", { At: { $date: new Date().toISOString() }, "Staff id": Number(id), Staff: m.names[id], Type: "Note", Title: "Lateness heads-up text sent (automatic)", Detail: body, Actions: "", Due: "", By: "AMA OS", Status: "Closed" }); }
   if (!o.preview) await sql`insert into ama_os.cache (key, data, at) values ('latehu', ${sql.json({ day: today } as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
   return { ok: true, n: out.length, list: out };
+}
+
+// ---------- End-of-shift check to the manager on duty (hub payEosTick_, payEosReply_). Same words. Mark confirms it in AMA OS; the others by text.
+const EOS = { after: 15, push: ["mark"], replyHours: 8 };
+type E = { sentAt: number; mgr: string; mob?: string; push?: true; seen?: number; done?: 1; ids: number[] };
+export type EosState = { day: string; s: Record<string, E> };
+/** The message for one school, or "" while a shift is still running or nobody is on duty (hub payEosTick_, words unchanged). */
+export function eosText(school: string, c: Ctx): { mgr: string; txt: string; ids: number[] } | null {
+  const list = c.ro.filter((r) => c.school[r.OperationalUnit] === school).sort((a, b) => a.StartTime - b.StartTime), mgr = MGR[school]?.[c.dow];
+  if (!list.length || !mgr || c.now < Math.max(...list.map((r) => r.EndTime)) + EOS.after * 60) return null;
+  const used = new Set<number>(), lines: string[] = [], absent: string[] = [];
+  for (const r of list) {
+    const x = c.ts.find((y) => (!!r.MatchedByTimesheet && y.Id === r.MatchedByTimesheet) || (y.Employee === r.Employee && y.StartTime < r.EndTime && (y.IsInProgress ? c.now : y.EndTime) > r.StartTime)), nm = cap(c.names[r.Employee]), rt = t(r.StartTime) + "\u2013" + t(r.EndTime);
+    if (x) { used.add(x.Id); lines.push(`${nm} ${rt}, ` + (x.IsInProgress ? `still clocked on since ${hma(x.StartTime)}` : `clocked ${hma(x.StartTime)}\u2013${hma(x.EndTime)}`)); }
+    else { lines.push(`${nm} ${rt}, NOT clocked on`); absent.push(nm); }
+  }
+  for (const x of c.ts) if (!used.has(x.Id) && c.school[x.OperationalUnit ?? 0] === school) lines.push(`${cap(c.names[x.Employee])} worked ${hma(x.StartTime)}\u2013${x.IsInProgress ? "now" : hma(x.EndTime)} (not rostered)`);
+  const ex = absent[0] ? absent[0] + " not in" : cap(c.names[list[0].Employee]) + " left 5:30";
+  return { mgr, ids: list.map((r) => r.Id), txt: `AMA ${school}, ${day(list[0].StartTime)}: ${lines.join(". ")}. Reply OK if correct, or tell us what happened, e.g. "${ex}".` };
+}
+/** The manager's answer: OK, "Tom not in" (taken off the roster if nobody clocked on), or a note for Busra to check. Returns what to say back. */
+export async function eosAnswer(schools: string[], st: EosState, body: string, c: Pick<Ctx, "names" | "ro" | "io">): Promise<string> {
+  const txt = s(body), low = txt.toLowerCase(), mgr = cap(st.s[schools[0]].mgr); for (const k of schools) st.s[k].done = 1;
+  if (/^(ok|okay|k|yes|yep|y|all good|good|correct|confirmed|all correct|thanks|\u{1F44D})[.! ]*$/iu.test(txt)) { for (const k of schools) await c.io.log("End-of-shift confirmed", "", k, "", "All correct", `${mgr}: ${txt}`, "", "Confirmed"); return "Thanks, confirmed."; }
+  const notIn = /(not in|didn'?t (come|show|turn up|work)|no[- ]?show|absent|sick|away|not working|off today|didn'?t make it|cancel)/i.test(low), done: string[] = [], notes: string[] = [];
+  for (const k of schools) for (const id of st.s[k].ids) {
+    const r = c.ro.find((x) => x.Id === id), nm = r ? cap(c.names[r.Employee]) : ""; if (!r || !nm || !new RegExp("\\b" + nm.toLowerCase().replace(/[^a-z'-]/g, "") + "\\b").test(low)) continue; // whole names only: the hub also matched "Tim" inside "sometimes"
+    if (notIn && !r.MatchedByTimesheet && !(await c.io.sheet(r))) {
+      try { await c.io.dep("supervise/roster/discard", { intRosterArray: [r.Id] }); done.push(nm + " not in"); await c.io.log("No-show (manager)", c.names[r.Employee], k, span(r), "Shift removed: not in", `${mgr}: ${txt}`, r.Id, "Removed from Deputy"); } catch (_) { notes.push(nm); }
+    } else notes.push(nm);
+  }
+  if (notes.length || !done.length) await c.io.log("Manager note", notes.join(", "), schools.join("/"), "", "For Busra to check", `${mgr}: ${txt.slice(0, 280)}`, "", "Needs checking"); // in Busra's 8pm summary, as with the hub's autopilot
+  return done.length ? `Thanks, updated: ${done.join(", ")}.${notes.length ? " Busra will check the rest." : ""}` : "Thanks, Busra will check this.";
+}
+const eosKeep = (st: EosState) => sql`insert into ama_os.cache (key, data, at) values ('eos_state', ${sql.json(st as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
+const eosIo: Io = { ...live, log: async (a, p, sc, sh, ch, why, rid, res) => await live.log(a, p, sc, sh, ch, why, s(rid) || "EOS" + crypto.randomUUID().slice(0, 8), res) };
+/** Every 5 minutes. Nothing at all until AMA OS owns it. */
+export async function eosTick(o: { preview?: boolean } = {}) {
+  const d = new Date(), now = Math.floor(d.getTime() / 1000), today = ymd(d);
+  if (!o.preview && !(await owns("shiftend"))) return { off: true };
+  if (!o.preview && !(await sql`insert into ama_os.cache (key, data, at) values ('eos_run', '{}'::jsonb, now()) on conflict (key) do update set at = now() where ama_os.cache.at < now() - interval '4 minutes' returning 1`).length) return { busy: true };
+  const moved = (await sql`select moved_at from ama_os.automations where key = 'shift_end'`)[0]?.moved_at, since = moved ? new Date(moved as string).getTime() / 1000 : now;
+  let st = (await sql`select data from ama_os.cache where key = 'eos_state'`)[0]?.data as EosState | undefined; if (st?.day !== today) st = { day: today, s: {} };
+  const c = await context(today, now, since, eosIo), out: string[] = [];
+  for (const school of [...new Set(c.ro.map((r) => c.school[r.OperationalUnit]).filter(Boolean))]) {
+    if (st.s[school]) continue; const m = eosText(school, c); if (!m) continue;
+    if (o.preview) { out.push(cap(m.mgr) + ": " + m.txt); continue; }
+    if (Math.max(...c.ro.filter((r) => m.ids.includes(r.Id)).map((r) => r.EndTime)) + EOS.after * 60 < since) { st.s[school] = { sentAt: now, mgr: m.mgr, ids: [], done: 1 }; continue; } // the hub had already sent this one
+    const e: E = { sentAt: now, seen: now, mgr: m.mgr, ids: m.ids }, plain = m.txt.replace(/ Reply OK if correct.*$/, ""), key = `eos:${today}:${school}`; let sent = "";
+    if (EOS.push.includes(m.mgr)) {
+      const { notify } = await import("./push.ts"), p = await notify([m.mgr], { title: "End of shift: " + school, body: plain + " Tap to confirm or say what happened.", url: "/#/eos", tag: "eos-" + school }).catch(() => ({ sent: [] as string[] }));
+      if (p.sent.length) { e.push = true; sent = "AMA OS alert"; const k = "eos_" + m.mgr, cur = ((await sql`select data from ama_os.cache where key = ${k}`)[0]?.data as { items?: Row[] } | undefined)?.items ?? [];
+        await sql`insert into ama_os.cache (key, data, at) values (${k}, ${sql.json({ items: [...cur.filter((x) => x.school !== school), { school, text: plain.slice(0, 1500), at: d.toISOString() }] } as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`; }
+    }
+    if (!sent) { const mob = await staffMobile(m.mgr); if (mob) { const r = await deliver(key, { flow: "shiftend", record: key, kind: "eos", channel: "sms", to: mob, body: m.txt }, () => sendSms(mob, m.txt)); if (/^(sent|already)/.test(r)) { e.mob = mob; sent = "Sent"; } else continue; } } // a failed text is tried again on the next run
+    st.s[school] = e; await eosKeep(st); out.push(school + ": " + (sent || "no mobile for " + m.mgr));
+    await eosIo.log("End-of-shift check", cap(m.mgr), school, day(now), plain.slice(0, 450), "", "", sent || "No mobile");
+  }
+  if (o.preview) return { ok: true, day: today, shifts: c.ro.length, lines: out };
+  const by = new Map<string, string[]>(); for (const [k, x] of Object.entries(st.s)) if (x.mob && !x.done && now - x.sentAt < EOS.replyHours * 3600) by.set(x.mob, [...(by.get(x.mob) ?? []), k]);
+  for (const [mob, ks] of by) try {
+    const rep = await inbound(mob, Math.max(...ks.map((k) => st!.s[k].seen ?? now)) + 1); if (!rep) continue; for (const k of ks) st.s[k].seen = rep.at;
+    const say = await eosAnswer(ks, st, rep.body, c); await eosKeep(st); await live.text(`eos:ack:${today}:${ks.join("+")}`, "ack", mob, say);
+  } catch (e) { console.log("eos reply " + err(e)); }
+  await eosKeep(st); return { ok: true, sent: out };
+}
+/** Mark's answer from the AMA OS screen (hub amaosEosReply_). */
+export async function eosFromScreen(me: { name: string }, b: Row): Promise<Row> {
+  const txt = s(b.text).slice(0, 500); if (!txt) return { ok: false, error: "Tap OK or say what happened." };
+  const d = new Date(), st = (await sql`select data from ama_os.cache where key = 'eos_state'`)[0]?.data as EosState | undefined, me1 = low1(me.name);
+  const ks = Object.entries(st?.s ?? {}).filter(([k, x]) => x.push && !x.done && x.mgr === me1 && (!b.school || b.school === k)).map(([k]) => k);
+  if (!st || !ks.length) return { ok: false, error: "Nothing waiting for you to confirm." };
+  const say = await eosAnswer(ks, st, txt, await context(st.day, Math.floor(d.getTime() / 1000), 0, eosIo)); await eosKeep(st); return { ok: true, schools: ks, say };
 }
