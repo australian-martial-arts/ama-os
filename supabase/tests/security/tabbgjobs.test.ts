@@ -11,7 +11,7 @@ Deno.test({ name: "the timers send the background jobs to amaos-bg and everythin
   await hubSchema(db); await db`create table ama_os.connections (name text primary key, value text)`; await db`insert into ama_os.connections values ('REFRESH_KEY', 'test-key')`;
   await db.unsafe(`create schema if not exists net; create table if not exists ama_os.sent (id bigserial, url text, body jsonb, headers jsonb);
     create or replace function net.http_post(url text, body jsonb, headers jsonb, timeout_milliseconds int) returns bigint language sql as 'insert into ama_os.sent (url, body, headers) values (url, body, headers) returning id';`);
-  await db.unsafe(Deno.readTextFileSync(at("migrations/0208_bg_function.sql")));
+  await db.unsafe(Deno.readTextFileSync(at("migrations/0209_bg_function.sql")));
   const { isBgJob } = await import("../../functions/_shared/hubcall.ts");
   for (const w of [...JOBS, ...OTHER]) { await db`delete from ama_os.sent`; await db`select ama_os.refresh_call(${w})`;
     const r = (await db`select url, body, headers->>'x-amaos-refresh' as k from ama_os.sent`)[0];

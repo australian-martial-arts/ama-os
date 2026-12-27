@@ -11,5 +11,5 @@ export async function hubCall(who: string, mobile: string, body: Record<string, 
 export async function hubSave(ck: string, data: Record<string, unknown>) {
   await sql`insert into ama_os.cache (key, data, at) values (${ck}, ${sql.json(data as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
 }
-/** The heavy background jobs, which the database's timers start in amaos-bg (ama_os.refresh_call, migration 0208: keep the two lists the same). */
+/** The heavy background jobs, which the database's timers start in amaos-bg (ama_os.refresh_call, migration 0209: keep the two lists the same). */
 export const isBgJob = (what: string) => what === "bgjobs" || what === "staffnums" || what === "w3check" || what.startsWith("w3check:");
