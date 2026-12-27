@@ -83,13 +83,13 @@ flows: ['clock', 'preshift', 'latehu', 'tkskip', 'bbctab', 'calsync', 'gnsheet',
 | Promotion messages to staff | `promostaff:preview`. Switch before 5pm. A person the hub already mentioned (Promo log) isn't mentioned again |
 | Weekly pay report | `payreport:preview` next to the hub's last report. Switch once last week's report says FINAL, any day but Monday. The copy to Mark comes from info@ |
 | Staff updates summary | `updsummary:preview`. Switch before 8:30pm |
-| Reply on closed days | Last days 31 Dec and 1 Jan, then nothing more to do. A family gets one reply a day whoever sent it. New closed dates and words need Mark's OK |
+| Reply on closed days | Closed days left: 28 Dec, 31 Dec and 1 Jan, then nothing more to do. A family gets one reply a day whoever sent it. New closed dates and words need Mark's OK |
 | Emails to info@ into GHL | `mailin:preview` (counts for the last day). Only emails after the switch go in |
 | New members' EFC billing | `efcbill:preview`: each family's result next to the hub's Close the sale cards. A problem the hub already texted about can be texted once more, 24 hours after the switch |
 | Little Dragons: ask their instructor | Next grading date needed first: `LDG` in `ldgask.ts` (it refuses while the date is past). Let the hub's open questions run out (4 days) |
 | EFC memberships | `efcuse:preview` after about a day: `people.read` should equal `people.people`, and `use` should have built. Compare with the hub's three screens. Enrolled vs attending needs 84 days of class registers first |
 | Shop sales and website stock | `shoptick:preview` must say "reads the hub's sales" (AMA OS uses `STRIPE_SECRET_KEY`, the hub its own shop key: both must be the same Stripe account). Switch with no sale waiting |
-| Grading photos to Member Hub | `tkphotos:preview`: `toCopy` should be near 0 |
+| Grading photos to Member Hub | `tkphotos:preview`: on 27 Dec it showed 662 to copy and only 15 done by the hub, out of 694 in 35 days. Find out why the hub stopped, and OK the backlog, before switching (it copies 15 every 30 minutes) |
 | Black Belt Club sign-ups | amaos-dash `{act: "tabowner", tab: "BBC sign-ups", owner: "amaos"}` |
 
 ## 4. Addresses to change in GHL
@@ -113,7 +113,7 @@ the code backup (stops with the hub; the code is in this repo) and member videos
 
 ## The hub timers found on 27 Dec
 All now have an AMA OS version, off until switched (migration 0207, and the hub change in 2b). See what one would do, changing and sending nothing, with
-`select ama_os.refresh_call('<name>:preview')` as postgres; the answer is in `ama_os.cache` under `preview:<name>` a few seconds later.
+the GitHub workflow "AMA OS db check", input `test` = `<name>:preview` (the SQL editor's login isn't allowed to); the answer is in `ama_os.cache` under `preview:<name>` a few seconds later.
 `efcuse` is the only one that reads anything before it is switched (EFC, to build its lists).
 
 | Hub timer | AMA OS |
