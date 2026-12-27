@@ -38,10 +38,11 @@
   .off{font-size:14px;font-weight:500;color:#121312;background:#ffd200;border-radius:6px;padding:4px 8px}
 
   .mid{grid-area:m;display:grid;grid-template-rows:auto minmax(0,1fr);min-height:0;min-width:0}
-  nav{display:flex;gap:8px;overflow-x:auto;padding:4px 20px 12px;scrollbar-width:none} nav::-webkit-scrollbar{display:none}
-  nav button{flex:none;display:flex;align-items:center;gap:12px;border-radius:10px;padding:8px 16px;min-height:56px;text-align:left;max-width:260px;color:var(--sub);transition:background-color .15s var(--ease)}
-  nav button[aria-current="true"]{background:var(--panel2);box-shadow:inset 0 0 0 1px var(--line);color:var(--fg)} nav .tx{min-width:0}
-  nav b{display:block;font-size:15px;font-weight:500} nav small{display:block;font-size:13px;color:var(--mut)}
+  nav{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;padding:4px 20px 12px}
+  nav button,.pls button{min-width:0;border-radius:10px;padding:0 16px;height:64px;text-align:left;background:var(--panel2);box-shadow:inset 0 0 0 1px var(--line);transition:transform .15s var(--ease)} nav button:active,.pls button:active{transform:scale(.98)}
+  nav button[aria-current="true"],.pls button[aria-current="true"]{box-shadow:inset 0 0 0 2px var(--fg)}
+  nav b,.pls b{display:flex;align-items:center;gap:8px;min-width:0;font-size:16px;font-weight:500} nav small,.pls small{display:block;font-size:14px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis} nav .eq,.pls .eq{display:none;flex:none;height:12px} nav .src .eq,.pls .src .eq{display:flex} nav .eq i,.pls .eq i{height:12px;width:3px}
+  .pls{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin-top:16px;max-height:60vh;overflow:auto;overscroll-behavior:contain} .pls button{background:rgba(240,241,238,.08)} dialog.wide{max-width:760px}
   .art{flex:none;border-radius:12px;overflow:hidden;background:#232523;} .art img{display:block;width:100%;height:100%}
 
   main{overflow:auto;overscroll-behavior:contain;padding:4px 12px 24px}
@@ -53,7 +54,7 @@
   li{position:relative} li b i{font-style:normal;font-weight:400;font-size:15px;color:var(--mut)} li:has(.q)>button:first-child,li.w>button:first-child{padding-right:72px}
   li .q{position:absolute;right:4px;top:4px;width:56px;height:56px;display:grid;place-items:center;color:var(--mut);padding:0} li .q.on{color:var(--acc)}
   li button:not(.q){width:100%;display:grid;grid-template-columns:32px minmax(0,1fr) 20px;gap:12px;align-items:center;text-align:left;height:64px;padding:0 8px;border-radius:10px;transition:background-color .15s var(--ease)}
-  li button:active:not(:disabled){background:var(--panel2)} @media(hover:hover){li button:hover:not(:disabled),nav button:hover{background:var(--panel2)}}
+  li button:active:not(:disabled){background:var(--panel2)} @media(hover:hover){li button:hover:not(:disabled){background:var(--panel2)}}
   li .n{justify-self:center;color:var(--mut);font-size:15px;font-variant-numeric:tabular-nums} li b{display:block;font-weight:500;font-size:17px} li small{display:block;color:var(--sub);font-size:14px;margin-top:2px}
   li.now button:not(.q){background:var(--panel2);box-shadow:inset 0 0 0 1px var(--line)} li.now b{color:var(--acc)} li .sv{color:var(--mut)} li .sv svg{width:18px;height:18px} ol.all .sv{display:none} ol.all li button:not(.q){grid-template-columns:32px minmax(0,1fr)}
   .eq{display:flex;align-items:flex-end;gap:3px;height:16px} .eq i{width:4px;height:16px;border-radius:1px;background:var(--acc);transform-origin:50% 100%;transform:scaleY(.3)}
@@ -224,12 +225,21 @@
   function removeDl(l) { ask('Remove the download?', l.name + ' will need the internet to play again.', 'Remove', async () => { keep.delete(l.id); LS.set('Keep', [...keep]); full = false; for (const t of (RAW.find((x) => x.id === l.id) || l).tracks) await drop(t.id).catch(() => {}); draw(); }); }
 
   // ---------- drawing ----------
-  function draw() { if (!L.length) { $('nav').innerHTML = $('top').innerHTML = $('ol').innerHTML = ''; $('note').hidden = false; $('note').textContent = loadErr || (offline() ? 'No internet, and nothing is saved on this device yet. Connect once to load the music.' : loading || !urlAt ? 'Loading the music…' : 'No music has been switched on for ' + school + ' yet. Mark or Tate choose it in AMA OS: Classes, Check-in tablets, Music.'); drawOff(); drawPlayer(); return; }
+  function draw() { if (!L.length) { $('nav').innerHTML = $('top').innerHTML = $('ol').innerHTML = navKey = ''; $('note').hidden = false; $('note').textContent = loadErr || (offline() ? 'No internet, and nothing is saved on this device yet. Connect once to load the music.' : loading || !urlAt ? 'Loading the music…' : 'No music has been switched on for ' + school + ' yet. Mark or Tate choose it in AMA OS: Classes, Check-in tablets, Music.'); drawOff(); drawPlayer(); return; }
     if (!listOf(view)) view = (listOf(LS.get('View', '')) || L[0]).id; drawNav(); drawTop(); drawList(); drawOff(); drawPlayer(); }
   function drawOff() { $('off').hidden = !offline(); }
-  function drawNav() { $('nav').hidden = L.length < 2; if ($('nav').children.length !== L.length) $('nav').innerHTML = L.map(() => '<button><span class="tx"><b class="cut"></b><small></small></span></button>').join('');
-    L.forEach((l, i) => { const b = $('nav').children[i], h = l.tracks.length - missing(l).length; b.dataset.l = l.id; b.setAttribute('aria-current', String(l.id === view)); b.querySelector('b').textContent = l.name;
-      b.querySelector('small').textContent = h === l.tracks.length ? plural(h) + ', saved' : h ? h + ' of ' + l.tracks.length + ' saved' : plural(l.tracks.length); }); }
+  // up to four playlists as buttons (three beside the player, two on a phone); more than that, the last button opens all of them
+  const tile = (l) => '<button data-l="' + esc(l.id) + '"><b><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span><span class="cut">' + esc(l.name) + '</span></b><small></small></button>';
+  let navKey = '';
+  function drawNav() { const max = Math.max(2, Math.min(4, Math.floor(($('main').clientWidth || 800) / 175))), more = L.length > max; let S = L.slice(0, more ? max - 1 : max); if (more && !S.some((l) => l.id === view)) S = S.slice(0, -1).concat(listOf(view) || []);
+    const key = S.map((l) => l.id + l.name).join('|') + (more ? L.length : ''); $('nav').hidden = L.length < 2;
+    if (key !== navKey) { navKey = key; $('nav').innerHTML = S.map(tile).join('') + (more ? '<button data-all="1"><b><span class="cut">All playlists</span></b><small>' + L.length + ' to pick from</small></button>' : ''); }
+    fillTiles($('nav')); if ($('all')) fillTiles($('all')); }
+  function fillTiles(box) { box.querySelectorAll('[data-l]').forEach((b) => { const l = listOf(b.dataset.l); if (!l) return; const n = l.tracks.length, h = n - missing(l).length, on = !!P.id && P.list === l.id; b.setAttribute('aria-current', String(l.id === view)); b.classList.toggle('src', on);
+      b.querySelector('small').textContent = (on && !AU.paused ? 'Playing, ' : '') + (h === n ? plural(n) + ', saved' : h ? h + ' of ' + n + ' saved' : plural(n)); }); }
+  function openAll() { $('dlg').innerHTML = '<h3>Playlists</h3><div class="pls" id="all">' + L.map(tile).join('') + '</div><div class="acts"><button class="pill" id="dNo">Close</button></div>'; fillTiles($('all')); $('dNo').onclick = () => $('dlg').close(); $('all').onclick = (e) => { const b = e.target.closest('[data-l]'); if (b) { $('dlg').close(); look(b.dataset.l); } }; $('dlg').classList.add('wide'); $('dlg').showModal(); }
+  $('dlg').addEventListener('close', () => $('dlg').classList.remove('wide')); window.addEventListener('resize', () => { if (L.length) drawNav(); });
+  function look(id) { view = id; LS.set('View', view); q = ''; topKey = ''; draw(); $('main').scrollTop = 0; }
   let topKey = '';
   function drawTop() { const l = listOf(view); if (!l) return; const miss = missing(l), n = l.tracks.length, h = n - miss.length, want = keep.has(l.id), left = miss.reduce((a, t) => a + (t.size || 0), 0);
     if (topKey !== l.id || !$('find')) { topKey = l.id; $('top').innerHTML = '<h2></h2><p id="tp"></p><div class="acts"><button class="pill go" id="pAll"></button><button class="pill" id="dl"></button></div><div class="bar" id="bar"><i></i></div><p class="err" id="dlE" hidden></p><input class="find" id="find" type="search" placeholder="Find a song" aria-label="Find a song in this playlist">';
@@ -245,7 +255,7 @@
     $('ol').innerHTML = rows.map(({ t, i }) => { const now = P.id === t.id; const nm = name(t), can = canPlay(t); return '<li' + (now ? ' class="now"' : '') + '><button data-t="' + esc(t.id) + '"' + (now ? ' aria-current="true"' : '') + (can ? '' : ' disabled title="Not saved on this device"') + '><span class="n">' + (now ? '<span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>' : i + 1) + '</span><span class="cut"><b class="cut">' + esc(nm.m) + (nm.x ? ' <i>' + esc(nm.x) + '</i>' : '') + '</b>' + (t.artist ? '<small class="cut">' + esc(t.artist) + '</small>' : '') + '</span><span class="sv">' + (have.has(t.id) ? IC.tick : '') + '</span></button>' + (P.id && P.list === view && !now && can ? '<button class="q" data-q="' + esc(t.id) + '" aria-label="Play ' + esc(nm.m) + ' next">' + IC.qn + '</button>' : '') + '</li>'; }).join('');
     $('note').hidden = !!rows.length; $('note').textContent = 'No song here matches “' + q.trim() + '”.'; }
   function mark(id) { const b = [...$('ol').querySelectorAll('button')].find((x) => x.dataset.t === id); if (b) { b.lastChild.innerHTML = IC.tick; b.disabled = false; } }
-  $('nav').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; view = b.dataset.l; LS.set('View', view); q = ''; topKey = ''; draw(); $('main').scrollTop = 0; b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); };
+  $('nav').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.all) openAll(); else look(b.dataset.l); };
   $('ol').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.q) return playNext(b.dataset.q); if (P.id === b.dataset.t && P.src) return toggle(); P.list = view; order(b.dataset.t); play(b.dataset.t); };
 
   // ---------- playing ----------
@@ -323,7 +333,7 @@
   function now() { drawList(); drawPlayer(); follow(); const t = byId(P.id); document.title = t ? t.title + ' · AMA Music' : 'AMA Music';
     if ('mediaSession' in navigator) try { navigator.mediaSession.metadata = t ? new MediaMetadata({ title: t.title, artist: t.artist || 'AMA', album: (listOf(P.list) || {}).name || '', artwork: [{ src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' }] }) : null; } catch (e) {} }
   function drawPlayer() { const t = byId(P.id), on = !AU.paused; const nm = t && name(t), v = listOf(view); $('ti').textContent = t ? nm.m : v ? v.name : 'AMA Music'; $('ar').textContent = t ? [t.artist || (listOf(P.list) || {}).name, nm.x].filter(Boolean).join(', ') : v ? plural(v.tracks.length) + '. Press play to start.' : ''; if (on) awake();
-    document.body.classList.toggle('playing', on);
+    document.body.classList.toggle('playing', on); if (L.length) drawNav();
     const nx = t && loop !== 'one' ? byId(step(1, loop === 'all')) : null; const nid = nx && nx.id !== P.id ? nx.id : ''; $('nx').textContent = nid ? 'Next: ' + name(nx).m : ''; $('ol').querySelectorAll('.q').forEach((b) => b.classList.toggle('on', b.dataset.q === nid)); if ($('pAll')) $('pAll').innerHTML = shuf ? IC.shuf + 'Shuffle' : IC.play + 'Play all'; $('pp').innerHTML = on ? IC.pause : IC.play; $('pp').setAttribute('aria-label', on ? 'Pause' : 'Play');
     $('shuf').className = 'tg' + (shuf ? ' on' : ''); $('shuf').setAttribute('aria-pressed', String(shuf)); $('loop').className = 'tg' + (loop !== 'off' ? ' on' : ''); $('loop').innerHTML = IC.loop + (loop === 'one' ? '<i>1</i>' : ''); $('loop').setAttribute('aria-label', { all: 'Repeat: whole playlist', one: 'Repeat: this song', off: 'Repeat: off' }[loop]);
     if ('mediaSession' in navigator) navigator.mediaSession.playbackState = !t ? 'none' : on ? 'playing' : 'paused'; }
