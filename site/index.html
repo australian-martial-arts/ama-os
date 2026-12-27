@@ -2710,6 +2710,20 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         if (g2) h += '<div class="vo-grid" style="margin-top:12px">' + g2 + '</div>';
       }
       if (!A.calls && j.staffCalls) h += voCard('What people asked staff', pl(j.staffCalls, 'call'), bars(j.staffTopics), 'Answered by staff on the GHL number. Anything common here is something Kate could learn.');
+      /* 27 Dec 2026 (Tate: "a call log in AMA OS"): how the desk phones did this week */
+      var D = j.desk;
+      if (D && D.calls) {
+        var tbl = function (xs, lab) { return '<table class="vo-dt"><tr><th></th><th>Calls</th><th>Answered</th><th>Rang out</th><th>Straight to Kate</th></tr>' + xs.map(function (x) { return '<tr' + (x.missed ? ' class="vo-miss"' : '') + '><td>' + esc(lab(x)) + '</td><td>' + x.calls + '</td><td>' + x.answered + '</td><td>' + (x.missed || '') + '</td><td>' + (x.kate || '') + '</td></tr>'; }).join('') + '</table>'; };
+        var hr = function (x) { var h12 = x.h % 12 || 12; return h12 + (x.h < 12 ? 'am' : 'pm'); };
+        h += '<h3 class="vo-h3" style="margin:22px 0 8px">Desk phones</h3><div class="vo-tiles">' + voTile('Calls', D.calls, '') + voTile('Answered at the desk', D.answered, D.rate != null ? D.rate + '% of calls that rang the desk' + (j.deskBefore != null ? ' (' + j.deskBefore + '% the week before)' : '') : '', true) +
+          voTile('Rang out', D.rangout, 'went to Kate or voicemail') + voTile('Straight to Kate', D.nodesk, 'nobody on the desk') + '</div>';
+        var g3 = voCard('Who answered', '', D.people.length ? bars(D.people) : '<p class="vo-empty">Nobody this week.</p>', 'From the name they gave on the call.') +
+          (D.schools.length ? voCard('Which desk', '', bars(D.schools), 'Where that person was clocked in on the desk. Counted from 27 Dec 2026.') : '') +
+          voCard('By day', '', tbl(D.days.filter(function (x) { return x.calls; }), function (x) { return x.k; })) +
+          voCard('By hour', '', tbl(D.hours, hr), 'Rows with calls that rang out are marked: that\u2019s when more people on the desk would help.');
+        h += '<div class="vo-grid">' + g3 + '</div>';
+        if (!document.getElementById('voDtCss')) { var st = document.createElement('style'); st.id = 'voDtCss'; st.textContent = '.vo-dt{width:100%;border-collapse:collapse;font-size:13px}.vo-dt th{font-weight:600;text-align:right;padding:4px 6px;color:var(--muted,#666)}.vo-dt th:first-child,.vo-dt td:first-child{text-align:left}.vo-dt td{text-align:right;padding:4px 6px;border-top:1px solid rgba(0,0,0,.06)}.vo-dt tr.vo-miss td{background:rgba(220,80,60,.08)}.vo-h3{font-size:16px}'; document.head.appendChild(st); }
+      }
       el.innerHTML = h; voiTabWire(el); voAnsWire(el);
       var gapDo = function (b, body, msg) { b.disabled = true; window.AMAOS_HUBACT(Object.assign({ kind: 'voicegapskip' }, body)).catch(function () { return null; }).then(function (r) {
         if (!r || !r.ok) { b.disabled = false; window.AMAOS_TOAST((r && r.error) || 'Not saved, try again.'); return; } window.AMAOS_TOAST(msg); if (CUR === 'voice' && VOI.tab === 'week') loadVoiWeek(++VOI.n); }); };

@@ -568,10 +568,21 @@ export async function admGhl(on: boolean, label = "AMA admin on", ck = "adm_ghl"
   if (!id) id = s((await r.json()).customValue?.id);
   await sql`insert into ama_os.cache (key, data, at) values (${ck}, ${sql.json({ v: want, id } as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
 }
+/** 27 Dec 2026 (Tate: the desk phone log): who was on the desk at each school and from when, kept only when it changes (60 days), so the weekly
+ *  report can say which school answered a call. */
+export async function admLog(school: string, names: string[]) {
+  const k = "adm_log", d = (await sql`select data from ama_os.cache where key = ${k}`)[0]?.data as { l?: { t: number; s: string; n: string[] }[] } | undefined, l = d?.l ?? [];
+  const now = [...new Set(names)].sort(), last = [...l].reverse().find((x) => x.s === school);
+  if (last && last.n.join("|") === now.join("|")) return;
+  const keep = [...l.filter((x) => x.t > Date.now() - 60 * 864e5), { t: Date.now(), s: school, n: now }].slice(-5000);
+  await sql`insert into ama_os.cache (key, data, at) values (${k}, ${sql.json({ l: keep } as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
+}
+/** Who was on the desk at a school at time t (from admLog). */
+export function admAt(l: { t: number; s: string; n: string[] }[], school: string, t: number) { let n: string[] = []; for (const x of l) { if (x.t > t) break; if (x.s === school) n = x.n; } return n; }
 export async function admWarm() { const h = Number(new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", hour12: false }).format(new Date())) % 24;
-  await adminOn("Marrickville").then((x) => { if (x.people.length || !x.errors.length) return admGhl(x.people.length > 0); }).catch((e) => console.log("admin on to GHL: " + String(e).slice(0, 160)));
+  await adminOn("Marrickville").then(async (x) => { if (x.people.length || !x.errors.length) { await admLog("Marrickville", x.people.map((p) => p.name)); return admGhl(x.people.length > 0); } }).catch((e) => console.log("admin on to GHL: " + String(e).slice(0, 160)));
   // 27 Dec 2026 (Tate: "a phone at Sydenham which needs to ring as well, but only if an admin or a person on the list is clocked in")
-  await adminOn("Sydenham").then((x) => { if (x.people.length || !x.errors.length) return admGhl(x.people.length > 0, "AMA Sydenham admin on", "adm_ghl_syd"); }).catch((e) => console.log("Sydenham admin on to GHL: " + String(e).slice(0, 160)));
+  await adminOn("Sydenham").then(async (x) => { if (x.people.length || !x.errors.length) { await admLog("Sydenham", x.people.map((p) => p.name)); return admGhl(x.people.length > 0, "AMA Sydenham admin on", "adm_ghl_syd"); } }).catch((e) => console.log("Sydenham admin on to GHL: " + String(e).slice(0, 160)));
   await import("./ghlbrief.ts").then(async (G) => { await G.briefField(); await G.briefClear(); }).catch((e) => console.log("call brief: " + String(e).slice(0, 160)));
   // 21 Dec 2026 (Tate): a missed-call card comes off once staff answer that caller, even if GHL's "staff answered" webhook hangs (voicemissedcall.ts)
   await import("./texts.ts").then((T) => T.callProbe()).then(() => import("./voicemissedcall.ts")).then(async (V) => { const n = await V.answeredSweep(), v = await V.voicemailSweep().catch((e) => { console.log("voicemail: " + String(e).slice(0, 120)); return 0; }); await V.unansweredText().catch((e) => console.log("unanswered text: " + String(e).slice(0, 120))); if (n) console.log("answered: " + n + " card(s)"); if (v) console.log("voicemail: " + v + " to My Day"); }).catch((e) => console.log("answered: " + String(e).slice(0, 160)));

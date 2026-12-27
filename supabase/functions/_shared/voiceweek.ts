@@ -7,6 +7,7 @@ import { key } from "./keys.ts";
 import { claudeFetch } from "./claude.ts";
 import { tab } from "./wave1.ts";
 import { d9 } from "./voicepick.ts";
+import { admAt } from "./clockin.ts";
 type Row = Record<string, unknown>;
 const s = (v: unknown) => String(v ?? "").trim();
 export const TOPICS: Record<string, string> = { trial: "Booking a trial", change: "Changing a trial", price: "Prices and memberships", times: "Class times", class: "Which class or age", closed: "Open or closed days", hold: "Holds", cancel: "Cancelling", billing: "Billing and payments",
@@ -51,8 +52,8 @@ export async function weekTick(n = 4) {
   return out;
 }
 
-export type Leg = { id: string; conv: string; at: number; end: number; phone: string; name: string; summary: string; v: ReturnType<typeof tidySort> | null };
-export type Call = { id: string; conv: string; at: number; phone: string; name: string; summary: string; by: string; topic: string; school: string; outcome: string; gaps: string[]; waiting: boolean };
+export type Leg = { id: string; conv: string; at: number; end: number; phone: string; name: string; summary: string; v: ReturnType<typeof tidySort> | null; tag?: string; staff?: string };
+export type Call = { id: string; conv: string; at: number; phone: string; name: string; summary: string; by: string; topic: string; school: string; outcome: string; gaps: string[]; waiting: boolean; tags: string[]; staff: string };
 /** GHL logs one caller two or three times (the workflow, Kate, the transfer back to staff), overlapping. One call here = all of those together. */
 export function joinLegs(legs: Leg[]): Call[] {
   const groups: Leg[][] = [], open = new Map<string, { g: Leg[]; end: number }>();
@@ -61,9 +62,12 @@ export function joinLegs(legs: Leg[]): Call[] {
     const said = g.filter((l) => l.v), kate = said.filter((l) => l.v!.by === "kate"), from = kate.length ? kate : said, best = [...from].sort((a, b) => Number(b.v!.topic !== "none") - Number(a.v!.topic !== "none") || (b.end - b.at) - (a.end - a.at))[0] ?? g[0];
     const outs = said.map((l) => l.v!.outcome), outcome = outs.includes("booked") ? "booked" : best.v?.outcome ?? "";
     const seen = new Set<string>(), gaps = (best.v?.gaps.length ? best.v.gaps : kate.find((l) => l.v!.gaps.length)?.v!.gaps ?? []).filter((x) => { const k = x.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
-    return { id: best.id, conv: best.conv, at: g[0].at, phone: best.phone, name: best.name, summary: best.summary, by: kate.length ? "kate" : best.v?.by ?? "", topic: best.v?.topic ?? "", school: said.map((l) => l.v!.school).find(Boolean) ?? "", outcome, gaps, waiting: !best.v };
+    return { id: best.id, conv: best.conv, at: g[0].at, phone: best.phone, name: best.name, summary: best.summary, by: kate.length ? "kate" : best.v?.by ?? "", topic: best.v?.topic ?? "", school: said.map((l) => l.v!.school).find(Boolean) ?? "", outcome, gaps, waiting: !best.v, tags: [...new Set(g.map((l) => l.tag ?? "").filter(Boolean))], staff: g.find((l) => l.v?.by === "staff" && l.staff)?.staff ?? "" };
   });
 }
+/** 27 Dec 2026 (Tate: the desk phone log): which way the call went, from the opening words. Kate "Sorry we missed your call" = the desk rang out
+ *  (AMA Missed Call); "our staff are unavailable" = nobody was on the desk so it went straight to Kate (AMA Reception); "unable to answer" = voicemail. */
+export function legTag(tr: string) { return /missed your call/i.test(tr) ? "rangout" : /staff are unavailable|unavailable right now/i.test(tr) ? "nodesk" : /unable to answer/i.test(tr) ? "voicemail" : ""; }
 const ymdS = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(d);
 const addDays = (d: string, n: number) => new Date(Date.parse(d + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
 export const mondayOf = (d: string) => addDays(d, -((new Date(d + "T12:00:00Z").getUTCDay() + 6) % 7));
@@ -84,17 +88,36 @@ async function groupGaps(wk: string, items: { q: string; id: string }[]): Promis
   } catch (e) { console.log("call gaps: " + e); }
   return out;
 }
+/** 27 Dec 2026 (Tate picked "a call log in AMA OS"): the desk phones' week. Answered = a staff member spoke for AMA. Rang out = the desk rang and
+ *  nobody picked up (Kate's missed-call agent or voicemail). Straight to Kate = nobody was on the desk. The school is where that person was on
+ *  the desk then (from AMA OS's clock-in log, kept from 27 Dec 2026), or the only school with someone on. */
+function desk(calls: Call[], admL: { t: number; s: string; n: string[] }[]) {
+  const nk = (x: string) => x.toLowerCase().split(/\s+/)[0] ?? "", hourOf = (t: number) => Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Australia/Sydney", hour: "2-digit", hour12: false }).format(new Date(t))) % 24;
+  const dayOf = (t: number) => (new Date(new Date(t).toLocaleString("en-US", { timeZone: "Australia/Sydney" })).getDay() + 6) % 7;
+  const rows = calls.map((c) => {
+    const way = c.by === "staff" ? "answered" : c.tags.includes("rangout") || c.tags.includes("voicemail") ? "rangout" : c.tags.includes("nodesk") ? "nodesk" : c.by === "kate" ? "nodesk" : "other";
+    let school = ""; if (way === "answered") { const on = ["Marrickville", "Sydenham"].filter((sc) => admAt(admL, sc, c.at).length); const me = on.filter((sc) => admAt(admL, sc, c.at).some((n) => c.staff && nk(n) === nk(c.staff))); school = me.length === 1 ? me[0] : on.length === 1 ? on[0] : ""; }
+    return { way, staff: c.staff, school, h: hourOf(c.at), d: dayOf(c.at) };
+  });
+  const n = (w: string) => rows.filter((r) => r.way === w).length, answered = n("answered"), rangout = n("rangout");
+  const people: Record<string, number> = {}; rows.filter((r) => r.way === "answered").forEach((r) => { const k = r.staff || "Not named"; people[k] = (people[k] ?? 0) + 1; });
+  const schools: Record<string, number> = {}; rows.filter((r) => r.way === "answered").forEach((r) => { const k = r.school || "Not sure"; schools[k] = (schools[k] ?? 0) + 1; });
+  const hours = Array.from({ length: 24 }, (_, h) => ({ h, calls: rows.filter((r) => r.h === h).length, answered: rows.filter((r) => r.h === h && r.way === "answered").length, missed: rows.filter((r) => r.h === h && r.way === "rangout").length, kate: rows.filter((r) => r.h === h && r.way === "nodesk").length })).filter((x) => x.calls);
+  const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((k, d) => ({ k, calls: rows.filter((r) => r.d === d).length, answered: rows.filter((r) => r.d === d && r.way === "answered").length, missed: rows.filter((r) => r.d === d && r.way === "rangout").length, kate: rows.filter((r) => r.d === d && r.way === "nodesk").length }));
+  return { calls: rows.length, answered, rangout, nodesk: n("nodesk"), other: n("other"), rate: answered + rangout ? Math.round(100 * answered / (answered + rangout)) : null,
+    people: Object.entries(people).sort((a, b) => b[1] - a[1]).map(([label, n]) => ({ label, n })), schools: Object.entries(schools).sort((a, b) => b[1] - a[1]).map(([label, n]) => ({ label, n })), hours, days };
+}
 export async function voiceWeek(week?: unknown, tests = false) {
   const today = ymdS(new Date()), from = mondayOf(/^\d{4}-\d{2}-\d{2}$/.test(s(week)) ? s(week) : today), prev = addDays(from, -7), to = addDays(from, 7);
   const [rows, staff, acts, hub] = await Promise.all([
-    sql`select c.id, c.conv_id, c.at, c.duration, coalesce(t.phone, '') as phone, coalesce(t.name, '') as name, a.summary, a.sorted, a.status, a.sort_tries from ama_os.calls c left join ama_os.call_ai a on a.call_id = c.id left join ama_os.sms_threads t on t.id = c.conv_id
+    sql`select c.id, c.conv_id, c.at, c.duration, coalesce(t.phone, '') as phone, coalesce(t.name, '') as name, a.summary, a.sorted, a.status, a.sort_tries, coalesce(a.staff_name, '') as staff_name, left(coalesce(a.transcript::text, ''), 1500) as tr0 from ama_os.calls c left join ama_os.call_ai a on a.call_id = c.id left join ama_os.sms_threads t on t.id = c.conv_id
       where c.dir = 'in' and c.duration >= 15 and c.status ~ 'completed|answered' and (c.at at time zone 'Australia/Sydney')::date >= ${prev}::date and (c.at at time zone 'Australia/Sydney')::date < ${to}::date`,
     sql`select phone from ama_os.staff where coalesce(phone, '') <> ''`,
     sql`select at, input->>'mobile' as mobile, result->>'ok' as ok, result->>'test' as test, booked from ama_os.voice_calls where act = 'book' and (at at time zone 'Australia/Sydney')::date >= ${prev}::date and (at at time zone 'Australia/Sydney')::date < ${to}::date`,
     tab("Hub trial bookings", "Event ID").catch(() => [] as Row[]),
   ]);
   const ours = new Set(staff.map((x) => d9(x.phone)).filter((x) => x.length === 9)), keep = (p: unknown) => tests || !ours.has(d9(p));
-  const all = joinLegs(rows.map((r) => ({ id: s(r.id), conv: s(r.conv_id), at: new Date(r.at as string).getTime(), end: new Date(r.at as string).getTime() + Number(r.duration) * 1000, phone: s(r.phone), name: s(r.name), summary: s(r.summary), v: r.sorted ? r.sorted as Leg["v"] : null })));
+  const all = joinLegs(rows.map((r) => ({ id: s(r.id), conv: s(r.conv_id), at: new Date(r.at as string).getTime(), end: new Date(r.at as string).getTime() + Number(r.duration) * 1000, phone: s(r.phone), name: s(r.name), summary: s(r.summary), v: r.sorted ? r.sorted as Leg["v"] : null, tag: legTag(s(r.tr0)), staff: s(r.staff_name) })));
   const hubT = hub.map((r) => ({ m: d9(r["Mobile"]), at: Date.parse(s(r["Booked at"])) || 0, by: s(r["Booked by"]) })).filter((x) => x.m.length === 9 && x.at);
   const inWk = (t: number, a: string, b: string) => { const d = ymdS(new Date(t)); return d >= a && d < b; };
   const add = (a: string, b: string) => {
@@ -104,6 +127,7 @@ export async function voiceWeek(week?: unknown, tests = false) {
     const later = new Set([...people].filter((p) => !byKate.has(p) && hubT.some((h) => h.m === p && !/AI receptionist/i.test(h.by) && kate.some((c) => d9(c.phone) === p && h.at > c.at && h.at < c.at + 7 * 864e5))));
     return { wk, real, kate, asked, people, byKate, later };
   };
+  const admL = (((await sql`select data from ama_os.cache where key = 'adm_log'`)[0]?.data as { l?: { t: number; s: string; n: string[] }[] } | undefined)?.l ?? []);
   const N = add(from, to), P = add(prev, from), count = (xs: Call[]) => { const m: Record<string, number> = {}; xs.filter((c) => c.topic && c.topic !== "none").forEach((c) => { m[c.topic] = (m[c.topic] ?? 0) + 1; }); return Object.entries(m).sort((x, y) => y[1] - x[1]).map(([k, n]) => ({ k, label: TOPICS[k] ?? k, n })); };
   const head = (x: typeof N) => ({ calls: x.kate.length, callers: x.people.size, asked: x.asked.length, sorted: x.asked.filter((c) => c.outcome === "sorted" || c.outcome === "booked").length, staff: x.asked.filter((c) => c.outcome === "staff").length, hungup: x.asked.filter((c) => c.outcome === "hungup").length,
     booked: x.byKate.size, later: x.later.size, wanted: new Set(x.asked.filter((c) => c.topic === "trial").map((c) => d9(c.phone) || c.id)).size });
@@ -114,6 +138,7 @@ export async function voiceWeek(week?: unknown, tests = false) {
   return { ok: true, week: from, last: addDays(to, -1), thisWeek: from === mondayOf(today), tests, testCalls: N.wk.filter((c) => c.by === "kate" && ours.has(d9(c.phone))).length, now: head(N), before: head(P),
     topics: count(N.asked), staffCalls: N.real.filter((c) => c.by === "staff").length, staffTopics: count(N.real.filter((c) => c.by === "staff")).slice(0, 6), schools,
     gaps: gaps.slice(0, 25).map((g) => ({ q: g.q, n: g.ids.length, keys: g.keys ?? [], calls: g.ids.slice(0, 5).map((i) => byId.get(i)).filter(Boolean).map((c) => show(c!)) })),
+    desk: desk(N.real, admL), deskBefore: desk(P.real, admL).rate,
     skipped: [...new Set(groups.map((g) => skipFor(g, sk)).filter(Boolean))].map((x) => ({ q: x!.q, by: x!.by })), // 27 Dec 2026 (Tate): "Not needed"
     passed: N.asked.filter((c) => c.outcome === "staff").sort((a, b) => b.at - a.at).slice(0, 40).map(show),
     waiting: rows.filter((r) => !r.sorted && inWk(new Date(r.at as string).getTime(), from, to) && keep(r.phone) && (r.status === "done" ? Number(r.sort_tries) < 4 : !r.status || r.status === "waiting")).length };
