@@ -612,6 +612,7 @@ async function refresh(what: string, school: string) {
   if (what.startsWith("clocksim:")) return await (await import("../_shared/clock.ts")).clockPreview(what.slice(9)) as Record<string, unknown>; // 27 Dec 2026: what the Deputy rules would have done that day (changes nothing)
   if (what === "latepreview") return await (await import("../_shared/clock.ts")).lateTick({ preview: true }) as Record<string, unknown>;
   if (what === "feeds") return await (await import("../_shared/feeds.ts")).feedTick() as Record<string, unknown>; // 27 Dec 2026: the four EFC tabs made by AMA OS (compared only, until each is handed over)
+  if (what === "feedbuild") return await (await import("../_shared/feeds.ts")).feedBuildTick() as Record<string, unknown>;
   if (what === "tabkeep") return await (await import("../_shared/tabkeep.ts")).keepTick() as Record<string, unknown>; // 27 Dec 2026: the tidying the hub does when it sends a tab (counted only, until each is handed over)
   if (what === "tkskip") return await (await import("../_shared/toolkit.ts")).skipCompare() as Record<string, unknown>; // 27 Dec 2026: AMA OS's skip list next to the Toolkit's (changes nothing)
   if (what === "nmpreview") return await (await import("../_shared/nmauto.ts")).nmPreview();
