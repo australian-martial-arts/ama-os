@@ -177,9 +177,9 @@ Deno.serve(async (req) => {
       const top = [...tally.values()].sort((x, y) => y.plays - x.plays).slice(0, 10).map((x) => ({ title: x.title, artist: x.artist, plays: x.plays, minutes: Math.round(x.sec / 60) }));
       return json({ ok: true, days, rows, top });
     }
-    if (act === "muslist" || act === "musup" || act === "musdel") { // 18 Dec 2026: AMA's own music for the Double class page (Mark or Tate)
+    if (act === "muslist" || act === "musup" || act === "musdel" || act === "musset") { // 18 Dec 2026: AMA's own music for the Double class page (Mark or Tate)
       if (!["mark", "tate"].includes(g.staff.first)) return json({ ok: false, error: "Mark or Tate looks after the music." }, 403);
-      const M = await import("../_shared/music.ts"); return json(act === "muslist" ? await M.musList() : act === "musup" ? await M.musUp(body) : await M.musDel(body));
+      const M = await import("../_shared/music.ts"); return json(act === "muslist" ? await M.musList() : act === "musup" ? await M.musUp(body) : act === "musset" ? await M.musSet(body, g.staff.name) : await M.musDel(body));
     }
     if (act === "spallow") { // 18 Dec 2026: the playlists the Double class tablet may play (Mark or Tate)
       if (!["mark", "tate"].includes(g.staff.first)) return json({ ok: false, error: "Mark or Tate chooses the playlists." }, 403);

@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#121212">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="/music/manifest.webmanifest"><link rel="apple-touch-icon" href="/icons/apple-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="AMA Music">
+<title>AMA Music</title>
+<!-- 27 Dec 2026 (Tate: "make me a music player page, with downloaded music like we did with double class, but just for music, make it work as a
+     pwa so offline works"): AMA's own songs (uploaded in AMA OS, Classes > Check-in tablets > Music), nothing else on the page.
+     - Same songs, same private links and same saved-song cache as the Double class page, so a song saved by one plays in the other.
+     - Nothing downloads until someone taps Download on a playlist (the whole library is about 1 GB). A downloaded playlist picks up new songs itself.
+     - Mark or Tate choose which playlists and songs each school gets (same place in AMA OS); a school shows nothing until some are switched on.
+     - The playlists are remembered too, so with no internet the app opens and plays what is saved.
+     - What plays here is NOT counted in the class music report: that is only for the Double class page.
+     Signs in like Double class; on a device already signed in there, that sign-in is used. -->
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
+<script src="/config.js"></script>
+<style>
+  :root{--bg:#121212;--panel:#1c1c1c;--panel2:#282828;--line:rgba(255,255,255,.1);--fg:#fff;--sub:#b3b3b3;--on:#3fd07a;--err:#ff9a8a;--mh:150;color-scheme:dark}
+  *{box-sizing:border-box} [hidden]{display:none!important}
+  html,body{height:100%} body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.45 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+  button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer} button:disabled{opacity:.4;cursor:default}
+  :focus-visible{outline:2px solid #fff;outline-offset:2px} svg{display:block;width:24px;height:24px;flex:none}
+  .cut{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  #app{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr)}
+  header{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left))}
+  header h1{font-size:20px;font-weight:800;margin:0;flex:1}
+  .pill{border:1px solid rgba(255,255,255,.35);border-radius:999px;min-height:40px;padding:0 16px;font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+  .pill svg{width:18px;height:18px} .pill.on{border-color:var(--on);color:var(--on)} .pill.plain{border-color:transparent;color:var(--sub);padding:0 8px}
+  header select{background:var(--panel2);color:#fff;border:0;border-radius:999px;height:40px;padding:0 10px;font:600 14px Inter,sans-serif;max-width:140px} @media(max-width:480px){header h1{font-size:17px}header .pill{padding:0 10px}}
+  .off{font-size:13px;font-weight:600;color:#000;background:#ffd200;border-radius:999px;padding:4px 10px}
+
+  .mid{display:grid;grid-template-rows:auto minmax(0,1fr);min-height:0}
+  nav{display:flex;gap:8px;overflow-x:auto;padding:2px 16px 12px;scrollbar-width:none} nav::-webkit-scrollbar{display:none}
+  nav button{flex:none;display:flex;align-items:center;gap:10px;background:var(--panel);border-radius:8px;padding:6px 14px 6px 6px;text-align:left;min-height:52px;max-width:230px}
+  nav button[aria-current="true"]{background:var(--panel2);box-shadow:inset 0 0 0 1px rgba(255,255,255,.3)} nav .tx{min-width:0}
+  nav b{display:block;font-size:14px;font-weight:600} nav small{display:block;font-size:12px;color:var(--sub)}
+  .art{flex:none;border-radius:6px;background:linear-gradient(135deg,hsl(var(--h,150) 45% 46%),hsl(var(--h,150) 45% 26%));display:grid;place-items:center;color:rgba(255,255,255,.88)}
+  nav .art{width:40px;height:40px} nav .art svg{width:20px;height:20px}
+
+  main{overflow:auto;overscroll-behavior:contain;padding:4px 8px 24px}
+  .top{padding:4px 8px 12px} .top h2{font-size:26px;line-height:1.2;font-weight:800;letter-spacing:-.02em;margin:0 0 2px} .top p{margin:0;color:var(--sub);font-size:14px}
+  .acts{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px} .acts .go{background:var(--on);border-color:var(--on);color:#000;font-weight:700}
+  .bar{height:4px;border-radius:2px;background:rgba(255,255,255,.18);margin-top:12px;overflow:hidden} .bar i{display:block;height:100%;background:var(--on);transition:width .3s}
+  .find{width:100%;margin-top:14px;height:44px;border:0;border-radius:8px;background:var(--panel2);color:#fff;font:500 16px Inter,sans-serif;padding:0 14px} .find::placeholder{color:var(--sub)}
+  ol{list-style:none;margin:0;padding:0}
+  li button{width:100%;display:grid;grid-template-columns:32px minmax(0,1fr) 20px;gap:12px;align-items:center;text-align:left;min-height:56px;padding:6px 8px;border-radius:6px}
+  @media(hover:hover){li button:hover:not(:disabled),nav button:hover{background:var(--panel2)}}
+  li .n{justify-self:center;color:var(--sub);font-size:14px;font-variant-numeric:tabular-nums} li b{display:block;font-weight:500;font-size:15px} li small{display:block;color:var(--sub);font-size:13px}
+  li .n svg{width:20px;height:20px} li.now b,li.now .n{color:var(--on)} li.now b{font-weight:600} li .sv{color:var(--on)} li .sv svg{width:18px;height:18px}
+  .note{color:var(--sub);padding:20px 8px;margin:0} .err{color:var(--err);font-size:14px;min-height:1.4em;margin:8px 0 0}
+
+  .pl{background:linear-gradient(180deg,hsl(var(--mh) 38% 20%),#181818 85%);padding:12px max(16px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));border-radius:16px 16px 0 0;transition:background .6s;
+    display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"hd hd" "sk sk" "ct ct" "ms ms";gap:8px 20px;align-items:center}
+  .pl .hd{grid-area:hd;display:flex;align-items:center;gap:12px;min-width:0} .pl .hd .art{width:52px;height:52px;--h:var(--mh)} .pl .hd div:last-child{min-width:0}
+  .pl .hd b{display:block;font-size:16px;font-weight:700} .pl .hd span{display:block;color:var(--sub);font-size:14px}
+  .sk{grid-area:sk;display:grid;grid-template-columns:40px 1fr 40px;gap:10px;align-items:center;color:var(--sub);font-size:12px;font-variant-numeric:tabular-nums} .sk span:first-child{text-align:right}
+  .sk input{--p:0%;-webkit-appearance:none;appearance:none;width:100%;height:28px;margin:0;background:transparent;cursor:pointer}
+  .sk input::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(90deg,#fff var(--p),rgba(255,255,255,.3) var(--p))}
+  .sk input::-moz-range-track{height:4px;border-radius:2px;background:linear-gradient(90deg,#fff var(--p),rgba(255,255,255,.3) var(--p))}
+  .sk input::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:#fff;margin-top:-5px}
+  .sk input::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:#fff;border:0}
+  .ct{grid-area:ct;display:flex;justify-content:center;align-items:center;gap:10px}
+  .ct button{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;position:relative} .ct button:active{transform:scale(.94)}
+  .ct .pp{width:60px;height:60px;background:#fff;color:#000} .ct .tg{color:var(--sub)} .ct .tg.on{color:var(--on)}
+  .ct .tg.on::after{content:"";position:absolute;bottom:5px;width:4px;height:4px;border-radius:50%;background:var(--on)} .ct .tg i{position:absolute;top:7px;right:7px;font:700 10px/14px Inter,sans-serif;background:var(--on);color:#000;border-radius:7px;width:14px;text-align:center}
+  .ms{grid-area:ms;margin:0;color:var(--err);font-size:13px;text-align:center} .ms:empty{display:none}
+
+  @media(min-width:800px){
+    .mid{grid-template-rows:minmax(0,1fr);grid-template-columns:280px minmax(0,1fr);gap:8px;padding:0 8px 8px} nav{flex-direction:column;overflow:auto;padding:8px;background:var(--panel);border-radius:10px} nav button{max-width:none;background:none}
+    main{background:var(--panel);border-radius:10px;padding:16px 12px 24px}
+    .pl{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);grid-template-areas:"hd ct ." "sk sk sk" "ms ms ms";border-radius:0}
+  }
+  @media(max-height:480px){.pl{grid-template-areas:"hd ct" "sk sk" "ms ms"}.pl .hd .art{display:none}.ct .pp{width:48px;height:48px}}
+
+  .sign{height:100%;overflow:auto;display:grid;place-items:center;padding:24px 16px}
+  .card{width:100%;max-width:380px;background:var(--panel);border-radius:14px;padding:24px} .card h2{margin:0 0 4px;font-size:24px;font-weight:800} .card p{color:var(--sub);margin:0 0 14px;font-size:15px}
+  .card label{display:block;font-size:14px;font-weight:600;margin:12px 0 4px} .card input,.card select{width:100%;height:48px;border:1px solid rgba(255,255,255,.2);border-radius:8px;background:var(--panel2);color:#fff;font:500 16px Inter,sans-serif;padding:0 12px}
+  .card .big{width:100%;height:50px;border-radius:999px;background:var(--on);color:#000;font-weight:700;margin-top:16px} .card .lk{color:var(--sub);text-decoration:underline;font-size:14px;min-height:44px;width:100%} .card p.err{color:var(--err);margin:8px 0 0}
+  dialog{border:0;border-radius:14px;background:var(--panel2);color:#fff;padding:20px;max-width:400px;width:calc(100% - 32px)} dialog::backdrop{background:rgba(0,0,0,.6)} dialog h3{margin:0 0 8px} dialog p,dialog ol{color:var(--sub);margin:0 0 14px} dialog ol{list-style:decimal;padding-left:20px} dialog .acts{justify-content:flex-end}
+</style>
+</head>
+<body>
+<div id="sign" class="sign" hidden></div>
+<div id="app" hidden>
+  <header><h1>AMA Music</h1><span class="off" id="off" hidden>Offline</span><select id="school" aria-label="School"></select><button class="pill" id="inst" hidden>Install</button><button class="pill plain" id="out">Sign out</button></header>
+  <div class="mid"><nav id="nav" aria-label="Playlists"></nav><main id="main"><div class="top" id="top"></div><ol id="ol"></ol><p class="note" id="note" hidden></p></main></div>
+  <section class="pl" aria-label="Player">
+    <div class="hd"><div class="art" id="art"></div><div><b class="cut" id="ti">Nothing playing</b><span class="cut" id="ar">Pick a song</span></div></div>
+    <div class="sk"><span id="cur">0:00</span><input type="range" id="seek" min="0" max="1000" value="0" disabled aria-label="Where in the song"><span id="dur">0:00</span></div>
+    <div class="ct"><button class="tg" id="shuf" aria-label="Shuffle"></button><button id="prev" aria-label="Previous song"></button><button class="pp" id="pp" aria-label="Play"></button><button id="next" aria-label="Next song"></button><button class="tg" id="loop"></button></div>
+    <p class="ms" id="ms" role="status"></p>
+  </section>
+</div>
+<dialog id="dlg"></dialog>
+<script>
+'use strict';
+(() => {
+  const CFG = window.AMAOS_CONFIG || {}, API = (CFG.supabaseUrl || '') + '/functions/v1/amaos-checkin';
+  const SCHOOLS = ['Marrickville', 'Concord', 'Sydenham', 'Auburn', 'Sylvania'];
+  const $ = (id) => document.getElementById(id), esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const LS = { get: (k, d) => { try { const v = localStorage.getItem('amaMusic' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set: (k, v) => { try { localStorage.setItem('amaMusic' + k, JSON.stringify(v)); } catch (e) {} }, del: (k) => localStorage.removeItem('amaMusic' + k) };
+  const st = (d, f) => '<svg viewBox="0 0 24 24" aria-hidden="true" fill="' + (f ? 'currentColor' : 'none') + '" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="' + d + '"/></svg>';
+  const IC = { play: st('M8 5.5v13l10.5-6.5z', 1), pause: st('M7 6h2v12H7zM15 6h2v12h-2z', 1), prev: st('M6 5v14M19 5.5v13L9 12z', 1), next: st('M18 5v14M5 5.5v13L15 12z', 1), note: st('M9 18V6l10-2v12M9 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z'),
+    shuf: st('M3 7h3.5c2 0 3.2 1 4.3 2.6l2.4 4.8c1.1 1.6 2.3 2.6 4.3 2.6H21M3 17h3.5c1.4 0 2.4-.5 3.2-1.3M14.3 8.3c.8-.8 1.8-1.3 3.2-1.3H21M18 4l3 3-3 3M18 14l3 3-3 3'), loop: st('M4 11V9a3 3 0 0 1 3-3h13M17 3l3 3-3 3M20 13v2a3 3 0 0 1-3 3H4M7 21l-3-3 3-3'), down: st('M12 4v11M7 11l5 5 5-5M5 20h14'), tick: st('M5 12.5l4.5 4.5L19 7.5'), vol: st('M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11') };
+  const hue = (k) => { let h = 150; for (const c of k || '') h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
+  const mmss = (v) => { v = Math.max(0, Math.floor(v || 0)); return Math.floor(v / 60) + ':' + String(v % 60).padStart(2, '0'); };
+  const mb = (n) => n >= 1e9 ? (n / 1e9).toFixed(1) + ' GB' : Math.max(1, Math.round(n / 1e6)) + ' MB';
+  const plural = (n) => n + (n === 1 ? ' song' : ' songs');
+
+  // ---------- signing in ----------
+  const DBL = 'amaDoubleDevice';
+  let own = LS.get('Device', ''), device = own || (LS.get('NoAuto', 0) ? '' : localStorage.getItem(DBL) || ''), mode = 'pin';
+  const session = () => { try { const j = JSON.parse(localStorage.getItem('sb-' + new URL(CFG.supabaseUrl).hostname.split('.')[0] + '-auth-token') || 'null');
+    return j && j.access_token && j.expires_at * 1000 > Date.now() + 30000 ? { token: j.access_token, name: (j.user && j.user.user_metadata && j.user.user_metadata.name) || 'you' } : null; } catch (e) { return null; } }; // read only, never renewed here
+  async function call(body, token) {
+    const r = await fetch(API, { method: 'POST', signal: AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined, headers: { 'content-type': 'application/json', apikey: CFG.supabaseAnonKey || '', Authorization: 'Bearer ' + (token || CFG.supabaseAnonKey || '') }, body: JSON.stringify(body) });
+    return r.json().catch(() => ({ ok: false, error: 'No answer just now. Try again.' }));
+  }
+  function signedIn(r) { own = device = r.token; LS.set('Device', own); LS.del('NoAuto'); start(); }
+  function signView(msg) {
+    $('app').hidden = true; $('sign').hidden = false; const ss = session(), dbl = localStorage.getItem(DBL);
+    $('sign').innerHTML = '<form class="card"><h2>AMA Music</h2><p>Sign in once. Downloaded playlists then play with no internet.</p>' +
+      (dbl ? '<button type="button" class="big" id="asD" style="margin:0 0 8px">Use the Double class sign-in</button>' : ss ? '<button type="button" class="big" id="asO" style="margin:0 0 8px">Continue as ' + esc(ss.name) + '</button>' : '') +
+      (mode === 'pin' ? '<label for="mob">Your mobile</label><input id="mob" type="tel" autocomplete="username"><label for="pin">Your AMA OS PIN</label><input id="pin" type="password" inputmode="numeric" autocomplete="current-password"><label for="sch">School</label><select id="sch">' + SCHOOLS.map((x) => '<option' + (x === school ? ' selected' : '') + '>' + x + '</option>').join('') + '</select>'
+        : '<label for="code">6-digit code</label><input id="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code"><p style="margin:8px 0 0">Make one in AMA OS: Classes, Check-in tablets, Connect a tablet.</p>') +
+      '<p class="err" id="err" role="alert">' + esc(msg || '') + '</p><button class="big" id="go">Sign in</button><button type="button" class="lk" id="sw">' + (mode === 'pin' ? 'Use a code instead' : 'Use mobile and PIN instead') + '</button></form>';
+    $('sw').onclick = () => { mode = mode === 'pin' ? 'code' : 'pin'; signView(); };
+    const run = async (b, f) => { const was = b.textContent; b.disabled = true; b.textContent = 'Signing in…'; $('err').textContent = '';
+      try { const r = await f(); if (r.ok && r.token) return signedIn(r); $('err').textContent = r.error || 'That didn’t work.'; } catch (e) { $('err').textContent = 'No internet just now. You need it to sign in.'; }
+      b.disabled = false; b.textContent = was; };
+    if ($('asD')) $('asD').onclick = () => { LS.del('NoAuto'); device = dbl; start(); };
+    if ($('asO')) $('asO').onclick = () => run($('asO'), () => call({ act: 'oslogin', app: 'music', school: school || SCHOOLS[0] }, (session() || {}).token));
+    $('sign').firstChild.onsubmit = (e) => { e.preventDefault(); run($('go'), () => mode === 'pin' ? call({ act: 'pinlogin', app: 'music', mobile: $('mob').value, pin: $('pin').value, school: $('sch').value }).then((r) => { if (r.ok) setSchool($('sch').value); return r; }) : call({ act: 'pair', code: $('code').value, name: 'Music page' })); };
+  }
+  // Signing out takes the songs off this device too, unless the Double class page here still uses them.
+  async function signOut(msg) {
+    stopAll(); if (own && !msg) call({ act: 'bye', device: own }).catch(() => {});
+    const dead = device; own = device = ''; RAW = []; LS.del('Device'); LS.set('NoAuto', 1);
+    if (msg && localStorage.getItem(DBL) === dead) localStorage.removeItem(DBL);
+    ['Lists', 'Keep', 'At', 'Gone'].forEach(LS.del); L = []; keep = new Set(); have = new Set();
+    if (!localStorage.getItem(DBL) && 'caches' in window) await caches.delete(CK).catch(() => {});
+    signView(msg);
+  }
+  $('out').onclick = () => ask('Sign out?', localStorage.getItem(DBL) ? 'You will need to sign in again to play music here.' : 'The downloaded songs come off this device too.', 'Sign out', () => signOut());
+  function ask(h, p, yes, f) { $('dlg').innerHTML = '<h3>' + esc(h) + '</h3><p>' + esc(p) + '</p><div class="acts"><button class="pill" id="dNo">Cancel</button><button class="pill go" id="dYes">' + esc(yes) + '</button></div>'; $('dNo').onclick = () => $('dlg').close(); $('dYes').onclick = () => { $('dlg').close(); f(); }; $('dlg').showModal(); }
+
+  // ---------- the playlists ----------
+  // RAW: every playlist that is on for some school; L: what the school picked at the top gets, without the songs switched off there
+  let RAW = [], school = LS.get('School', '') || localStorage.getItem('amaDoubleSchool') || '';
+  function setSchool(x) { school = x; LS.set('School', x); pick(); }
+  function pick() { dropNext(); L = RAW.filter((l) => !l.schools || l.schools[school]).map((l) => { const off = new Set(((l.schools || {})[school] || []).map((k) => l.id + '/' + k)); return { ...l, tracks: l.tracks.filter((t) => !off.has(t.id)) }; }).filter((l) => l.tracks.length);
+    $('school').innerHTML = SCHOOLS.map((x) => '<option' + (x === school ? ' selected' : '') + '>' + x + '</option>').join(''); }
+  $('school').onchange = () => { setSchool($('school').value); topKey = ''; q = ''; if (P.list) order(P.id); draw(); fill(); };
+  let L = [], view = '', q = '', netBad = false, urlAt = 0, loading = null;
+  const offline = () => !navigator.onLine || netBad, all = () => RAW.flatMap((l) => l.tracks), byId = (id) => all().find((t) => t.id === id) || (P.t && P.t.id === id ? P.t : undefined), listOf = (id) => L.find((l) => l.id === id);
+  const canPlay = (t) => have.has(t.id) || !offline();
+  // the links last 12 hours: fetched again after 3, or when one is needed and they are old
+  function refresh() { return loading || (loading = (async () => {
+    const used = device; let r; try { r = await call({ act: 'music', app: 'music', device }); netBad = false; } catch (e) { netBad = true; return; }
+    if (device !== used) return;
+    if (r.unpaired) { await signOut('This device was disconnected in AMA OS. Sign in again.'); return; }
+    if (!r.ok) { loadErr = r.error || 'Could not load the music.'; return; }
+    loadErr = ''; const got = (r.lists || []).filter((l) => l.tracks && l.tracks.length); if (!got.length && r.page !== 'music') return; // an empty answer only counts when the server says it is the music page's own list
+    if (!school) setSchool(r.school || SCHOOLS[0]); RAW = got; pick(); urlAt = Date.now(); LS.set('Lists', RAW.map((l) => ({ id: l.id, name: l.name, schools: l.schools, tracks: l.tracks.map((t) => ({ id: t.id, size: t.size, title: t.title, artist: t.artist })) })));
+    await prune();
+  })().finally(() => { loading = null; if (device) { draw(); fill(); if (!AU.paused) ready(); } })); }
+  let loadErr = '';
+
+  // ---------- saved songs: cache 'ama-music-v1', '/__music/<playlist>/<song>', the same as the Double class page ----------
+  const CK = 'ama-music-v1', K = (id) => '/__music/' + id; let have = new Set(), keep = new Set(LS.get('Keep', [])), full = false, filling = false, askAt = 0;
+  const store = () => ('caches' in window ? caches.open(CK) : Promise.reject(new Error('no cache')));
+  async function readHave() { try { have = new Set((await (await store()).keys()).map((r) => decodeURIComponent(new URL(r.url).pathname).replace('/__music/', ''))); } catch (e) { have = new Set(); } }
+  // a song taken off every playlist is deleted a day later, not at once, so one bad answer from the server can't wipe the downloads
+  async function prune() { if (localStorage.getItem(DBL)) return; // the Double class page uses these songs here too and does its own clearing
+    const on = new Set(all().map((t) => t.id)), was = LS.get('Gone', {}), gone = {}; for (const id of [...have]) if (!on.has(id)) { gone[id] = was[id] || Date.now(); if (Date.now() - gone[id] > 864e5) { await drop(id).catch(() => {}); delete gone[id]; } } LS.set('Gone', gone); }
+  async function drop(id) { have.delete(id); await (await store()).delete(K(id)); }
+  const missing = (l) => l.tracks.filter((t) => !have.has(t.id));
+  async function fill() {
+    if (filling || offline() || full || !device) return; filling = true; const bad = new Set();
+    try { const c = await store();
+      for (;;) { const lists = RAW.filter((l) => keep.has(l.id)).sort((a, b) => (b.id === view) - (a.id === view)), t = lists.flatMap(missing).find((x) => !bad.has(x.id)); if (!t || !device) break;
+        if (!t.url || Date.now() - urlAt > 11 * 36e5) { if (loading || Date.now() - askAt < 60000) break; askAt = Date.now(); refresh(); break; } // refresh starts this again
+        try { const r = await fetch(t.url); if (!r.ok) throw new Error('http'); const b = await r.blob(); if (b.size < 1000 || (t.size && b.size !== t.size)) throw new Error('short');
+          if (!keep.has(t.id.split('/')[0])) continue; // removed while it was coming down
+          await c.put(K(t.id), new Response(b, { headers: { 'content-type': b.type || 'audio/mpeg' } })); have.add(t.id); drawTop(); drawNav(); mark(t.id); }
+        catch (e) { if (/Quota/i.test(String(e && e.name))) { full = true; break; } if (e instanceof TypeError) { netBad = true; break; } bad.add(t.id); } }
+    } catch (e) {} finally { filling = false; if (device) { drawTop(); drawOff(); } } }
+  function download(l) { full = false; keep.add(l.id); LS.set('Keep', [...keep]); try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {} drawTop(); fill(); }
+  function removeDl(l) { ask('Remove the download?', l.name + ' will need the internet to play again.', 'Remove', async () => { keep.delete(l.id); LS.set('Keep', [...keep]); full = false; for (const t of (RAW.find((x) => x.id === l.id) || l).tracks) await drop(t.id).catch(() => {}); draw(); }); }
+
+  // ---------- drawing ----------
+  function draw() { if (!L.length) { $('nav').innerHTML = $('top').innerHTML = $('ol').innerHTML = ''; $('note').hidden = false; $('note').textContent = loadErr || (offline() ? 'No internet, and nothing is saved on this device yet. Connect once to load the music.' : loading || !urlAt ? 'Loading the music…' : 'No music has been switched on for ' + school + ' yet. Mark or Tate choose it in AMA OS: Classes, Check-in tablets, Music.'); drawOff(); drawPlayer(); return; }
+    if (!listOf(view)) view = (listOf(LS.get('View', '')) || L[0]).id; drawNav(); drawTop(); drawList(); drawOff(); drawPlayer(); }
+  function drawOff() { $('off').hidden = !offline(); }
+  function drawNav() { if ($('nav').children.length !== L.length) $('nav').innerHTML = L.map(() => '<button><span class="art">' + IC.note + '</span><span class="tx"><b class="cut"></b><small></small></span></button>').join('');
+    L.forEach((l, i) => { const b = $('nav').children[i], h = l.tracks.length - missing(l).length; b.dataset.l = l.id; b.setAttribute('aria-current', String(l.id === view)); b.firstChild.style.setProperty('--h', hue(l.name)); b.querySelector('b').textContent = l.name;
+      b.querySelector('small').textContent = h === l.tracks.length ? plural(h) + ', saved' : h ? h + ' of ' + l.tracks.length + ' saved' : plural(l.tracks.length); }); }
+  let topKey = '';
+  function drawTop() { const l = listOf(view); if (!l) return; const miss = missing(l), n = l.tracks.length, h = n - miss.length, want = keep.has(l.id), left = miss.reduce((a, t) => a + (t.size || 0), 0);
+    if (topKey !== l.id || !$('find')) { topKey = l.id; $('top').innerHTML = '<h2></h2><p id="tp"></p><div class="acts"><button class="pill go" id="pAll">' + IC.play + 'Play</button><button class="pill" id="dl"></button></div><div class="bar" id="bar"><i></i></div><p class="err" id="dlE" hidden></p><input class="find" id="find" type="search" placeholder="Find a song" aria-label="Find a song in this playlist">';
+      $('top').firstChild.textContent = l.name; $('find').value = q; $('find').oninput = () => { q = $('find').value; drawList(); };
+      $('pAll').onclick = () => playList(view); $('dl').onclick = () => { const x = listOf(view); keep.has(x.id) || !missing(x).length ? (missing(x).length && !offline() && full ? download(x) : removeDl(x)) : download(x); }; }
+    $('tp').textContent = plural(n) + ', ' + mb(l.tracks.reduce((a, t) => a + (t.size || 0), 0)) + (h === n ? '. Plays without internet.' : h ? '. ' + h + ' saved on this device.' : '');
+    const d = $('dl'); d.className = 'pill' + (!miss.length || want ? ' on' : ''); d.disabled = !want && miss.length > 0 && offline();
+    d.innerHTML = !miss.length ? IC.tick + 'Downloaded' : want ? (full ? IC.down + 'Try again' : offline() ? 'Waiting for internet' : 'Downloading ' + h + ' of ' + n) : IC.down + 'Download' + (left ? ' (' + mb(left) + ')' : '');
+    d.setAttribute('aria-label', !miss.length ? 'Downloaded. Tap to remove from this device' : d.textContent);
+    $('bar').hidden = !(want && miss.length); $('bar').firstChild.style.width = (h * 100 / n) + '%';
+    $('dlE').hidden = !(full && want && miss.length); $('dlE').textContent = 'This device is out of space. Remove another download or free some space, then try again.'; }
+  function drawList() { const l = listOf(view); if (!l) return; const f = q.trim().toLowerCase(), rows = l.tracks.map((t, i) => ({ t, i })).filter((x) => !f || (x.t.title + ' ' + x.t.artist).toLowerCase().includes(f));
+    $('ol').innerHTML = rows.map(({ t, i }) => { const now = P.id === t.id; return '<li' + (now ? ' class="now"' : '') + '><button data-t="' + esc(t.id) + '"' + (now ? ' aria-current="true"' : '') + (canPlay(t) ? '' : ' disabled title="Not saved on this device"') + '><span class="n">' + (now ? IC.vol : i + 1) + '</span><span class="cut"><b class="cut">' + esc(t.title) + '</b>' + (t.artist ? '<small class="cut">' + esc(t.artist) + '</small>' : '') + '</span><span class="sv">' + (have.has(t.id) ? IC.tick : '') + '</span></button></li>'; }).join('');
+    $('note').hidden = !!rows.length; $('note').textContent = 'No song here matches “' + q.trim() + '”.'; }
+  function mark(id) { const b = [...$('ol').querySelectorAll('button')].find((x) => x.dataset.t === id); if (b) { b.lastChild.innerHTML = IC.tick; b.disabled = false; } }
+  $('nav').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; view = b.dataset.l; LS.set('View', view); q = ''; topKey = ''; draw(); $('main').scrollTop = 0; b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); };
+  $('ol').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (P.id === b.dataset.t && P.src) return toggle(); P.list = view; order(b.dataset.t); play(b.dataset.t); };
+
+  // ---------- playing ----------
+  const AU = new Audio(); AU.preload = 'auto';
+  const P = { id: '', list: '', ord: [], src: '', seq: 0, fails: 0, nx: null, want: false, resume: 0 };
+  let shuf = LS.get('Shuf', true), loop = LS.get('Loop', 'all'); // loop: all, one, off
+  const say = (t) => { $('ms').textContent = t; };
+  function order(first) { const o = ((listOf(P.list) || {}).tracks || []).map((t) => t.id);
+    if (shuf) { for (let i = o.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; } if (first && o.includes(first)) { o.splice(o.indexOf(first), 1); o.unshift(first); } }
+    P.ord = o; dropNext(); }
+  // the next song that can play from here (with no internet, only saved ones), or '' at the end
+  function step(d, wrap) { const on = new Set(((listOf(P.list) || {}).tracks || []).map((t) => t.id)), n = P.ord.length; let i = P.ord.indexOf(P.id); for (let k = 0; k < n; k++) { i += d; if (i >= n || i < 0) { if (!wrap) return ''; i = (i + n) % n; } const t = byId(P.ord[i]); if (t && on.has(t.id) && canPlay(t)) return t.id; } return ''; }
+  async function source(id) {
+    if (have.has(id)) { try { const m = await (await store()).match(K(id)), b = m && await m.blob(); if (b && b.size > 1000) return URL.createObjectURL(b); } catch (e) {} have.delete(id); }
+    if (offline()) return ''; let t = byId(id); if (!t || !t.url || Date.now() - urlAt > 11 * 36e5) { await refresh(); t = byId(id); } return (t && t.url) || ''; }
+  const free = (u) => { if (u && u.startsWith('blob:')) setTimeout(() => URL.revokeObjectURL(u), 2000); };
+  function dropNext() { if (P.nx) free(P.nx.src); P.nx = null; }
+  // the next song is got ready while this one plays: a phone with its screen off only lets the music carry on if it starts at once
+  async function ready() { const id = loop === 'one' ? '' : step(1, loop === 'all'); if (!id || id === P.id || (P.nx && P.nx.id === id)) return; dropNext(); const s = P.seq, src = await source(id); if (!src) return; if (s !== P.seq || P.nx) { free(src); return; } P.nx = { id, src }; }
+  function setSrc(id, src, go, at) { const old = P.src; P.src = src; AU.src = src; free(old); if (at) AU.addEventListener('loadedmetadata', () => { if (P.id === id) AU.currentTime = at; }, { once: true });
+    LS.set('At', { id, list: P.list }); if (go) AU.play().catch((e) => { if (e.name === 'NotAllowedError') { P.want = false; say('Tap play to start the music.'); } drawPlayer(); }); }
+  function play(id, go = true, at = 0) { const s = ++P.seq, was = P.id; P.id = id; P.t = byId(id); P.want = go; say(''); now(was);
+    if (P.nx && P.nx.id === id) { const src = P.nx.src; P.nx = null; setSrc(id, src, go, at); return; } dropNext(); if (!P.src || was !== id) AU.pause();
+    return source(id).then((src) => { if (s !== P.seq) { free(src); return; } if (src) setSrc(id, src, go, at); else failed(); }); }
+  function failed() { P.src = ''; drawOff(); drawList(); const id = ++P.fails < 5 ? step(1, true) : ''; if (P.want && id && id !== P.id) play(id); else { P.want = false; say(offline() ? 'No internet, and that song isn’t saved on this device.' : 'That song didn’t play. Try another one.'); drawPlayer(); } }
+  function playList(id) { P.list = id; const l = listOf(id), can = l.tracks.filter(canPlay); if (!can.length) { say('No internet, and nothing in this playlist is saved on this device.'); return; } const f = shuf ? can[Math.floor(Math.random() * can.length)].id : can[0].id; order(f); play(f); }
+  function toggle() { if (!P.id) { if (listOf(view)) playList(view); return; } if (!AU.paused) { P.want = false; AU.pause(); return; } if (!P.src) { P.fails = 0; play(P.id); return; } P.want = true; AU.play().catch(() => {}); }
+  function go(d) { if (!P.id) return toggle(); if (d < 0 && AU.currentTime > 4) { AU.currentTime = 0; return; } const id = step(d, true); P.fails = 0; if (id && id !== P.id) play(id, P.want); else if (id) AU.currentTime = 0; else if (listOf(view)) playList(view); }
+  function stopAll() { P.seq++; P.want = false; AU.pause(); AU.removeAttribute('src'); AU.load(); free(P.src); dropNext(); P.id = P.src = P.list = ''; P.ord = []; now(''); }
+  AU.addEventListener('ended', () => { if (loop === 'one') { AU.currentTime = 0; AU.play().catch(() => {}); return; }
+    const id = step(1, loop === 'all'); if (id && id !== P.id) play(id); else if (id) { AU.currentTime = 0; AU.play().catch(() => {}); } else { P.want = false; say('End of the playlist.'); drawPlayer(); } });
+  AU.addEventListener('error', () => { if (!P.src || !AU.getAttribute('src')) return; if (!have.has(P.id) && AU.error && AU.error.code === 2) netBad = true; free(P.src); failed(); });
+  AU.addEventListener('playing', () => { P.fails = 0; say(''); drawPlayer(); setTimeout(ready, 1500); }); AU.addEventListener('waiting', () => { if (P.want) say('Loading the song…'); });
+  AU.addEventListener('play', () => { P.want = true; drawPlayer(); }); AU.addEventListener('pause', () => drawPlayer());
+  // headphones out, a phone call or the lock screen pauses it: that is a real pause, so it stays paused until someone presses play
+  let drag = false; function tick() { const d = isFinite(AU.duration) ? AU.duration : 0; $('seek').disabled = !d; $('dur').textContent = mmss(d); if (!drag) { $('cur').textContent = mmss(AU.currentTime); $('seek').value = d ? Math.round(AU.currentTime * 1000 / d) : 0; } $('seek').style.setProperty('--p', $('seek').value / 10 + '%'); $('seek').setAttribute('aria-valuetext', $('cur').textContent + ' of ' + mmss(d)); }
+  ['timeupdate', 'loadedmetadata', 'durationchange', 'emptied'].forEach((x) => AU.addEventListener(x, tick));
+  $('seek').oninput = () => { drag = true; $('cur').textContent = mmss($('seek').value / 1000 * (AU.duration || 0)); $('seek').style.setProperty('--p', $('seek').value / 10 + '%'); };
+  $('seek').onchange = () => { drag = false; if (isFinite(AU.duration)) AU.currentTime = $('seek').value / 1000 * AU.duration; tick(); };
+  function now() { drawList(); drawPlayer(); const t = byId(P.id); document.title = t ? t.title + ' · AMA Music' : 'AMA Music';
+    if ('mediaSession' in navigator) try { navigator.mediaSession.metadata = t ? new MediaMetadata({ title: t.title, artist: t.artist || 'AMA', album: (listOf(P.list) || {}).name || '', artwork: [{ src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' }] }) : null; } catch (e) {} }
+  function drawPlayer() { const t = byId(P.id), on = !AU.paused; $('ti').textContent = t ? t.title : 'Nothing playing'; $('ar').textContent = t ? t.artist || (listOf(P.list) || {}).name || '' : 'Pick a song, or press play';
+    document.documentElement.style.setProperty('--mh', t ? hue(t.title + t.artist) : 150); $('pp').innerHTML = on ? IC.pause : IC.play; $('pp').setAttribute('aria-label', on ? 'Pause' : 'Play');
+    $('shuf').className = 'tg' + (shuf ? ' on' : ''); $('shuf').setAttribute('aria-pressed', String(shuf)); $('loop').className = 'tg' + (loop !== 'off' ? ' on' : ''); $('loop').innerHTML = IC.loop + (loop === 'one' ? '<i>1</i>' : ''); $('loop').setAttribute('aria-label', { all: 'Repeat: whole playlist', one: 'Repeat: this song', off: 'Repeat: off' }[loop]);
+    if ('mediaSession' in navigator) navigator.mediaSession.playbackState = !t ? 'none' : on ? 'playing' : 'paused'; }
+  $('art').innerHTML = IC.note; $('shuf').innerHTML = IC.shuf; $('prev').innerHTML = IC.prev; $('next').innerHTML = IC.next;
+  $('pp').onclick = toggle; $('next').onclick = () => go(1); $('prev').onclick = () => go(-1);
+  $('shuf').onclick = () => { shuf = !shuf; LS.set('Shuf', shuf); order(P.id); drawPlayer(); if (!AU.paused) ready(); };
+  $('loop').onclick = () => { loop = { all: 'one', one: 'off', off: 'all' }[loop]; LS.set('Loop', loop); dropNext(); drawPlayer(); if (!AU.paused) ready(); };
+  if ('mediaSession' in navigator) for (const [k, f] of [['play', toggle], ['pause', () => { P.want = false; AU.pause(); }], ['previoustrack', () => go(-1)], ['nexttrack', () => go(1)], ['seekto', (d) => { AU.currentTime = d.seekTime; }]]) try { navigator.mediaSession.setActionHandler(k, f); } catch (e) {}
+  document.addEventListener('keydown', (e) => { if (e.code === 'Space' && !$('app').hidden && !/INPUT|SELECT|BUTTON/.test(e.target.tagName)) { e.preventDefault(); toggle(); } });
+
+  // ---------- starting ----------
+  async function start() { $('sign').hidden = true; $('app').hidden = false; $('out').hidden = !own; // on the Double class sign-in there is nothing of its own to sign out of
+    keep = new Set(LS.get('Keep', [])); RAW = LS.get('Lists', []); pick(); draw(); await readHave();
+    const a = LS.get('At', null); if (a && ((listOf(a.list) || {}).tracks || []).some((t) => t.id === a.id)) { P.list = a.list; P.id = a.id; order(a.id); now(); } draw(); refresh(); }
+  window.addEventListener('online', () => { netBad = false; if (device) { draw(); refresh(); } }); window.addEventListener('offline', () => { if (device) draw(); });
+  setInterval(() => { if (!device || !navigator.onLine) return; if (netBad || Date.now() - urlAt > 3 * 36e5) refresh(); else fill(); }, 60000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && device && navigator.onLine && (netBad || Date.now() - urlAt > 6e5)) refresh(); });
+
+  // ---------- installing it ----------
+  const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), alone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; let bip = null;
+  const showI = () => { $('inst').hidden = alone() || !(bip || IOS); };
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); bip = e; showI(); }); window.addEventListener('appinstalled', () => { bip = null; $('inst').hidden = true; });
+  $('inst').onclick = () => { if (bip) { const p = bip; bip = null; p.prompt(); p.userChoice.finally(showI); return; }
+    $('dlg').innerHTML = '<h3>Add AMA Music to your home screen</h3><ol><li>In Safari, tap the Share button.</li><li>Tap Add to Home Screen, then Add.</li><li>Open AMA Music from the home screen, sign in, and download your playlists there. Downloads made in Safari don’t carry over.</li></ol><div class="acts"><button class="pill go" id="dNo">Got it</button></div>'; $('dNo').onclick = () => $('dlg').close(); $('dlg').showModal(); };
+  showI(); if ('serviceWorker' in navigator) navigator.serviceWorker.register('/music/sw.js', { scope: '/music/' }).catch(() => {});
+  if (device) start(); else signView();
+})();
+</script>
+</body>
+</html>
