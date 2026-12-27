@@ -241,7 +241,7 @@ async function callback(b: Row) {
     await sql`insert into ama_os.callbacks (name, mobile, school, topic, students, details, status) values (${name}, ${mobile}, ${sc}, ${topic}, ${students}, ${details}, 'note')`;
     return { ok: true, saved: true, callback: false, say: "Done. It's noted" + (students ? " for " + students : "") + ". Nobody needs to call back, so don't promise a call." };
   }
-  if (miss) { const on = s(b.connect) === "1" ? staffOn(async () => (await import("../_shared/clockin.ts")).adminOn(PHONES_AT)) : null, busy = on ? phonesBusy(mobile, async () => (await import("../_shared/texts.ts")).callProbe()) : null; // looked up while the call is being saved
+  if (miss) { const on = s(b.connect) === "1" ? staffOn(async () => { const C = await import("../_shared/clockin.ts"), [a, b2] = await Promise.all([C.adminOn(PHONES_AT), C.adminOn("Sydenham").catch(() => ({ people: [], errors: [] }))]); return { ...a, people: [...a.people, ...b2.people] }; }) /* 27 Dec 2026: the Sydenham phone counts too */ : null, busy = on ? phonesBusy(mobile, async () => (await import("../_shared/texts.ts")).callProbe()) : null; // looked up while the call is being saved
     await missedSave({ name, mobile, school: sc, topic: person ? details : s(b.topic || b.reason_type), students, details: details || (person ? "Wants to talk to a person. Didn't say what about." : "") }, false); // a person wanted: the card is sorted by what they said it's about
     // Only the script that has the transfer asks for it (connect=1 on its URL)
     const first = name.split(" ")[0] || "them", go = on ? await connectOffer(mobile, await on, await busy ?? 0).catch(() => "nobody" as const) : "";

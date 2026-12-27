@@ -554,21 +554,24 @@ async function admNow(): Promise<Record<string, unknown>[]> {
 /** 21 Dec 2026 (Tate: "it took 30 seconds after calling AMA to get the phones here to ring"): GHL once held its webhook step 25 seconds after
  *  our answer. The Phone call workflow now reads a GHL custom value, "AMA admin on" (yes / no, Marrickville), kept up to date here every
  *  minute, so no outside call is made while the caller waits. Written when it changes, and at least every 10 minutes. */
-export async function admGhl(on: boolean) {
-  const want = on ? "yes" : "no", last = (await sql`select data, at from ama_os.cache where key = 'adm_ghl'`)[0];
+/** 27 Dec 2026 (Tate): one custom value per school: "AMA admin on" (Marrickville), "AMA Sydenham admin on" (the Sydenham phone). */
+export async function admGhl(on: boolean, label = "AMA admin on", ck = "adm_ghl") {
+  const want = on ? "yes" : "no", last = (await sql`select data, at from ama_os.cache where key = ${ck}`)[0];
   if (last && (last.data as { v?: string }).v === want && Date.now() - new Date(last.at as string).getTime() < 10 * 60000) return;
   const { key } = await import("./keys.ts"), LOC = "mJHWOMMUzCTf7U6UVESA", H = { Authorization: "Bearer " + await key("GHL_TOKEN"), Version: "2021-07-28", Accept: "application/json", "content-type": "application/json" };
   const base = "https://services.leadconnectorhq.com/locations/" + LOC + "/customValues";
   let id = s((last?.data as { id?: string } | undefined)?.id);
   if (!id) { const r = await fetch(base, { headers: H, signal: AbortSignal.timeout(10000) }); if (!r.ok) throw new Error("GHL custom values " + r.status);
-    id = s(((await r.json()).customValues ?? []).find((c: { name?: string }) => s(c.name).toLowerCase() === "ama admin on")?.id); }
-  const r = await fetch(id ? base + "/" + id : base, { method: id ? "PUT" : "POST", headers: H, body: JSON.stringify({ name: "AMA admin on", value: want }), signal: AbortSignal.timeout(10000) });
+    id = s(((await r.json()).customValues ?? []).find((c: { name?: string }) => s(c.name).toLowerCase() === label.toLowerCase())?.id); }
+  const r = await fetch(id ? base + "/" + id : base, { method: id ? "PUT" : "POST", headers: H, body: JSON.stringify({ name: label, value: want }), signal: AbortSignal.timeout(10000) });
   if (!r.ok) throw new Error("GHL custom value " + r.status + " " + (await r.text()).slice(0, 120));
   if (!id) id = s((await r.json()).customValue?.id);
-  await sql`insert into ama_os.cache (key, data, at) values ('adm_ghl', ${sql.json({ v: want, id } as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
+  await sql`insert into ama_os.cache (key, data, at) values (${ck}, ${sql.json({ v: want, id } as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
 }
 export async function admWarm() { const h = Number(new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", hour12: false }).format(new Date())) % 24;
   await adminOn("Marrickville").then((x) => { if (x.people.length || !x.errors.length) return admGhl(x.people.length > 0); }).catch((e) => console.log("admin on to GHL: " + String(e).slice(0, 160)));
+  // 27 Dec 2026 (Tate: "a phone at Sydenham which needs to ring as well, but only if an admin or a person on the list is clocked in")
+  await adminOn("Sydenham").then((x) => { if (x.people.length || !x.errors.length) return admGhl(x.people.length > 0, "AMA Sydenham admin on", "adm_ghl_syd"); }).catch((e) => console.log("Sydenham admin on to GHL: " + String(e).slice(0, 160)));
   await import("./ghlbrief.ts").then(async (G) => { await G.briefField(); await G.briefClear(); }).catch((e) => console.log("call brief: " + String(e).slice(0, 160)));
   // 21 Dec 2026 (Tate): a missed-call card comes off once staff answer that caller, even if GHL's "staff answered" webhook hangs (voicemissedcall.ts)
   await import("./texts.ts").then((T) => T.callProbe()).then(() => import("./voicemissedcall.ts")).then(async (V) => { const n = await V.answeredSweep(), v = await V.voicemailSweep().catch((e) => { console.log("voicemail: " + String(e).slice(0, 120)); return 0; }); await V.unansweredText().catch((e) => console.log("unanswered text: " + String(e).slice(0, 120))); if (n) console.log("answered: " + n + " card(s)"); if (v) console.log("voicemail: " + v + " to My Day"); }).catch((e) => console.log("answered: " + String(e).slice(0, 160)));
