@@ -27,15 +27,46 @@ The edits are in `apps-script/Code.gs`, each marked `27 Dec 2026 (Tate)` or usin
 | `gnSync` | first line: stop if `amaosOwns_('gnsheet')` |
 | `payLeaveTick_`, `payCoverTick_` | stop if `amaosOwns_('leavealerts')` (leave requests, head leave, shifts needing cover) |
 | `payEosTick_` | after `if (!EOS.on) return;`: stop if `amaosOwns_('shiftend')` |
-| `promoTick_`, `payTick_`, `updNudge_`, `xmasAutoReplyTick_`, `mailInTick`, `efcBillTick_`, `tkphTick_` | first line: stop if AMA OS owns `promostaff`, `payreport`, `updsummary`, `closedreply`, `mailin`, `efcbill`, `tkphotos` |
-| `ldgAsk_`, `ldgAskTick_` | first line, `'ldgask'`: asking in the hub says to use AMA OS |
-| `efcUsageTick_`, `movesQueueRun_` | `'efcuse'`: usage, revenue and moves stop; the events calendar lines carry on |
-| `shopSweep_`, `shopWebTick_`, `shopCheck_`, `shopCheckout_`, `shopCancel_` | first line, `'shoptick'`: the hub only shows a sale's status |
 | `amaosWrite_` | before `if (b.act === 'route')`: answer `kind: 'owns'` with the list it stands down for |
 | `amaosOutboxTick` | `BBC sign-ups` is in the hub's own spreadsheet; an add that is already there is skipped |
 
 Compare the live editor with this copy first, in case the hub changed since. Check the Toolkit markers in CLAUDE.md are still there.
 AMA OS asks the hub before it takes any of these, and refuses if this change isn't deployed, so both can't send.
+
+## 2b. A second hub change (not deployed: v593 went live before it)
+Needed before any of the ten timers at the end of this page can be switched. Add these to the **live** code by hand; don't paste the
+repo's whole copy. Until then AMA OS refuses to switch them, so nothing can send twice.
+
+Put each as the first thing inside its function:
+
+| Function | Add |
+| --- | --- |
+| `mailInTick` | `if (amaosOwns_('mailin')) return;` |
+| `payTick_` | `if (amaosOwns_('payreport')) return;` |
+| `efcBillTick_` | `if (amaosOwns_('efcbill')) return;` |
+| `movesQueueRun_` | `if (amaosOwns_('efcuse')) return;` |
+| `promoTick_` | `if (amaosOwns_('promostaff')) return;` |
+| `xmasAutoReplyTick_` | `if (amaosOwns_('closedreply')) return;` |
+| `ldgAsk_` | `if (amaosOwns_('ldgask')) return { ok: false, error: 'Please ask from AMA OS (Gradings, Little Dragons).' };` |
+| `ldgAskTick_` | `if (amaosOwns_('ldgask')) return;` |
+| `shopCheckout_` | `if (amaosOwns_('shoptick')) return { ok: false, error: 'Please start the sale in AMA OS.' };` |
+| `shopCheck_` | `if (amaosOwns_('shoptick')) return String(r.Status);` |
+| `shopCancel_` | `if (amaosOwns_('shoptick')) return { ok: false, error: 'Please cancel this sale in AMA OS.' };` |
+| `shopSweep_` | `if (amaosOwns_('shoptick')) return;` |
+| `shopWebTick_` | `if (amaosOwns_('shoptick')) return;` |
+| `tkphTick_` | `if (amaosOwns_('tkphotos')) return { ok: true, off: true };` |
+| `updNudge_` | `if (amaosOwns_('updsummary')) return [];` |
+
+In `efcUsageTick_`:
+- before `efcUseRefreshSubs_(EFCUSE.perHour);` add `var aos = amaosOwns_('efcuse'); if (!aos)`
+- change `if (hr >= EFCUSE.buildHour && P.getProperty('EFC_USE_BUILT')` to `if (!aos && hr >= EFCUSE.buildHour && P.getProperty('EFC_USE_BUILT')`
+- change `if (P.getProperty('REV_SYNCED'))` to `if (!aos && P.getProperty('REV_SYNCED'))`
+
+In `amaosWrite_`, the `kind === 'owns'` line's list becomes:
+
+```js
+flows: ['clock', 'preshift', 'latehu', 'tkskip', 'bbctab', 'calsync', 'gnsheet', 'shiftend', 'leavealerts', 'promostaff', 'payreport', 'updsummary', 'closedreply', 'mailin', 'efcbill', 'ldgask', 'efcuse', 'shoptick', 'tkphotos']
+```
 
 ## 3. Check, then switch (Automations screen, Mark or Tate)
 | Switch | Check first |
@@ -81,7 +112,7 @@ Still in test, as in the hub: bookings are marked TEST until `ama_os.cache` `evc
 the code backup (stops with the hub; the code is in this repo) and member videos.
 
 ## The hub timers found on 27 Dec
-All now have an AMA OS version, off until switched (migration 0207). See what one would do, changing and sending nothing, with
+All now have an AMA OS version, off until switched (migration 0207, and the hub change in 2b). See what one would do, changing and sending nothing, with
 `select ama_os.refresh_call('<name>:preview')` as postgres; the answer is in `ama_os.cache` under `preview:<name>` a few seconds later.
 `efcuse` is the only one that reads anything before it is switched (EFC, to build its lists).
 
