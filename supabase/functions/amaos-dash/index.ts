@@ -660,7 +660,10 @@ async function refresh(what: string, school: string) {
       (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime?.waitUntil(w); }
     { const rt = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime; // 17 Dec 2026 (Tate): call transcripts read by AI, problem calls flagged
       const ca = import("../_shared/callai.ts").then(async (CA) => { const r = await CA.callAiTick(), w = await (await import("../_shared/voiceweek.ts")).weekTick().catch((e) => ["week: " + e]); return w.length ? [...r, "sorted " + w.join(", ")] : r; }).then((r) => { if (r.length) console.log("call ai: " + r.join(" | ").slice(0, 900)); }).catch((e) => console.log("callai " + String(e).slice(0, 200)));
-      if (rt) rt.waitUntil(ca); }
+      if (rt) rt.waitUntil(ca);
+      // 27 Dec 2026 (Tate): "AMA caller" on GHL contacts, for the staff whisper (callerinfo.ts)
+      const ci = import("../_shared/callerinfo.ts").then((CI) => CI.callerTick()).then((r) => { if (r.done || r.err) console.log("caller info: " + JSON.stringify(r)); }).catch((e) => console.log("caller info " + String(e).slice(0, 200)));
+      if (rt) rt.waitUntil(ci); }
     { const rt = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime; // 17 Dec 2026 (Tate): nightly tidy of open texts (texttidy.ts), 1am to 5am Sydney
       const sw = import("../_shared/texts.ts").then((T) => T.snoozeWake()).then((n) => { if (n) console.log("snooze: woke " + n); }).catch((e) => console.log("snooze " + String(e).slice(0, 200)));
       const tt = import("../_shared/texttidy.ts").then((TT) => TT.tidyTick()).then((r) => { if (r.length) console.log("text tidy: " + r.join(" | ")); }).catch((e) => console.log("texttidy " + String(e).slice(0, 200)));
@@ -1534,6 +1537,7 @@ Deno.serve(async (req) => {
         const V = await import("../_shared/voicemember.ts"), kids = await V.kidsNamed(String(body.mobile ?? ""), String(body.name ?? ""));
         return json({ ok: true, kids: kids.map((k) => ({ first: k.first, school: k.school, groups: k.groups })), next: kids[0] ? (await V.nextClasses(kids[0], () => true))?.slice(0, 8) : null });
       }
+      if (kind === "callerinfo" && (me.first === "mark" || me.first === "tate")) return json(await (await import("../_shared/callerinfo.ts")).callerStatus()); // 27 Dec 2026: the staff whisper's caller line, how far it has got
       if (kind === "phonebook" && (me.first === "mark" || me.first === "tate")) return json(await (await import("../_shared/phonebook.ts")).phonebookSetup()); // 27 Dec 2026: Sydenham desk phone's phonebook address
       if (kind === "voicekey" && (me.first === "mark" || me.first === "tate")) { // 16 Dec 2026: the AI receptionist (amaos-voice): its key and URLs, booking on/off, last calls
         if (typeof body.on === "boolean") await sql`insert into ama_os.settings (key, value, set_by) values ('voice_booking', ${body.on ? "on" : "off"}, ${me.name}) on conflict (key) do update set value = excluded.value, set_by = excluded.set_by, set_at = now()`;
