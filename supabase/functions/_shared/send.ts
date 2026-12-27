@@ -83,6 +83,8 @@ export async function sendEmailHtml(cid: string, to: string, subject: string, ht
   const r = await gh("POST", "/conversations/messages", { type: "Email", contactId: cid, emailTo: to, subject, html, message: text, ...(from ? { emailFrom: from } : {}) }, "2021-04-15");
   return r.ok ? "sent" : "failed - GHL " + r.status + " " + r.text.replace(/\s+/g, " ").slice(0, 160);
 }
+/** The GHL contact with exactly this email ("" if none; never made here). */
+export async function contactForAddress(email: string): Promise<string> { return s(((await gh("GET", `/contacts/search/duplicate?locationId=${LOC}&email=${encodeURIComponent(email)}`)).json.contact as Row)?.id); }
 /** A GHL POST (notes and the like). */
 export async function ghlPost(path: string, body: unknown) { return await gh("POST", path, body); }
 const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -131,11 +133,11 @@ export async function staffMobile(name: unknown): Promise<string> {
 
 // ------------------------------------------------------------------------------------------------------------------------------
 export type Msg = { flow: string; record: string; kind: string; channel: "sms" | "email" | "staff"; to: string; subject?: string; body: string };
-const AUTOMATION: Record<string, string> = { staffreport: "staff_reports", later: "later_starts", winback: "winback_texts", newmember: "new_member_texts", closesale: "close_sale_texts", holds: "hold_care", cancels: "cancel_care", changes: "change_texts", referrals: "referral_texts", trialmsg: "trial_family_texts", trialrebook: "trial_rebook_texts", trialns: "trial_noshow_text", voicelink: "voice_links", voicecb: "voice_cb_text", clock: "deputy_autopilot", preshift: "shift_reminder", latehu: "late_huddle", tkskip: "toolkit_skip", reclog: "rec_log", calsync: "calendar_sync", gnsheet: "grading_sheet", shiftend: "shift_end", leavealerts: "leave_alerts" };
+const AUTOMATION: Record<string, string> = { staffreport: "staff_reports", later: "later_starts", winback: "winback_texts", newmember: "new_member_texts", closesale: "close_sale_texts", holds: "hold_care", cancels: "cancel_care", changes: "change_texts", referrals: "referral_texts", trialmsg: "trial_family_texts", trialrebook: "trial_rebook_texts", trialns: "trial_noshow_text", voicelink: "voice_links", voicecb: "voice_cb_text", clock: "deputy_autopilot", preshift: "shift_reminder", latehu: "late_huddle", tkskip: "toolkit_skip", reclog: "rec_log", calsync: "calendar_sync", gnsheet: "grading_sheet", shiftend: "shift_end", leavealerts: "leave_alerts", promostaff: "promo_staff", payreport: "pay_report", updsummary: "updates_summary", closedreply: "closed_reply", mailin: "mail_in", efcbill: "efc_billing", ldgask: "ldg_asks", efcuse: "efc_use", shoptick: "shop_checks", tkphotos: "toolkit_photos" };
 /** Every flow the hub stands down for (its AMAOS_OWNS setting), and the automation that says who owns it. One list, because the whole
  *  setting is rewritten at each switch: a flow missing from it would start again in the hub. */
 export const HUB_FLOWS: Record<string, string> = { staffreport: "staff_reports", later: "later_starts", winback: "winback_texts", newmember: "new_member_texts", closesale: "close_sale_texts", holds: "hold_care", cancels: "cancel_care", changes: "change_texts", referrals: "referral_texts",
-  staffpush: "staff_push", enquiry: "enquiry_alerts", trialchecks: "trial_checks", triallist: "trial_staff_list", execremind: "exec_remind", trialmsg: "trial_family_texts", clock: "deputy_autopilot", preshift: "shift_reminder", latehu: "late_huddle", tkskip: "toolkit_skip", reclog: "rec_log", calsync: "calendar_sync", gnsheet: "grading_sheet", shiftend: "shift_end", leavealerts: "leave_alerts" };
+  staffpush: "staff_push", enquiry: "enquiry_alerts", trialchecks: "trial_checks", triallist: "trial_staff_list", execremind: "exec_remind", trialmsg: "trial_family_texts", clock: "deputy_autopilot", preshift: "shift_reminder", latehu: "late_huddle", tkskip: "toolkit_skip", reclog: "rec_log", calsync: "calendar_sync", gnsheet: "grading_sheet", shiftend: "shift_end", leavealerts: "leave_alerts", promostaff: "promo_staff", payreport: "pay_report", updsummary: "updates_summary", closedreply: "closed_reply", mailin: "mail_in", efcbill: "efc_billing", ldgask: "ldg_asks", efcuse: "efc_use", shoptick: "shop_checks", tkphotos: "toolkit_photos" };
 export async function owns(flow: string) { return await canSend(AUTOMATION[flow] ?? "-"); }
 
 /** Send (or, while the hub still owns the flow, record what would be sent) exactly once per key. Failed sends are tried again
@@ -191,12 +193,12 @@ export async function routeTo(kind: string, logger = "", school?: { loc: string;
  *  words), so nothing is missed. Rostered staff get it during their shift (hub staffTell_); otherwise it waits for their next one.
  *  Not sent to notFirst (the person who made the decision). true when it went, is waiting, or would go. */
 export async function staffTell(key: string, flow: string, record: string, kind: string, name: unknown, text: string, notFirst = "",
-  o: { title?: string; url?: string; sms?: string; act?: { k: "hold" | "cx"; id: string }; tag?: string } = {}): Promise<boolean> {
+  o: { title?: string; url?: string; sms?: string; act?: { k: "hold" | "cx"; id: string }; tag?: string; now?: boolean } = {}): Promise<boolean> {
   const first = s(name).toLowerCase().split(/\s+/)[0];
   if (!first || first === "the" || (notFirst && first === s(notFirst).toLowerCase().split(/\s+/)[0])) return false;
   const title = o.title ?? "AMA", url = o.url ?? "/", sms = o.sms ?? text;
   const r = await deliver(key, { flow, record, kind, channel: "staff", to: s(name), body: text }, async () => {
-    const when = await textTime(s(name));
+    const when = o.now ? Date.now() : await textTime(s(name)); // now: messages the hub texts straight away, on shift or not (tomorrow's list goes out tonight)
     if (when <= Date.now() + 60000) return await alertNow(first, title, text, url, sms, o.act, o.tag);
     await sql`insert into ama_os.staff_queue (send_key, name, mobile, body, due_at, title, url, sms) values (${key}, ${first}, ${await staffMobile(first)}, ${text}, ${new Date(when)}, ${title}, ${url}, ${sms})`;
     return "queued until " + new Intl.DateTimeFormat("en-AU", { timeZone: TZ, weekday: "short", hour: "numeric", minute: "2-digit" }).format(new Date(when));

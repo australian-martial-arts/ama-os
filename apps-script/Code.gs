@@ -10896,7 +10896,7 @@ function mailInConversation_(cid) {
   const j = JSON.parse(r.body || '{}');
   return (j.conversation && j.conversation.id) || j.id || '';
 }
-function mailInTick() {
+function mailInTick() { if (amaosOwns_('mailin')) return; /* 27 Dec 2026 (Tate): AMA OS does emails into GHL */
   if (!MAILIN.on) return;
   const props = PropertiesService.getScriptProperties();
   const lock = LockService.getScriptLock();
@@ -14818,7 +14818,7 @@ function payBusraSms_(text) {
   if (!UPD.on) try { const mk = payPersonMobile_('mark'); if (mk) sendSms_(mk, 'Copy of the text sent to Busra: ' + text); } catch (e) { Logger.log('busra copy ' + e); } // 23 Nov 2026 (Mark): copy of every text Busra gets
   return ok;
 }
-function payTick_() {
+function payTick_() { if (amaosOwns_('payreport')) return; /* 27 Dec 2026 (Tate): AMA OS does the pay report */
   if (!PAYSEND.on) return;
   const tz = payTz_(), now = new Date(), hr = Number(Utilities.formatDate(now, tz, 'H')), dow = Number(Utilities.formatDate(now, tz, 'u'));
   if (hr < PAYSEND.from || hr > PAYSEND.until) return;
@@ -19826,7 +19826,7 @@ function efcFmtD_(d) { return d ? Utilities.formatDate(d, CONFIG.timezone, 'd MM
 // Then the hub does what the office's "EFC payment confirmed" link does (3. Enrolled). Gaps are shown on the Sales chase card,
 // and Bianca and Busra get one text if a problem is still there after 24 hours. Nothing is sent to families.
 var EFCBILL = { on: true, auto: true, textOn: true, textAfterH: 24, staff: ['bianca', 'busra'], stateKey: 'EFC_BILL_STATE' };
-function efcBillTick_() {
+function efcBillTick_() { if (amaosOwns_('efcbill')) return; /* 27 Dec 2026 (Tate): AMA OS does the EFC billing check */
   if (!EFCBILL.on) return;
   var P = PropertiesService.getScriptProperties(), last = Number(P.getProperty('EFC_BILL_LAST') || 0);
   if (Date.now() - last < 14 * 60000) return;
@@ -20030,9 +20030,9 @@ function efcUsePerWeek_(desc, amt) {
 }
 function efcUsageTick_() {
   var P = PropertiesService.getScriptProperties(), tz = CONFIG.timezone, now = new Date(), hr = Number(Utilities.formatDate(now, tz, 'H')), today = Utilities.formatDate(now, tz, 'yyyy-MM-dd');
-  efcUseRefreshSubs_(EFCUSE.perHour);
-  if (hr >= EFCUSE.buildHour && P.getProperty('EFC_USE_BUILT') !== today) { efcUseBuild_(); P.setProperty('EFC_USE_BUILT', today); }
-  try { if (P.getProperty('REV_SYNCED')) { if (hr >= EFCUSE.buildHour && P.getProperty('REV_SYNC_DAY') !== today) { revSync_(false); P.setProperty('REV_SYNC_DAY', today); } revTick_(45000); } } catch (e) { Logger.log('revenue movement: ' + e); } // 29 Nov 2026
+  var aos = amaosOwns_('efcuse'); /* 27 Dec 2026 (Tate): AMA OS does usage, moves and revenue; the events calendar below stays here */ if (!aos) efcUseRefreshSubs_(EFCUSE.perHour);
+  if (!aos && hr >= EFCUSE.buildHour && P.getProperty('EFC_USE_BUILT') !== today) { efcUseBuild_(); P.setProperty('EFC_USE_BUILT', today); }
+  try { if (!aos && P.getProperty('REV_SYNCED')) { if (hr >= EFCUSE.buildHour && P.getProperty('REV_SYNC_DAY') !== today) { revSync_(false); P.setProperty('REV_SYNC_DAY', today); } revTick_(45000); } } catch (e) { Logger.log('revenue movement: ' + e); } // 29 Nov 2026
   try { if (EVCAL.live && P.getProperty('EVCAL_SOON_DAY') !== today) { evcalEnsureSoon_(); P.setProperty('EVCAL_SOON_DAY', today); } } catch (e) { Logger.log('events calendar: ' + e); } // 29 Nov 2026
   try { if (EVCAL.live) evmsgTick_(false); } catch (e) { Logger.log('events messages: ' + e); } // 29 Nov 2026: reminders, follow-ups, owner lists (off until approved)
 }
@@ -20156,7 +20156,7 @@ function movesSpot_(found, note) {
 }
 // Families to check on the next 10-minute run (a check takes about a minute, too slow to make staff wait on Done)
 function movesQueue_(mobile) { const m9 = famM9_(mobile); if (!m9) return; const P = PropertiesService.getScriptProperties(); let q = []; try { q = JSON.parse(P.getProperty('MOVES_Q') || '[]'); } catch (e) { } if (q.indexOf(m9) < 0) q.push(m9); P.setProperty('MOVES_Q', JSON.stringify(q.slice(-30))); }
-function movesQueueRun_() { const P = PropertiesService.getScriptProperties(); let q = []; try { q = JSON.parse(P.getProperty('MOVES_Q') || '[]'); } catch (e) { } if (!q.length) return; const now = q.slice(0, 3); P.setProperty('MOVES_Q', JSON.stringify(q.slice(3))); now.forEach(function (m) { try { movesCheckFamily_(m); } catch (e) { Logger.log('moves check ' + e); } }); }
+function movesQueueRun_() { if (amaosOwns_('efcuse')) return; /* 27 Dec 2026 (Tate): AMA OS does upgrades and downgrades */ const P = PropertiesService.getScriptProperties(); let q = []; try { q = JSON.parse(P.getProperty('MOVES_Q') || '[]'); } catch (e) { } if (!q.length) return; const now = q.slice(0, 3); P.setProperty('MOVES_Q', JSON.stringify(q.slice(3))); now.forEach(function (m) { try { movesCheckFamily_(m); } catch (e) { Logger.log('moves check ' + e); } }); }
 // Check one family's memberships in EFC now (queued after a membership change is done in EFC, or Check EFC now on the Upgrades screen)
 function movesCheckFamily_(mobile) {
   const m9 = famM9_(mobile); if (!m9) return 0;
@@ -22264,7 +22264,7 @@ function promoUnbooked_() {
   return out;
 }
 // Called every 5 minutes from payClockTick. Once a day each: day-before list (5pm), not-given + unbooked checks (7pm).
-function promoTick_() {
+function promoTick_() { if (amaosOwns_('promostaff')) return; /* 27 Dec 2026 (Tate): AMA OS does the promotion messages to staff */
   const tz = CONFIG.timezone, now = new Date(), hr = Number(Utilities.formatDate(now, tz, 'H')), today = Utilities.formatDate(now, tz, 'yyyy-MM-dd');
   const P = PropertiesService.getScriptProperties(); let st = {}; try { st = JSON.parse(P.getProperty('promo_tick') || '{}'); } catch (e) { }
   if (st.day !== today) st = { day: today };
@@ -23070,7 +23070,7 @@ function xmasHub_(who, b) {
 /* 17 Nov 2026 (Mark): auto-reply to inbound texts on the Christmas closed days (wording approved by Mark) */
 var XMAS_CLOSED = ['2026-12-24', '2026-12-25', '2026-12-26', '2026-12-28', '2026-12-31', '2027-01-01'];
 var XMAS_REPLY = 'Thanks for your message! Our schools are closed today for the Christmas break. We\'ll get back to you when we reopen. Merry Christmas from the AMA team.';
-function xmasAutoReplyTick_(today) {
+function xmasAutoReplyTick_(today) { if (amaosOwns_('closedreply')) return; /* 27 Dec 2026 (Tate): AMA OS does the closed-day reply */
   if (XMAS_CLOSED.indexOf(today) < 0) return;
   const lock = LockService.getScriptLock(); if (!lock.tryLock(5000)) return;
   try {
@@ -23612,7 +23612,7 @@ function ldgCands_(b) {
 LDG.dayShort = 'Thu 10 Dec at Marrickville';
 function ldgAskText_(a) { return 'Hi ' + String(a.inst).split(' ')[0] + ', quick one for the Little Dragons grading on ' + LDG.dayShort + '. Is ' + a.name + ' (' + a.school + (a.usual ? ', ' + a.usual : '') + ') ready to grade into Dragons for ' + a.belt + ' belt? Reply ' + (a.numbered ? 'YES ' + a.n + ' or NO ' + a.n : 'YES or NO') + '. Thanks, ' + a.by + ', AMA'; }
 function ldgAskAll_() { const all = PropertiesService.getScriptProperties().getProperties(); return Object.keys(all).filter(function (k) { return k.indexOf('ldgask_') === 0; }).map(function (k) { try { return JSON.parse(all[k]); } catch (e) { return null; } }).filter(Boolean); }
-function ldgAsk_(who, b) {
+function ldgAsk_(who, b) { if (amaosOwns_('ldgask')) return { ok: false, error: 'Please ask from AMA OS (Gradings, Little Dragons).' }; /* 27 Dec 2026 (Tate): AMA OS does these texts */
   const inst = String(b.inst || '').trim(); if (!inst) return { ok: false, error: 'Pick an instructor.' };
   if (!b.school || !b.mid) return { ok: false, error: 'Missing student' };
   const mob = payPersonMobile_(inst.split(' ')[0]); if (!mob) return { ok: false, error: 'No mobile in Deputy for ' + inst + '.' };
@@ -23628,7 +23628,7 @@ function ldgAsk_(who, b) {
     return { ok: true, n: n, inst: inst };
   } finally { lock.releaseLock(); }
 }
-function ldgAskTick_() {
+function ldgAskTick_() { if (amaosOwns_('ldgask')) return; /* 27 Dec 2026 (Tate): AMA OS does the instructor questions */
   const P = PropertiesService.getScriptProperties(), now = Math.floor(Date.now() / 1000);
   const open = ldgAskAll_().filter(function (a) { return a.status === 'asked' && now - a.at < 4 * 86400; }); if (!open.length) return;
   const byMob = {}; open.forEach(function (a) { (byMob[a.mk] = byMob[a.mk] || []).push(a); });
@@ -24020,7 +24020,7 @@ function shopOut_(r) {
     items: String(r.Items || ''), lines: lines, total: Number(r.Total) || 0, gst: Number(r.GST) || 0, status: String(r.Status || ''), paidAt: r['Paid at'] ? new Date(r['Paid at']).getTime() : 0 };
 }
 /* b: { loc, family: { key, title, mobile }, lines: [{ sku, n }] } */
-function shopCheckout_(who, b) {
+function shopCheckout_(who, b) { if (amaosOwns_('shoptick')) return { ok: false, error: 'Please start the sale in AMA OS.' }; /* 27 Dec 2026 (Tate): AMA OS does sales */
   if (!stockCanEdit_(who)) return { ok: false, error: 'Not available on the instructor view.' };
   b = b || {};
   const loc = SHOP.locs.indexOf(b.loc) > -1 ? b.loc : ''; if (!loc) return { ok: false, error: 'Pick the school.' };
@@ -24087,7 +24087,7 @@ function shopFinish_(row, sess) {
     return 'Paid';
   } finally { lock.releaseLock(); }
 }
-function shopCheck_(r) {
+function shopCheck_(r) { if (amaosOwns_('shoptick')) return String(r.Status); /* 27 Dec 2026 (Tate): AMA OS does the Stripe check */
   if (String(r.Status) !== 'Pending' || !r['Session ID']) return String(r.Status);
   const s = shopStripe_('get', '/checkout/sessions/' + encodeURIComponent(String(r['Session ID'])));
   if (!s.ok) return 'Pending';
@@ -24101,7 +24101,7 @@ function shopStatus_(who, b) {
   const st = shopCheck_(r); r.Status = st;
   return { ok: true, status: st, sale: shopOut_(r) };
 }
-function shopCancel_(who, b) {
+function shopCancel_(who, b) { if (amaosOwns_('shoptick')) return { ok: false, error: 'Please cancel this sale in AMA OS.' }; /* 27 Dec 2026 (Tate): AMA OS does sales */
   if (!stockCanEdit_(who)) return { ok: false, error: 'Not available on the instructor view.' };
   const id = String(b && b.id || ''); const r = shopRows_().filter(function (x) { return String(x['Sale ID']) === id; })[0];
   if (!r) return { ok: false, error: 'Sale not found.' };
@@ -24132,7 +24132,7 @@ function shopKeySet_(who, b) {
   return { ok: true };
 }
 /* every 10 minutes: finish anything paid after the screen was closed */
-function shopSweep_() {
+function shopSweep_() { if (amaosOwns_('shoptick')) return; /* 27 Dec 2026 (Tate): AMA OS does shop sales */
   if (!PropertiesService.getScriptProperties().getProperty(SHOP.key)) return;
   const sh = SpreadsheetApp.openById(HOLD.sheetId).getSheetByName(SHOP.tab); if (!sh || sh.getLastRow() < 2) return;
   shopRows_().filter(function (r) { return String(r.Status) === 'Pending' && r.Created && Date.now() - new Date(r.Created).getTime() < 26 * 3600000; }).slice(0, 15).forEach(function (r) { try { shopCheck_(r); } catch (e) { Logger.log('shopCheck_ ' + e); } });
@@ -24298,7 +24298,7 @@ function shopWebSync_(dry) {
   if (!dry) { PropertiesService.getScriptProperties().setProperty('SHOP_WEB_SYNC_AT', String(Date.now())); try { actRow_('Hub', 'Stock', 'Synced with website', web.length + ' website items', log.added.length + ' added, ' + log.hidden.length + ' hidden, ' + log.priced.length + ' price changes'); } catch (e) { } }
   return { ok: true, web: web.length, log: log };
 }
-function shopWebTick_() { // from the 10-minute run: once an hour
+function shopWebTick_() { if (amaosOwns_('shoptick')) return; /* 27 Dec 2026 (Tate): AMA OS does the website stock */ // from the 10-minute run: once an hour
   const P = PropertiesService.getScriptProperties(), at = Number(P.getProperty('SHOP_WEB_SYNC_AT') || 0);
   if (!at || Date.now() - at < SHOPWEB.every * 60000) return;
   try { shopWebSync_(false); } catch (e) { Logger.log('shopWebSync_ ' + e); }
@@ -24851,7 +24851,7 @@ function amaosWrite_(b) {
   if (b.act === 'eosreply') return amaosEosReply_(who, b); // 8 Dec 2026: end-of-shift check confirmed in AMA OS
   if (b.act === 'wdays') return { ok: true, wd: myWorkDays_({ name: String(b.who || '') }) }; // 7 Dec 2026: the days this person works (roster), for 'days late' in AMA OS
   if (b.act === 'push') { const okTabs = ['Holds', 'Cancellations', 'New members', 'Trial follow-up', REQ.tab, REF.tab, 'Absentees', 'Sales chase', STOCK.tab, STOCK.logTab, PV.tabs.inst[0], PV.tabs.avail[0], PV.tabs.book[0], HEADLV.tab, TRAINREQ.tab, SHIFTOFF.tab, CLOSED.tab, PARTY.tabs.parties, MC.tab, BBCF.tab, STAFFLV.tab, STAFFCFG.extraTab, PAYTILE.logTab, TBOOK.tab, EFCATT.tab, LDG.tab, 'Camp roster', 'Camp roster log', CAMP_CO.tab /* 18 Dec 2026: unpaid camp checkouts for AMA OS */, EVCAL.tab, EVT.cgd.ev, EVT.cgd.pp, EPB.tab, EVT.pno.ev, EVT.pno.pp, PROMOS.handTab, PROMOS.logTab, PROMOS.attTab, PROMOS.joinTab, PROMOS.fuTab, PREP.tab]; if ((b.tabs || []).indexOf(STOCK.tab) > -1 && (b.tabs || []).indexOf(STOCK.logTab) < 0) b.tabs = (b.tabs || []).concat([STOCK.logTab]); (b.tabs || []).forEach(function (t) { if (okTabs.indexOf(t) > -1) { try { amaosSyncTab_(t); } catch (e) { } } else if (t === 'Abs extras') { try { amaosAbsExtras_(); } catch (e) { } } }); return { ok: true }; } // 7 Dec 2026: AMA OS asks for a tab straight after a hub action, so its own lists are current // 7 Dec 2026: AMA OS asks the hub to copy its changes in straight away
-  if (b.act === 'route' && b.body && b.body.kind === 'owns') return { ok: true, flows: ['clock', 'preshift', 'latehu', 'tkskip', 'bbctab', 'calsync', 'gnsheet', 'shiftend', 'leavealerts'] }; // 27 Dec 2026 (Tate): the newer automations this hub stands down for, checked before AMA OS takes one over
+  if (b.act === 'route' && b.body && b.body.kind === 'owns') return { ok: true, flows: ['clock', 'preshift', 'latehu', 'tkskip', 'bbctab', 'calsync', 'gnsheet', 'shiftend', 'leavealerts', 'promostaff', 'payreport', 'updsummary', 'closedreply', 'mailin', 'efcbill', 'ldgask', 'efcuse', 'shoptick', 'tkphotos'] }; // 27 Dec 2026 (Tate): the newer automations this hub stands down for, checked before AMA OS takes one over
   if (b.act === 'route') {
     /* 27 Nov 2026 (Mark): AMA OS runs hub actions AS the signed-in staff member (matched by mobile on Hub staff, must be Active),
        through the hub's own handler, so the hub's permissions, texts, notes and logs apply exactly as in the hub. Allow-listed kinds only. */
@@ -24950,7 +24950,7 @@ function mhph_(who, b, act) {
    with a short-lived link, and keep a copy in the private Member Hub photos folder (the Toolkit removes its copies after 30 days).
    Matched to the student by EFC member ID. Needs AMAOS_SYNC_KEY. Each photo is copied once (Id = tk:<photo id>). */
 const TKPH = { list: 'https://ptdrcxngaptcgswfbjhg.supabase.co/functions/v1/amaos-photos', get: 'https://ptdrcxngaptcgswfbjhg.supabase.co/functions/v1/cb', curProp: 'TKPH_SINCE', perTick: 15 };
-function tkphTick_() {
+function tkphTick_() { if (amaosOwns_('tkphotos')) return { ok: true, off: true }; /* 27 Dec 2026 (Tate): AMA OS does the Toolkit photos */
   const P = PropertiesService.getScriptProperties(), key = P.getProperty(AMAOS_SYNC.keyProp); if (!key) return { ok: false, error: 'No sync key yet.' };
   const H = { 'x-amaos-sync-key': key }, since = P.getProperty(TKPH.curProp) || '2026-01-01T00:00:00Z';
   const lr = UF_.fetch(TKPH.list, { method: 'post', contentType: 'application/json', headers: H, payload: JSON.stringify({ since: since, limit: TKPH.perTick }), muteHttpExceptions: true });
@@ -25562,7 +25562,7 @@ function updNudgeText_(items) {
     return L.length + ' ' + (L.length === 1 ? w[0] : w[1]) + (nm.length ? ' (' + nm.join(', ') + ')' : ''); }).join(', '); });
   return 'AMA staff updates today (' + items.length + '). ' + parts.join('. ') + '. See and tick off: ' + UPD.link;
 }
-function updNudge_(dry) {
+function updNudge_(dry) { if (amaosOwns_('updsummary')) return []; /* 27 Dec 2026 (Tate): AMA OS does the 8:30pm summary */
   const tz = CONFIG.timezone, now = new Date(), hr = Number(Utilities.formatDate(now, tz, 'H')), mi = Number(Utilities.formatDate(now, tz, 'm')), day = Utilities.formatDate(now, tz, 'yyyy-MM-dd');
   if (!dry && (hr < UPD.hour || (hr === UPD.hour && mi < UPD.minute))) return [];
   const P = PropertiesService.getScriptProperties(), rows = updRows_(1).filter(function (x) { return x.day === day; }), out = [];

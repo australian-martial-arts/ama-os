@@ -385,6 +385,7 @@ export async function chaseList(me: { name: string; first: string }, hubPost: (b
   const joined = new Set(enr.map((r) => s(r.c)).filter(Boolean)), byOpp: Record<string, Row & { _row: number }> = {};
   for (const r of rows) byOpp[s(r["Opportunity ID"])] = r;
   const eb: Record<string, Row> = {}; for (const x of extras) eb[s(x.key)] = x;
+  try { const own = await (await import("./efcbill.ts")).billNotes(); if (own) { for (const k of Object.keys(eb)) delete eb[k]; Object.assign(eb, own); } } catch (e) { console.log("efc bill notes " + s((e as Error).message ?? e).slice(0, 100)); } // 27 Dec 2026: AMA OS's own billing check
   const newest: Record<string, { id: string; created: string }> = {};
   for (const o of opps) if (CHASE2.stage.test(o.stage)) { const n = newest[o.cid]; if (!n || o.created > n.created) newest[o.cid] = o; }
   const items: Row[] = [], setup: Row[] = [], dt = (d: string) => fmtDay(d, { weekday: "short", day: "numeric", month: "short" }), dm = (v: unknown) => s(v) ? fmtAt(v, { day: "numeric", month: "short" }) : "";

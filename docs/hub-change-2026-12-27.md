@@ -33,6 +33,41 @@ The edits are in `apps-script/Code.gs`, each marked `27 Dec 2026 (Tate)` or usin
 Compare the live editor with this copy first, in case the hub changed since. Check the Toolkit markers in CLAUDE.md are still there.
 AMA OS asks the hub before it takes any of these, and refuses if this change isn't deployed, so both can't send.
 
+## 2b. A second hub change (not deployed: v593 went live before it)
+Needed before any of the ten timers at the end of this page can be switched. Add these to the **live** code by hand; don't paste the
+repo's whole copy. Until then AMA OS refuses to switch them, so nothing can send twice.
+
+Put each as the first thing inside its function:
+
+| Function | Add |
+| --- | --- |
+| `mailInTick` | `if (amaosOwns_('mailin')) return;` |
+| `payTick_` | `if (amaosOwns_('payreport')) return;` |
+| `efcBillTick_` | `if (amaosOwns_('efcbill')) return;` |
+| `movesQueueRun_` | `if (amaosOwns_('efcuse')) return;` |
+| `promoTick_` | `if (amaosOwns_('promostaff')) return;` |
+| `xmasAutoReplyTick_` | `if (amaosOwns_('closedreply')) return;` |
+| `ldgAsk_` | `if (amaosOwns_('ldgask')) return { ok: false, error: 'Please ask from AMA OS (Gradings, Little Dragons).' };` |
+| `ldgAskTick_` | `if (amaosOwns_('ldgask')) return;` |
+| `shopCheckout_` | `if (amaosOwns_('shoptick')) return { ok: false, error: 'Please start the sale in AMA OS.' };` |
+| `shopCheck_` | `if (amaosOwns_('shoptick')) return String(r.Status);` |
+| `shopCancel_` | `if (amaosOwns_('shoptick')) return { ok: false, error: 'Please cancel this sale in AMA OS.' };` |
+| `shopSweep_` | `if (amaosOwns_('shoptick')) return;` |
+| `shopWebTick_` | `if (amaosOwns_('shoptick')) return;` |
+| `tkphTick_` | `if (amaosOwns_('tkphotos')) return { ok: true, off: true };` |
+| `updNudge_` | `if (amaosOwns_('updsummary')) return [];` |
+
+In `efcUsageTick_`:
+- before `efcUseRefreshSubs_(EFCUSE.perHour);` add `var aos = amaosOwns_('efcuse'); if (!aos)`
+- change `if (hr >= EFCUSE.buildHour && P.getProperty('EFC_USE_BUILT')` to `if (!aos && hr >= EFCUSE.buildHour && P.getProperty('EFC_USE_BUILT')`
+- change `if (P.getProperty('REV_SYNCED'))` to `if (!aos && P.getProperty('REV_SYNCED'))`
+
+In `amaosWrite_`, the `kind === 'owns'` line's list becomes:
+
+```js
+flows: ['clock', 'preshift', 'latehu', 'tkskip', 'bbctab', 'calsync', 'gnsheet', 'shiftend', 'leavealerts', 'promostaff', 'payreport', 'updsummary', 'closedreply', 'mailin', 'efcbill', 'ldgask', 'efcuse', 'shoptick', 'tkphotos']
+```
+
 ## 3. Check, then switch (Automations screen, Mark or Tate)
 | Switch | Check first |
 | --- | --- |
@@ -45,6 +80,16 @@ AMA OS asks the hub before it takes any of these, and refuses if this change isn
 | Grading numbers sheet | refresh `gnpreview`: sheet and hub counts should match |
 | Leave and cover alerts | refresh `leavepreview` (cache `leavepreview`): today's messages. Same words, so they still say "in the hub" with the hub's link: Mark to OK new words before the hub goes |
 | End-of-shift check | refresh `eospreview` after the last shift shows today's messages (cache `eospreview`). Same words as the hub |
+| Promotion messages to staff | `promostaff:preview`. Switch before 5pm. A person the hub already mentioned (Promo log) isn't mentioned again |
+| Weekly pay report | `payreport:preview` next to the hub's last report. Switch once last week's report says FINAL, any day but Monday. The copy to Mark comes from info@ |
+| Staff updates summary | `updsummary:preview`. Switch before 8:30pm |
+| Reply on closed days | Last days 31 Dec and 1 Jan, then nothing more to do. A family gets one reply a day whoever sent it. New closed dates and words need Mark's OK |
+| Emails to info@ into GHL | `mailin:preview` (counts for the last day). Only emails after the switch go in |
+| New members' EFC billing | `efcbill:preview`: each family's result next to the hub's Close the sale cards. A problem the hub already texted about can be texted once more, 24 hours after the switch |
+| Little Dragons: ask their instructor | Next grading date needed first: `LDG` in `ldgask.ts` (it refuses while the date is past). Let the hub's open questions run out (4 days) |
+| EFC memberships | `efcuse:preview` after about a day: `people.read` should equal `people.people`, and `use` should have built. Compare with the hub's three screens. Enrolled vs attending needs 84 days of class registers first |
+| Shop sales and website stock | `shoptick:preview` must say "reads the hub's sales" (AMA OS uses `STRIPE_SECRET_KEY`, the hub its own shop key: both must be the same Stripe account). Switch with no sale waiting |
+| Grading photos to Member Hub | `tkphotos:preview`: `toCopy` should be near 0 |
 | Black Belt Club sign-ups | amaos-dash `{act: "tabowner", tab: "BBC sign-ups", owner: "amaos"}` |
 
 ## 4. Addresses to change in GHL
@@ -66,20 +111,22 @@ Still in test, as in the hub: bookings are marked TEST until `ama_os.cache` `evc
 `amaosHoldsPush`, `amaosOutboxTick`, the camp page (until 27 Jan), the month themes and message wording on the Events calendar screen,
 the code backup (stops with the hub; the code is in this repo) and member videos.
 
-## Hub timers with no AMA OS version yet (found 27 Dec, not on Tate's list)
-They stop on the day the hub is switched off, so each one is to be moved or dropped first:
+## The hub timers found on 27 Dec
+All now have an AMA OS version, off until switched (migration 0207, and the hub change in 2b). See what one would do, changing and sending nothing, with
+`select ama_os.refresh_call('<name>:preview')` as postgres; the answer is in `ama_os.cache` under `preview:<name>` a few seconds later.
+`efcuse` is the only one that reads anything before it is switched (EFC, to build its lists).
 
-| Hub timer | What it does | State in the hub |
-|---|---|---|
-| `promoTick_` | promotion texts to staff: tomorrow's list to reception, items not given, not ticked in, finished not joined, unbooked, reminder to Mark | on |
-| `payTick_` | the weekly pay report: draft, Busra's OK, email to accounts | on |
-| `efcBillTick_` | new members whose EFC billing isn't set up: checks, and texts to Bianca and Busra | on |
-| `mailInTick` | puts emails to the AMA inbox into GHL | on |
-| `updNudge_` | 8:30pm summary of Staff updates to Mark, Hakan and Sarah | on |
-| `xmasAutoReplyTick_` | reply to texts on closed days | on, last day 1 Jan 2027 |
-| `ldgAskTick_` | reads parents' replies about Little Dragons grading | on |
-| `efcUsageTick_`, `revTick_` | Enrolled vs attending, revenue movement | on |
-| `movesQueueRun_` | upgrades and downgrades queued from Done in EFC | on |
-| `shopSweep_`, `shopWebTick_` | unpaid shop checkouts, stock and prices from the website | on |
-| `tkphTick_` | Toolkit grading photos into Member Hub | on |
-| `pvTick_`, `partyTick_` texts, `evmsgTick_` | private lessons, parties, events messages | off (never approved) |
+| Hub timer | AMA OS |
+|---|---|
+| `promoTick_` | `promostaff` (`promotick.ts`) |
+| `payTick_`, `updNudge_`, `xmasAutoReplyTick_` | `payreport`, `updsummary`, `closedreply` (`stafftimers.ts`) |
+| `efcBillTick_` | `efcbill` (`efcbill.ts`) |
+| `mailInTick` | `mailin` (`mailin.ts`) |
+| `ldgAskTick_` | `ldgask` (`ldgask.ts`). It reads instructors' answers, not parents'. The candidate list and "not now" are still the hub's |
+| `efcUsageTick_`, `revTick_`, `movesQueueRun_` | `efcuse` (`efcuse.ts`) |
+| `shopSweep_`, `shopWebTick_` | `shoptick` (`shoptick.ts`), with the Sell screen's own calls |
+| `tkphTick_` | `tkphotos` (`tkphotos.ts`) |
+| `pvTick_`, `partyTick_` texts, `evmsgTick_` | not moved: never switched on in the hub, and Mark hasn't approved the words |
+
+The texts keep the hub's words, so some say "in the hub" and link to it. Mark to OK new words before the hub goes.
+`retBuild_` (the daily Retention report) and `mediaOptDaily` (the 12-month clean-up of move videos) still run in the hub and have no AMA OS version.

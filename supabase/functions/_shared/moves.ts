@@ -16,7 +16,7 @@ const first = (n: unknown) => { const f = s(n).trim().split(/\s+/)[0]; return f.
 export async function moves(who: { name: string }, b: Row, tab: Tab): Promise<Row | null> {
   if (!VIEW.includes(s(who.name).toLowerCase().split(" ")[0])) return { ok: false, error: "Management only." };
   const act = s(b.act || "list");
-  if (act === "recheck" || act === "revenue") return null; // the hub
+  if (act === "recheck" || act === "revenue") return await (await import("./efcuse.ts")).movesScreen(act, b); // AMA OS once it owns efc_use (27 Dec 2026), else the hub
   const rows = await tab("Membership moves", "Move ID");
   if (act === "reason" || act === "checked") {
     const r = [...rows].reverse().find((x) => s(x["Move ID"]) === s(b.id)); if (!r) return { ok: false, error: "Not found." };

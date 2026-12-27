@@ -31,8 +31,8 @@ Deno.test("usual classes, and the latest few when there is no pattern", () => {
 });
 Deno.test("register reading: today hourly, last 3 days nightly, older once", () => {
   const now = Date.now(), all: { school: string; ymd: string; at: string }[] = [], n0 = F.scanDue(T, []).length;
-  assertEquals(n0, 46 * 5);
-  for (let d = 0; d <= 45; d++) for (const school of ["Marrickville", "Concord", "Sydenham", "Auburn", "Sylvania"]) all.push({ school, ymd: F.shift(T, -d), at: new Date(now - 2 * 36e5).toISOString() });
+  assertEquals(n0, 86 * 5); // 12 weeks, for Enrolled vs attending
+  for (let d = 0; d <= 85; d++) for (const school of ["Marrickville", "Concord", "Sydenham", "Auburn", "Sylvania"]) all.push({ school, ymd: F.shift(T, -d), at: new Date(now - 2 * 36e5).toISOString() });
   assertEquals(F.scanDue(T, all, now).length, 5); assertEquals(F.scanDue(T, all, now + 21 * 36e5).length, 20);
 });
 const mem = (id: string, x: R = {}): R => ({ "Member ID": id, "School": "Concord", "Student": "Ann Lee", "First name": "Ann", "Last name": "Lee", "Parent": "Bo Lee", "Mobile": "0400000001", "Last attended": "2026-12-11", ...x });

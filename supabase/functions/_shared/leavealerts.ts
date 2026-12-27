@@ -51,7 +51,7 @@ async function leaves(preview: boolean, since: number) {
     const id = Number(l.Id); if (seen.has(id)) continue; const txt = leaveText(l, m.names[s(l.Employee)] ?? "", m.rules[s(l.LeaveRule)] ?? "");
     if (preview) { out.push(txt); continue; }
     seen.add(id); if (!had && !(at(l.Created) > since)) continue; // already told by the hub, before the switch
-    for (const n of NOTIFY) await staffTell("leave:" + id + ":" + n, "leavealerts", "leave:" + id, "leave", n, txt, "", { title: "Leave request", tag: "staff-leave" });
+    for (const n of NOTIFY) await staffTell("leave:" + id + ":" + n, "leavealerts", "leave:" + id, "leave", n, txt, "", { title: "Leave request", now: true, tag: "staff-leave" });
     out.push(txt);
   }
   if (!preview) await save("leave_seen", { ids: [...seen].slice(-300) }); return out;
@@ -63,7 +63,7 @@ async function cover(preview: boolean) {
   const list = coverAlerts(c.needs as unknown as Need[], done, (n) => new Date(ymd(new Date(Date.now() + n.hoursAway * 36e5)) + "T12:00:00Z").getUTCDay() || 7);
   if (preview) return list.map((a) => a.to.map(cap).join(", ") + ": " + a.text);
   for (const a of list) {
-    for (const n of a.to) { const x = forPerson(n, a.text); await staffTell("cover:" + a.need.id + ":" + a.kind + ":" + n, "leavealerts", "roster:" + a.need.id, a.kind, n, x, "", { title: "Shift needs cover", tag: "staff-cover" }); if (n === "busra") await addUpdate(x, "Busra"); }
+    for (const n of a.to) { const x = forPerson(n, a.text); await staffTell("cover:" + a.need.id + ":" + a.kind + ":" + n, "leavealerts", "roster:" + a.need.id, a.kind, n, x, "", { title: "Shift needs cover", now: true, tag: "staff-cover" }); if (n === "busra") await addUpdate(x, "Busra"); }
     await queue("Shift changes", "Deputy roster id", s(a.need.id), "add", { At: { $date: new Date().toISOString() }, By: "AMA OS", Action: a.kind, Person: a.to.map(cap).join(", "), School: a.need.school, Shift: a.need.when, Change: a.need.reason, Reason: a.opts, Result: "Sent" });
   }
   return list.map((a) => a.text);
@@ -82,8 +82,8 @@ async function heads() {
   if ((await sql`select 1 from ama_os.flow_sends where key = ${"headleave:" + id + ":answer"}`).length) return ""; // answered already
   const res = a === "yes" ? await toDeputy(r) : "", ok = /^Added/.test(res), f = dayOf(r["From"]), t = dayOf(r["To"]), first = s(r["Name"]);
   await queue("Head leave", "ID", id, "set", { Status: a === "yes" ? "Approved" : "Declined", Reply: msg.body.slice(0, 200), "Replied at": { $date: new Date(msg.at * 1000).toISOString() }, Deputy: res });
-  if (a === "yes" && !ok) await staffTell("headleave:" + id + ":fix", "leavealerts", id, "headfix", "busra", "Grand Master approved " + first + "'s leave (" + span(f, t, false) + ", " + s(r["Leave type"]) + ") but AMA OS could not add it to Deputy. Please add it in Deputy.", "", { title: "Leave to add in Deputy" });
-  await staffTell("headleave:" + id + ":answer", "leavealerts", id, "headanswer", first, "Grand Master " + (a === "yes" ? "approved" : "declined") + " your leave, " + span(f, t, false) + "." + (ok ? " It's now in Deputy." : ""), "", { title: "Your leave" });
+  if (a === "yes" && !ok) await staffTell("headleave:" + id + ":fix", "leavealerts", id, "headfix", "busra", "Grand Master approved " + first + "'s leave (" + span(f, t, false) + ", " + s(r["Leave type"]) + ") but AMA OS could not add it to Deputy. Please add it in Deputy.", "", { title: "Leave to add in Deputy", now: true });
+  await staffTell("headleave:" + id + ":answer", "leavealerts", id, "headanswer", first, "Grand Master " + (a === "yes" ? "approved" : "declined") + " your leave, " + span(f, t, false) + "." + (ok ? " It's now in Deputy." : ""), "", { title: "Your leave", now: true });
   return first + " " + a;
 }
 /** Every 5 minutes. */
