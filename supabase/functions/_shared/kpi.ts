@@ -4,6 +4,7 @@
 // for each measure, the weekly count a strong team member in that role reaches (the 75th percentile of people's weekly averages),
 // rounded, never below 1. Mark edits the targets and the rewards; nothing changes for staff until he switches it on.
 // Preview: Mark and Tate.
+import { dtf } from "./au.ts";
 import { sql } from "./amaos.ts";
 import { ALIAS, firstOf, M, ymd } from "./review.ts";
 import { tab } from "./wave1.ts";
@@ -35,7 +36,7 @@ const DO: Record<string, string> = {
   "Little Dragons grading nominations": "Nominate every ready Little Dragon for grading.",
 };
 const WEEKS = 13, DAY = 864e5;
-const syd = (t: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date(t));
+const syd = (t: number) => dtf("en-CA", { timeZone: "Australia/Sydney" }).format(new Date(t));
 function weekStart(t = Date.now()) { const d = new Date(syd(t) + "T00:00:00Z"), dow = (d.getUTCDay() + 6) % 7; return syd(d.getTime() - dow * DAY); } // Monday
 const canon = (v: unknown) => { const f = firstOf(v); for (const [k, a] of Object.entries(ALIAS)) if (a.includes(f)) return k; return f; };
 
@@ -47,10 +48,15 @@ async function roleOf(): Promise<Record<string, Role>> {
   return out;
 }
 /** Weekly counts per person per measure, last WEEKS full weeks plus this week. */
-let WK: { t: number; v: Awaited<ReturnType<typeof weeklyRaw>> } | null = null;
-async function weekly() { if (WK && Date.now() - WK.t < 300000) return WK.v; const v = await weeklyRaw(); WK = { t: Date.now(), v }; return v; }
+let WK: { t: number; v: ReturnType<typeof weeklyRaw> } | null = null;
+/** Kept 5 minutes. 27 Dec 2026: the count being made is shared too (the board and the draft targets ask at the same moment, so it was all done twice). */
+function weekly() { if (WK && Date.now() - WK.t < 300000) return WK.v; const w = { t: Date.now(), v: weeklyRaw() }; WK = w; w.v.catch(() => { if (WK === w) WK = null; }); return w.v; }
 async function weeklyRaw() {
-  const tabs = [...new Set(M.map((m) => m[2]))], rows = await sql`select source, data from ama_os.mirror where source = any(${tabs})`, by: Record<string, Row[]> = {};
+  // 27 Dec 2026 (CPU limit): only the person and date columns are read (whole rows were 4 MB to unpack), plus what whose-hold-is-it needs
+  const want: Record<string, string[]> = { Holds: ["Request ID", "Taken by", "Approved by", "EFC actioned by"] }, by: Record<string, Row[]> = {}; for (const [, , t, who, date] of M) (want[t] ??= []).push(who, date);
+  const cols = Object.entries(want).flatMap(([source, c]) => [...new Set(c)].map((col) => ({ source, col })));
+  const rows = await sql`select m.source, x.data from ama_os.mirror m join (select source, array_agg(col) as cols from jsonb_to_recordset(${sql.json(cols)}) as w(source text, col text) group by source) c on c.source = m.source
+    cross join lateral (select coalesce(jsonb_object_agg(k, m.data->k), '{}'::jsonb) as data from unnest(c.cols) k) x`;
   rows.forEach((r) => (by[s(r.source)] ??= []).push(r.data as Row));
   await (await import("./holdstats.ts")).creditRows(by["Holds"]); // 17 Dec 2026: holds count for the person who did them
   const w0 = weekStart(), first = syd(new Date(w0 + "T00:00:00Z").getTime() - WEEKS * 7 * DAY), wk = (d: string) => weekStart(new Date(d + "T12:00:00Z").getTime());

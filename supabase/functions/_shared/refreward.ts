@@ -7,6 +7,7 @@
 //     the owner (Tate), and a "get the card ready" task in their My work. On the day: a morning alert; if they check in at EFC first, the
 //     desk is told. Presented is tapped after the class; if not by the next day, it goes on the owner's list.
 // Texts go through send.ts deliver() under the 'referral_texts' automation, so nothing is sent until Mark switches it to AMA OS.
+import { dtf } from "./au.ts";
 import { canSend, sql } from "./amaos.ts";
 import { tab } from "./wave1.ts";
 import { efcGet, efcLoc } from "./efc.ts";
@@ -17,11 +18,11 @@ import { notify } from "./push.ts";
 type Row = Record<string, unknown>;
 const s = (v: unknown) => String(v ?? "").trim();
 const TZ = "Australia/Sydney", STOCK_SCHOOL = "Marrickville", SITE = "https://ama-os.train-ama.com";
-const ymdOf = (d: Date | number) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date(d));
+const ymdOf = (d: Date | number) => dtf("en-CA", { timeZone: TZ }).format(new Date(d));
 const addDays = (ymd: string, n: number) => ymdOf(new Date(ymd + "T12:00:00+11:00").getTime() + n * 864e5);
 const nk = (v: unknown) => s(v).toLowerCase().replace(/[^a-z ]/g, " ").replace(/\s+/g, " ").trim();
 const hm12 = (t: string) => { const [h, m] = t.split(":").map(Number); return (h % 12 || 12) + ":" + String(m || 0).padStart(2, "0") + (h < 12 ? "AM" : "PM"); };
-const dayLabel = (ymd: string) => new Intl.DateTimeFormat("en-AU", { timeZone: TZ, weekday: "short", day: "numeric", month: "short" }).format(new Date(ymd + "T12:00:00+11:00")).replace(/,/g, "");
+const dayLabel = (ymd: string) => dtf("en-AU", { timeZone: TZ, weekday: "short", day: "numeric", month: "short" }).format(new Date(ymd + "T12:00:00+11:00")).replace(/,/g, "");
 const wd = (ymd: string) => new Date(ymd + "T12:00:00+11:00").getUTCDay();
 export const owned = () => canSend("referral_texts");
 
@@ -91,7 +92,7 @@ export async function findNew(since: string) {
 // ---- 2. The classes to offer: their usual classes (EFC bookings, last 8 weeks) and any booked ahead ----
 type Opt = { id: string; member: string; memberName: string; school: string; date: string; start: string; end: string; name: string; label: string; suggested?: boolean };
 export async function options(mem: { id: string; name: string; school: string }[]): Promise<Opt[]> {
-  const today = ymdOf(Date.now()), nowHm = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date());
+  const today = ymdOf(Date.now()), nowHm = dtf("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date());
   const out: Opt[] = [];
   for (const m of mem.slice(0, 3)) {
     if (!m.school || !/^[0-9a-f-]{36}$/i.test(m.id)) continue;
@@ -142,7 +143,7 @@ export async function tick() {
   if (!(await owned())) return { off: true };
   const since = s((await sql`select value from ama_os.settings where key = 'ref_rewards_from'`)[0]?.value) || ymdOf(Date.now());
   const found = await findNew(since).catch((e) => { console.log("ref find " + e); return []; });
-  const now = Date.now(), hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "numeric", hour12: false }).format(new Date()));
+  const now = Date.now(), hour = Number(dtf("en-GB", { timeZone: TZ, hour: "numeric", hour12: false }).format(new Date()));
   const res: Row = { found: found.length };
   if (hour < 9 || hour >= 19) return res; // texts and alerts only 9am to 7pm
   for (const r of await sql`select * from ama_os.ref_rewards where status in ('new', 'texted', 'reminded')`) {
@@ -176,7 +177,7 @@ export async function tick() {
       const day = await dayAt(m.school).catch(() => null); if (!day) continue;
       const here = Object.values(day.booked).some((x) => x[m.id] === true); if (!here) continue;
       const atStock = m.school === STOCK_SCHOOL;
-      await notify(await whoFor(m.school, today, new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date())), { title: m.name.split(" ")[0] + " is in today: referral gift card", body: m.name + " checked in at " + m.school + ". Their $50 VISA gift card hasn't been presented. " + (atStock ? "Tap Present now on Referrals to hand one over today." : "Tap Book for next class on Referrals if there's no card at " + m.school + " today."), url: "/#/referrals", tag: "rrin" }).catch(() => null);
+      await notify(await whoFor(m.school, today, dtf("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date())), { title: m.name.split(" ")[0] + " is in today: referral gift card", body: m.name + " checked in at " + m.school + ". Their $50 VISA gift card hasn't been presented. " + (atStock ? "Tap Present now on Referrals to hand one over today." : "Tap Book for next class on Referrals if there's no card at " + m.school + " today."), url: "/#/referrals", tag: "rrin" }).catch(() => null);
       await sql`insert into ama_os.cache (key, data, at) values (${key}, ${sql.json({ at: now } as never)}, now()) on conflict (key) do nothing`; break;
     }
   }

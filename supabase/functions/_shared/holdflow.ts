@@ -4,6 +4,7 @@
 // Wording is the hub's (holdSignLinkText_, holdExtSignLinkText_, holdSignedText_, holdExceptionText_, holdHandleReply_,
 // holdExtend_, holdSignRaw_, holdCareText_), except staff texts now say "in AMA OS" where they said "in the hub".
 // Until AMA OS owns 'hold_care' (Automations), nothing is sent: each message is recorded as 'would send' next to what the hub did.
+import { dtf } from "./au.ts";
 import { sql } from "./amaos.ts";
 import { termsText, warmTerms } from "./terms.ts";
 import { day } from "./flows.ts";
@@ -27,13 +28,13 @@ const atUtc = (d: string) => new Date(d + "T00:00:00Z");
 /** holdDateStr_: 7 Dec */
 const short = (v: unknown) => { const d = day(v); return d ? parseInt(d.slice(8), 10) + " " + MON[parseInt(d.slice(5, 7), 10) - 1] : s(v); };
 /** 'EEE d MMM': Fri 11 Dec */
-export const dShort = (v: unknown) => { const d = day(v); return d ? new Intl.DateTimeFormat("en-AU", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).format(atUtc(d)).replace(",", "") : ""; };
+export const dShort = (v: unknown) => { const d = day(v); return d ? dtf("en-AU", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).format(atUtc(d)).replace(",", "") : ""; };
 /** cxFmt_: Friday 11 December 2026 */
-export const dLong = (v: unknown) => { const d = day(v); return d ? new Intl.DateTimeFormat("en-AU", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(atUtc(d)).replace(",", "") : ""; };
-export const dWhen = (v: unknown) => { const n = ms(v); if (!n) return ""; const p = new Intl.DateTimeFormat("en-AU", { timeZone: TZ, weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true }).formatToParts(new Date(n));
+export const dLong = (v: unknown) => { const d = day(v); return d ? dtf("en-AU", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(atUtc(d)).replace(",", "") : ""; };
+export const dWhen = (v: unknown) => { const n = ms(v); if (!n) return ""; const p = dtf("en-AU", { timeZone: TZ, weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true }).formatToParts(new Date(n));
   const g = (t: string) => p.find((x) => x.type === t)?.value ?? ""; return `${g("weekday")} ${g("day")} ${g("month")} ${g("year")}, ${g("hour")}:${g("minute")} ${g("dayPeriod").toUpperCase()}`; };
-const todayYmd = () => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date());
-const hourNow = () => Number(new Intl.DateTimeFormat("en-AU", { timeZone: TZ, hour: "numeric", hour12: false }).format(new Date()));
+const todayYmd = () => dtf("en-CA", { timeZone: TZ }).format(new Date());
+const hourNow = () => Number(dtf("en-AU", { timeZone: TZ, hour: "numeric", hour12: false }).format(new Date()));
 const addDays = (d: string, n: number) => { const t = atUtc(d); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
 const diffDays = (a: string, b: string) => Math.round((atUtc(a).getTime() - atUtc(b).getTime()) / 864e5);
 

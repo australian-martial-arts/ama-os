@@ -3,14 +3,14 @@
 // its Holds sheet every minute, so hub timers, the signing page and reports see the same record. One writer per change.
 // 21 Dec 2026: approve, decline, resend, extend, signing, the signed PDF and every hold text and email run in AMA OS (holdflow.ts,
 // AMA OS owns 'hold_care'). The hub still reads approvers' YES/NO text replies and keeps its Holds sheet as a copy.
-import { AU } from "./au.ts";
+import { AU, dtf } from "./au.ts";
 import { sql } from "./amaos.ts";
 import { day, holdStages } from "./flows.ts";
 
 type Row = Record<string, unknown>;
 const TZ = "Australia/Sydney";
 const s = (v: unknown) => String(v ?? "").trim();
-const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date());
+const today = () => dtf("en-CA", { timeZone: TZ }).format(new Date());
 const diff = (a: string, b: string) => Math.round((new Date(a + "T12:00:00Z").getTime() - new Date(b + "T12:00:00Z").getTime()) / 864e5);
 const nice = (d: string) => d ? AU({ timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).format(new Date(d + "T00:00:00Z")).replace(",", "") : "";
 const pretty = (m: unknown) => { const d = String(m ?? "").replace(/\D/g, "").slice(-9); return d.length === 9 ? "0" + d.slice(0, 3) + " " + d.slice(3, 6) + " " + d.slice(6) : s(m); };

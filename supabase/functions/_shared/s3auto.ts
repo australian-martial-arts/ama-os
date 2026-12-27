@@ -3,13 +3,14 @@
 // AMA OS in Automations (the hub stops at the same moment: AMAOS_OWNS closesale). Same words and email as the hub (copied below as they
 // are). The hub kept its own record of what it sent, which AMA OS cannot see, so for anything from before the switch AMA OS checks the hub's
 // GHL notes first (nothing is sent twice).
+import { dtf } from "./au.ts";
 import { sql } from "./amaos.ts";
 import { tab } from "./wave1.ts";
 import { deliver, ghlPost, owns, sendSms, sendEmailHtml } from "./send.ts";
 
 type Row = Record<string, unknown>;
 const str = (v: unknown) => String(v ?? "").trim(), TZ = "Australia/Sydney";
-const ymd = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(d);
+const ymd = (d: Date) => dtf("en-CA", { timeZone: TZ }).format(d);
 const dayOf = (v: unknown) => { const t = str(v); return /^\d{4}-\d{2}-\d{2}T/.test(t) ? ymd(new Date(t)) : t.slice(0, 10); };
 const isTest = (v: unknown) => /^\s*zz\b|\btest\b/i.test(str(v));
 const JOIN = "https://ama-os.train-ama.com/join/";
@@ -71,7 +72,7 @@ async function since() { const r = await sql`select moved_at from ama_os.automat
 
 export async function s3Tick(hubPost: (b: Row) => Promise<Row>, force = false) {
   if (!(await owns("closesale"))) return { ok: true, skipped: "the hub sends these" };
-  const now = new Date(), h = Number(new Intl.DateTimeFormat("en-AU", { timeZone: TZ, hour: "numeric", hourCycle: "h23" }).format(now)), from = await since(), out: string[] = [];
+  const now = new Date(), h = Number(dtf("en-AU", { timeZone: TZ, hour: "numeric", hourCycle: "h23" }).format(now)), from = await since(), out: string[] = [];
   if (force || (h >= 9 && h < 20)) { // thank-you after an attended trial with no recommendation
     const y = ymd(new Date(now.getTime() - 24 * 3600e3));
     {

@@ -1,7 +1,7 @@
 // 7 Dec 2026 (Mark): wave 1 of moving the hub into AMA OS. New-member calls, requests and referrals are read by AMA OS itself,
 // from the hub tabs the hub sends every 5 minutes (after running its own tidy-up jobs: new families added, system emails sorted,
 // referrals synced), with any AMA OS change not yet copied to the hub laid on top. Same rules and wording as the hub.
-import { AU } from "./au.ts";
+import { AU, dtf } from "./au.ts";
 import { sql } from "./amaos.ts";
 import { stamp, unstamp } from "./holds.ts";
 import { lastMessages, lastMessagesSaved, sydMidnight } from "./ghl.ts";
@@ -11,13 +11,13 @@ const TZ = "Australia/Sydney";
 const s = (v: unknown) => String(v ?? "").trim();
 const last9 = (v: unknown) => String(v ?? "").replace(/\D/g, "").slice(-9);
 export const pretty = (m: string) => m.length === 9 ? "0" + m.slice(0, 3) + " " + m.slice(3, 6) + " " + m.slice(6) : m;
-const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date());
+const today = () => dtf("en-CA", { timeZone: TZ }).format(new Date());
 export function day(v: unknown): string {
   const t = s(v); if (!t) return "";
-  if (/^\d{4}-\d{2}-\d{2}T/.test(t)) return new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date(t));
+  if (/^\d{4}-\d{2}-\d{2}T/.test(t)) return dtf("en-CA", { timeZone: TZ }).format(new Date(t));
   let m = /^(\d{4})-(\d{2})-(\d{2})/.exec(t); if (m) return `${m[1]}-${m[2]}-${m[3]}`;
   m = /(\d{1,2})\/(\d{1,2})\/(\d{2,4})/.exec(t); if (m) return `${m[3].length === 2 ? "20" + m[3] : m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
-  const d = new Date(t); return isNaN(d.getTime()) ? "" : new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(d);
+  const d = new Date(t); return isNaN(d.getTime()) ? "" : dtf("en-CA", { timeZone: TZ }).format(d);
 }
 const diff = (a: string, b: string) => Math.round((new Date(a + "T12:00:00Z").getTime() - new Date(b + "T12:00:00Z").getTime()) / 864e5);
 const addDays = (d: string, n: number) => { const t = new Date(d + "T12:00:00Z"); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
@@ -337,7 +337,7 @@ export async function absentList(me: { name: string }, opt: { dry?: boolean; noR
   for (const x of want) {
     const h = lm[s(x.e164)]; if (!h || h.dir !== "inbound" || !h.t || !h.ms || h.grading) continue;
     let sent = "", staff = ""; s(x.log).split(" | ").forEach((p) => { if (SENT.test(p)) sent = logDate(p, t) || sent; else if (!/System:/.test(p)) staff = logDate(p, t) || staff; });
-    const atDay = new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date(h.ms));
+    const atDay = dtf("en-CA", { timeZone: TZ }).format(new Date(h.ms));
     if (!sent || atDay < sent) continue;
     x.replied = { t: h.t, at: AU({ timeZone: TZ, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(h.ms)).replace(",", "").replace(/\s?(am|pm)$/i, (y) => y.trim().toUpperCase()) };
     if (staff && staff >= atDay) continue;

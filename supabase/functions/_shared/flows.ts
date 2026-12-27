@@ -1,17 +1,18 @@
 // The hub's own work-queue rules (My Day / "Needs you now"), copied exactly so AMA OS counts the same things.
 // Inputs are AMA OS's record tables (each row is the hub row, column name -> value).
+import { dtf } from "./au.ts";
 type Row = Record<string, unknown>;
 const TZ = "Australia/Sydney";
-const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date());
+const today = () => dtf("en-CA", { timeZone: TZ }).format(new Date());
 const s = (v: unknown) => String(v ?? "").trim();
 const last9 = (v: unknown) => String(v ?? "").replace(/\D/g, "").slice(-9);
 /** Any hub date (ISO, 2026-11-26, 26/11/2026) -> YYYY-MM-DD in Sydney, or "". */
 export function day(v: unknown): string {
   const t = s(v); if (!t) return "";
-  const iso = /^\d{4}-\d{2}-\d{2}T/.test(t); if (iso) return new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date(t));
+  const iso = /^\d{4}-\d{2}-\d{2}T/.test(t); if (iso) return dtf("en-CA", { timeZone: TZ }).format(new Date(t));
   let m = /^(\d{4})-(\d{2})-(\d{2})/.exec(t); if (m) return `${m[1]}-${m[2]}-${m[3]}`;
   m = /(\d{1,2})\/(\d{1,2})\/(\d{2,4})/.exec(t); if (m) return `${m[3].length === 2 ? "20" + m[3] : m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
-  const d = new Date(t); return isNaN(d.getTime()) ? "" : new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(d);
+  const d = new Date(t); return isNaN(d.getTime()) ? "" : dtf("en-CA", { timeZone: TZ }).format(d);
 }
 const addDays = (d: string, n: number) => { const t = new Date(d + "T12:00:00Z"); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
 const diffDays = (a: string, b: string) => Math.round((new Date(a + "T12:00:00Z").getTime() - new Date(b + "T12:00:00Z").getTime()) / 864e5);
@@ -178,7 +179,7 @@ export function replyOpen(f: AbsFamily, last: { dir: string; t: string; ms: numb
     let d = `${y}-${String(mo + 1).padStart(2, "0")}-${m[1].padStart(2, "0")}`; if (diffDays(d, today()) > 40) d = `${y - 1}-${d.slice(5)}`; return d; };
   let sent = "", staff = "";
   f.log.split(" | ").forEach((p) => { if (SENT.test(p)) sent = pd(p) || sent; else if (!/System:/.test(p)) staff = pd(p) || staff; });
-  const atDay = new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date(last.ms));
+  const atDay = dtf("en-CA", { timeZone: TZ }).format(new Date(last.ms));
   if (!sent || atDay < sent) return false;
   if (staff && staff >= atDay) return false;
   return true;
