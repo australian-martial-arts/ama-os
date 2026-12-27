@@ -15,7 +15,8 @@ export function cell(v: unknown): string {
   if (/^\+?[\d ]+(\.\d+)?$/.test(t)) { const x = t.replace(/[ +]/g, ""); return x.includes(".") ? String(Number(x)) : x.replace(/^0+(?=\d)/, ""); }
   return t.replace(/\r\n/g, "\n");
 }
-export const sydOffset = (day: string) => { const d = new Date(day + "T00:00:00Z"), h = Number(new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", hour: "numeric", hourCycle: "h23" }).format(d)); return "+" + String(h).padStart(2, "0") + ":00"; };
+const HOUR = new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", hour: "numeric", hourCycle: "h23" }), OFF = new Map<string, string>(); // made once: making one per date used up the function's CPU time (27 Dec 2026)
+export function sydOffset(day: string) { let o = OFF.get(day); if (!o) { const d = new Date(day + "T00:00:00Z"); o = isNaN(d.getTime()) ? "+10:00" : "+" + String(Number(HOUR.format(d))).padStart(2, "0") + ":00"; if (OFF.size > 20000) OFF.clear(); OFF.set(day, o); } return o; }
 
 export function tabDrift(mine: R[], hub: R[]): Drift {
   const M = new Map(mine.map((r) => [r.key, r.data])), H = new Map(hub.map((r) => [r.key, r.data])), cols = new Set<string>(), rows: string[] = [];

@@ -222,7 +222,7 @@ export async function buildFeeds(only?: string) {
   return out;
 }
 
-/** Every 10 minutes: read a few class registers and subscriptions, then build. */
+/** Every 10 minutes: read a few class registers and subscriptions. Building is its own job (feedBuildTick), so neither runs out of CPU time. */
 export async function feedTick() {
   const claim = await sql`insert into ama_os.cache (key, data, at) values ('feed_tick', '{}', now()) on conflict (key) do update set at = now() where ama_os.cache.at < now() - interval '8 minutes' returning key`;
   if (!claim.length) return { ok: true, busy: true };
@@ -231,8 +231,13 @@ export async function feedTick() {
   for (let i = 0; i < Math.min(due.length, 20) && Date.now() - t0 < 45000; i += 4) await Promise.all(due.slice(i, i + 4).map(async (x) => { try { present += await scanDay(x.school, x.ymd); days++; } catch (e) { errs.push(s((e as Error).message ?? e).slice(0, 100)); } }));
   await sql`delete from ama_os.efc_classes where ymd < ${shift(today, -KEEP)}`; await sql`delete from ama_os.efc_class_scans where ymd < ${shift(today, -KEEP)}`;
   const ms = (await sql`select r->>'Member ID' as id, r->>'School' as school from ama_os.cache c, jsonb_array_elements(c.data->'rows') r where c.key like 'efc_school_%'`) as unknown as { id: string; school: string }[];
-  const subs = Date.now() - t0 < 60000 ? await subsTick(ms, 16) : null, tabs = await buildFeeds();
-  const res = { ok: true, today, days, daysLeft: due.length - days, present, subs, tabs, errs: errs.slice(0, 6), ms: Date.now() - t0 };
+  const subs = Date.now() - t0 < 60000 ? await subsTick(ms, 16) : null, res = { ok: true, today, days, daysLeft: due.length - days, present, subs, errs: errs.slice(0, 6), ms: Date.now() - t0 };
+  await sql`update ama_os.cache set data = ${sql.json(res as never)} where key = 'feed_tick'`;
+  return res;
+}
+/** Every 10 minutes, a few minutes later: build the tabs, and write or compare them. */
+export async function feedBuildTick() {
+  const t0 = Date.now(), tabs = await buildFeeds(), res = { ok: true, tabs, ms: Date.now() - t0 };
   await sql`insert into ama_os.cache (key, data, at) values ('feed_check', ${sql.json(res as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
   return res;
 }
