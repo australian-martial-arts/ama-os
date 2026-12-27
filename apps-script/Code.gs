@@ -15024,7 +15024,7 @@ function payLeaveAct_(who, b) {
   payLog_(who, st === 1 ? 'Leave approved' : 'Leave declined', N[l.Employee] || '', '', String(l.DateStart).slice(0, 10) + ' to ' + String(l.DateEnd).slice(0, 10), LEAVE_ST[st], note, l.Id, l2 && l2.Status === st ? 'Saved in Deputy' : 'Deputy did not confirm');
   return l2 && l2.Status === st ? { ok: true } : { ok: false, error: 'Deputy did not save it. Approve or decline in Deputy (Me, Needs approval).' };
 }
-function payLeaveTick_() { try { headLeaveTick_(); } catch (e) { Logger.log('headLeaveTick_: ' + e); } const P = PropertiesService.getScriptProperties(); let seen = []; try { seen = JSON.parse(P.getProperty('lv_seen') || '[]'); } catch (e) { }
+function payLeaveTick_() { if (amaosOwns_('leavealerts')) return; /* 27 Dec 2026 (Tate): AMA OS does leave requests and head leave */ try { headLeaveTick_(); } catch (e) { Logger.log('headLeaveTick_: ' + e); } const P = PropertiesService.getScriptProperties(); let seen = []; try { seen = JSON.parse(P.getProperty('lv_seen') || '[]'); } catch (e) { }
   const tz = payTz_(), from = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
   const lv = deputyQuery_('Leave', { s1: { field: 'Status', type: 'eq', data: 0 } }).filter(function (l) { return String(l.DateEnd).slice(0, 10) >= from; });
   const first = !P.getProperty('lv_seen');
@@ -15319,7 +15319,7 @@ function payCoverSet_(who, b) {
   return ok ? { ok: true } : { ok: false, error: 'Deputy did not save the change. Try the Roster tab or Deputy.' };
 }
 function payCoverTick_() {
-  if (!COVER.on) return;
+  if (!COVER.on || amaosOwns_('leavealerts')) return; /* 27 Dec 2026 (Tate): AMA OS does cover alerts */
   const tz = payTz_(), hr = Number(Utilities.formatDate(new Date(), tz, 'H')); if (hr < COVER.from || hr >= COVER.until) return;
   const ctx = payCoverCtx_(4), P = PropertiesService.getScriptProperties();
   let st = {}; try { st = JSON.parse(P.getProperty('cov_sent') || '{}'); } catch (e) { }
@@ -24851,7 +24851,7 @@ function amaosWrite_(b) {
   if (b.act === 'eosreply') return amaosEosReply_(who, b); // 8 Dec 2026: end-of-shift check confirmed in AMA OS
   if (b.act === 'wdays') return { ok: true, wd: myWorkDays_({ name: String(b.who || '') }) }; // 7 Dec 2026: the days this person works (roster), for 'days late' in AMA OS
   if (b.act === 'push') { const okTabs = ['Holds', 'Cancellations', 'New members', 'Trial follow-up', REQ.tab, REF.tab, 'Absentees', 'Sales chase', STOCK.tab, STOCK.logTab, PV.tabs.inst[0], PV.tabs.avail[0], PV.tabs.book[0], HEADLV.tab, TRAINREQ.tab, SHIFTOFF.tab, CLOSED.tab, PARTY.tabs.parties, MC.tab, BBCF.tab, STAFFLV.tab, STAFFCFG.extraTab, PAYTILE.logTab, TBOOK.tab, EFCATT.tab, LDG.tab, 'Camp roster', 'Camp roster log', CAMP_CO.tab /* 18 Dec 2026: unpaid camp checkouts for AMA OS */, EVCAL.tab, EVT.cgd.ev, EVT.cgd.pp, EPB.tab, EVT.pno.ev, EVT.pno.pp, PROMOS.handTab, PROMOS.logTab, PROMOS.attTab, PROMOS.joinTab, PROMOS.fuTab, PREP.tab]; if ((b.tabs || []).indexOf(STOCK.tab) > -1 && (b.tabs || []).indexOf(STOCK.logTab) < 0) b.tabs = (b.tabs || []).concat([STOCK.logTab]); (b.tabs || []).forEach(function (t) { if (okTabs.indexOf(t) > -1) { try { amaosSyncTab_(t); } catch (e) { } } else if (t === 'Abs extras') { try { amaosAbsExtras_(); } catch (e) { } } }); return { ok: true }; } // 7 Dec 2026: AMA OS asks for a tab straight after a hub action, so its own lists are current // 7 Dec 2026: AMA OS asks the hub to copy its changes in straight away
-  if (b.act === 'route' && b.body && b.body.kind === 'owns') return { ok: true, flows: ['clock', 'preshift', 'latehu', 'tkskip', 'bbctab', 'calsync', 'gnsheet', 'shiftend'] }; // 27 Dec 2026 (Tate): the newer automations this hub stands down for, checked before AMA OS takes one over
+  if (b.act === 'route' && b.body && b.body.kind === 'owns') return { ok: true, flows: ['clock', 'preshift', 'latehu', 'tkskip', 'bbctab', 'calsync', 'gnsheet', 'shiftend', 'leavealerts'] }; // 27 Dec 2026 (Tate): the newer automations this hub stands down for, checked before AMA OS takes one over
   if (b.act === 'route') {
     /* 27 Nov 2026 (Mark): AMA OS runs hub actions AS the signed-in staff member (matched by mobile on Hub staff, must be Active),
        through the hub's own handler, so the hub's permissions, texts, notes and logs apply exactly as in the hub. Allow-listed kinds only. */

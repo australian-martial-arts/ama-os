@@ -220,7 +220,7 @@ const live: Io = {
   sheet: async (r) => (await depAll("Timesheet", { s0: { field: "Employee", type: "eq", data: r.Employee }, ...range(ymd(new Date(r.StartTime * 1000))) }) as unknown as Sheet[]).filter((x) => good(x) && x.StartTime < r.EndTime + 3600)[0] ?? null,
 };
 /** The first message from this mobile after a time (hub cxInbound_). */
-async function inbound(mob: string, after: number): Promise<{ at: number; body: string } | null> {
+export async function inbound(mob: string, after: number): Promise<{ at: number; body: string } | null> {
   const { contactByPhone } = await import("./send.ts"), { ghl, GHL_LOCATION } = await import("./ghl.ts"), cid = await contactByPhone(mob); if (!cid) return null; let best: { at: number; body: string } | null = null;
   for (const cv of (((await ghl("/conversations/search", { locationId: GHL_LOCATION, contactId: cid })).conversations as Row[]) ?? []).slice(0, 2)) {
     const m = (await ghl("/conversations/" + cv.id + "/messages", { limit: 50 })).messages as Row | Row[];

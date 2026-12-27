@@ -19,6 +19,7 @@ The edits are in `apps-script/Code.gs`, each marked `27 Dec 2026 (Tate)` or usin
 | `lateHuDaily` | first line also stops for `'latehu'` |
 | `syncCalendars` | first line: stop if `amaosOwns_('calsync')` |
 | `gnSync` | first line: stop if `amaosOwns_('gnsheet')` |
+| `payLeaveTick_`, `payCoverTick_` | stop if `amaosOwns_('leavealerts')` (leave requests, head leave, shifts needing cover) |
 | `payEosTick_` | after `if (!EOS.on) return;`: stop if `amaosOwns_('shiftend')` |
 | `amaosWrite_` | before `if (b.act === 'route')`: answer `kind: 'owns'` with the list it stands down for |
 | `amaosOutboxTick` | `BBC sign-ups` is in the hub's own spreadsheet; an add that is already there is skipped |
@@ -36,6 +37,7 @@ AMA OS asks the hub before it takes any of these, and refuses if this change isn
 | Recommendations | the join page has to ask AMA OS first (step 4). The family text has the same words but the link is now `ama-os.train-ama.com/join/` |
 | Trial calendars | refresh `calpreview`: most should be "same". Only events the sync made itself are touched |
 | Grading numbers sheet | refresh `gnpreview`: sheet and hub counts should match |
+| Leave and cover alerts | refresh `leavepreview` (cache `leavepreview`): today's messages. Same words, so they still say "in the hub" with the hub's link: Mark to OK new words before the hub goes |
 | End-of-shift check | refresh `eospreview` after the last shift shows today's messages (cache `eospreview`). Same words as the hub |
 | Black Belt Club sign-ups | amaos-dash `{act: "tabowner", tab: "BBC sign-ups", owner: "amaos"}` |
 
@@ -57,3 +59,21 @@ Still in test, as in the hub: bookings are marked TEST until `ama_os.cache` `evc
 ## Still the hub's
 `amaosHoldsPush`, `amaosOutboxTick`, the camp page (until 27 Jan), the month themes and message wording on the Events calendar screen,
 the code backup (stops with the hub; the code is in this repo) and member videos.
+
+## Hub timers with no AMA OS version yet (found 27 Dec, not on Tate's list)
+They stop on the day the hub is switched off, so each one is to be moved or dropped first:
+
+| Hub timer | What it does | State in the hub |
+|---|---|---|
+| `promoTick_` | promotion texts to staff: tomorrow's list to reception, items not given, not ticked in, finished not joined, unbooked, reminder to Mark | on |
+| `payTick_` | the weekly pay report: draft, Busra's OK, email to accounts | on |
+| `efcBillTick_` | new members whose EFC billing isn't set up: checks, and texts to Bianca and Busra | on |
+| `mailInTick` | puts emails to the AMA inbox into GHL | on |
+| `updNudge_` | 8:30pm summary of Staff updates to Mark, Hakan and Sarah | on |
+| `xmasAutoReplyTick_` | reply to texts on closed days | on, last day 1 Jan 2027 |
+| `ldgAskTick_` | reads parents' replies about Little Dragons grading | on |
+| `efcUsageTick_`, `revTick_` | Enrolled vs attending, revenue movement | on |
+| `movesQueueRun_` | upgrades and downgrades queued from Done in EFC | on |
+| `shopSweep_`, `shopWebTick_` | unpaid shop checkouts, stock and prices from the website | on |
+| `tkphTick_` | Toolkit grading photos into Member Hub | on |
+| `pvTick_`, `partyTick_` texts, `evmsgTick_` | private lessons, parties, events messages | off (never approved) |
