@@ -19,8 +19,11 @@ async function sign(data: string) {
   const key = await crypto.subtle.importKey("raw", enc.encode(k), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   return b64u(new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode(data))));
 }
-/** The person on Hub staff (AMA OS's copy) for this mobile, if active. */
+/** The person for this mobile, if active. 27 Dec 2026 (Tate, hub move): AMA OS's own staff list first (ama_os.staff: same names, roles and
+ *  Active as Hub staff, all 41 checked), so the Toolkit's sign-in no longer needs the hub's tab; the hub's copy only for someone not in it. */
 async function who(m9: string) {
+  const o = await sql`select name, hub_role, role, active from ama_os.staff where right(regexp_replace(coalesce(phone, ''), '\\D', '', 'g'), 9) = ${m9} order by active desc limit 1`;
+  if (o.length) return { name: s(o[0].name), role: s(o[0].hub_role) || "staff", active: !!o[0].active };
   const r = await sql`select data from ama_os.mirror where source = 'Hub staff' and right(regexp_replace(coalesce(data->>'Mobile', ''), '\\D', '', 'g'), 9) = ${m9} limit 1`;
   if (!r.length) return null;
   const d = r[0].data as Record<string, unknown>, act = s(d["Active"]).toLowerCase();
