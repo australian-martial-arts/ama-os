@@ -623,6 +623,15 @@ async function refresh(what: string, school: string) {
     if (what === "eospreview") await sql`insert into ama_os.cache (key, data, at) values ('eospreview', ${sql.json(r as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`; return r; }
   if (what === "leavealerts" || what === "leavepreview") { const r = await (await import("../_shared/leavealerts.ts")).leaveTick({ preview: what === "leavepreview" }); // 27 Dec 2026: leave and cover alerts (only once AMA OS owns them); the preview sends nothing
     if (what === "leavepreview") await sql`insert into ama_os.cache (key, data, at) values ('leavepreview', ${sql.json(r as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`; return r; }
+  { // 27 Dec 2026 (Tate: "do the 13 hub timers"): each runs only once AMA OS owns it; "<name>:preview" works out what it would do and keeps it in the cache, and sends or changes nothing
+    const [name, mode] = what.split(":"), o = { preview: mode === "preview" }, T: Record<string, () => Promise<Record<string, unknown>>> = {
+      promostaff: async () => await (await import("../_shared/promotick.ts")).promoTick(o), payreport: async () => await (await import("../_shared/stafftimers.ts")).payTick(o),
+      updsummary: async () => await (await import("../_shared/stafftimers.ts")).updTick(o), closedreply: async () => await (await import("../_shared/stafftimers.ts")).closedTick(o),
+      mailin: async () => await (await import("../_shared/mailin.ts")).mailTick(o), efcbill: async () => await (await import("../_shared/efcbill.ts")).billTick(o),
+      ldgask: async () => o.preview ? { ok: true, note: "Reads answers only. The text is on the Little Dragons screen." } : await (await import("../_shared/ldgask.ts")).askTick((a) => hubCallAct(a.inst, { act: "route", body: { kind: "ldg", act: "notnow", school: a.school, mid: a.mid, name: a.name, reason: "Not ready (" + a.inst.split(" ")[0] + ")" } })),
+      efcuse: async () => { const M = await import("../_shared/efcuse.ts"); return o.preview ? await M.useCheck() : await M.useTick(); }, shoptick: async () => await (await import("../_shared/shoptick.ts")).shopTick(o), tkphotos: async () => await (await import("../_shared/tkphotos.ts")).photoTick(o) };
+    if (T[name]) { const r = await T[name]().catch((e) => ({ ok: false, error: String((e as Error).message ?? e).slice(0, 200) })); if (r.ok === false) console.log(name + ": " + JSON.stringify(r).slice(0, 300));
+      if (o.preview) await sql`insert into ama_os.cache (key, data, at) values (${"preview:" + name}, ${sql.json(r as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`; return r; } }
   if (what === "calsync") return await (await import("../_shared/gjobs.ts")).calTick() as Record<string, unknown>; // 27 Dec 2026: trial calendars (only once AMA OS owns them)
   if (what === "gnsheet") return await (await import("../_shared/gjobs.ts")).gnTick() as Record<string, unknown>; // the grading numbers sheet (only once AMA OS owns it)
   if (what === "calpreview" || what === "gnpreview") { const G = await import("../_shared/gjobs.ts"), r = await (what === "calpreview" ? G.calPreview() : G.gnTick(true)).catch((e) => ({ ok: false, error: String((e as Error).message ?? e).slice(0, 200) })); // what they would write: counts only, nothing is written
@@ -1353,7 +1362,7 @@ Deno.serve(async (req) => {
       if (!["mark", "tate"].includes(me.first)) return json({ ok: false, error: "Only Mark or Tate can switch this." });
       const flow = String((b as { flow?: string }).flow ?? ""), on = !!(b as { on?: boolean }).on, AUTO = (await import("../_shared/send.ts")).HUB_FLOWS;
       if (!AUTO[flow]) return json({ ok: false, error: "Unknown flow." });
-      if (on && ["clock", "preshift", "latehu", "tkskip", "calsync", "gnsheet", "shiftend", "leavealerts"].includes(flow)) { // 27 Dec 2026: these need new hub code to stand down. Ask the hub first, or both would send.
+      if (on && ["clock", "preshift", "latehu", "tkskip", "calsync", "gnsheet", "shiftend", "leavealerts", "promostaff", "payreport", "updsummary", "closedreply", "mailin", "efcbill", "ldgask", "efcuse", "shoptick", "tkphotos"].includes(flow)) { // 27 Dec 2026: these need new hub code to stand down. Ask the hub first, or both would send.
         const h = await hubCall(String(me.name), await phoneOf(me.email), { kind: "owns" }) as { flows?: string[] };
         if (!(h.flows ?? []).includes(flow)) return json({ ok: false, error: "The hub's code doesn't know how to stand down for this yet. Update the hub first (docs/hub-change-2026-12-27.md)." }); }
       if (flow === "referrals" && on) await sql`insert into ama_os.settings (key, value, set_by, set_at) values ('ref_rewards_from', ${new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date())}, ${me.name}, now()) on conflict (key) do nothing`; // 12 Dec 2026: thank-you texts for referrals from the switch on
@@ -1894,6 +1903,10 @@ Deno.serve(async (req) => {
         const r = await (kind === "execget" ? execGet({ name: String(me.name) }, body, tab, await tab("Hub staff", "Name")) : kind === "execnote" ? execNote({ name: String(me.name) }, body, tab) : execAction({ name: String(me.name) }, body, tab))
           .catch((e) => isW ? { ok: false, error: "Not saved: " + String((e as Error).message ?? e).slice(0, 120) } : null); if (r) return isW ? await wrote(r) : json(r); }
       if (NATIVE.reclast && kind === "reclast" && await reclastReady()) { const r = await recLast(body, tab).catch(() => null); if (r && (r.found || !r.ok)) return json(r); } // 12 Dec 2026: not in AMA OS's copy yet (a recommendation sent minutes ago reaches the copy later): the hub reads its sheet // 9 Dec 2026: a family's last recommendation, done by AMA OS
+      if (kind.startsWith("shop")) { const r = await (await import("../_shared/shoptick.ts")).shop(kind, { name: String(me.name), role: hubRole }, body); if (r) return kind === "shopsales" || kind === "shopstatus" ? json(r) : await wrote(r); } // 27 Dec 2026: the Sell screen, once AMA OS owns it
+      if (kind === "efcuse") { const r = await (await import("../_shared/efcuse.ts")).useScreen(); if (r) return json(r); } // 27 Dec 2026: Enrolled vs attending, once AMA OS owns it
+      if (kind === "ldg" && ["ask", "candidates"].includes(String(body.act ?? "")) && await (await import("../_shared/send.ts")).owns("ldgask")) { const G = await import("../_shared/ldgask.ts"); // 27 Dec 2026: Little Dragons, ask their instructor
+        return body.act === "ask" ? await wrote(await G.ldgAsk({ name: String(me.name) }, body)) : json(await G.ldgMerge(await hubCall(String(me.name), await phoneOf(me.email), body))); }
       if (NATIVE.shopsales && kind === "shopsales" && await shopReady()) { const r = await shopSales({ name: String(me.name) }, tab).catch(() => null); if (r) return json(r); } // 9 Dec 2026: the sales list done by AMA OS (the hub while a sale waits for payment)
       if (NATIVE.hubinfo && kind === "help") return json(helpDocs({ name: String(me.name) })); // 9 Dec 2026: hub help and hub links done by AMA OS
       if (NATIVE.hubinfo && kind === "links" && (await sql`select 1 from ama_os.mirror_runs where source = 'Hub links' limit 1`).length) return json(await hubLinks(tab));
@@ -2135,7 +2148,7 @@ Deno.serve(async (req) => {
         const r = kind === "mcstart" ? await MF.mcStart(who, body) : await MF.mcDone(who, body);
         if (r.ok && (kind === "mcdone" || body.send)) await askHubToCopy(me.name);
         if (r.ok && kind === "mcdone" && !body.withdraw && (r as { mobile?: string }).mobile) { // ask the hub to check this family's EFC memberships now (Upgrades and downgrades)
-          const p = hubCallAct(String(me.name), { kind: "moves", act: "recheck", mobile: (r as { mobile?: string }).mobile }).catch(() => null);
+          const fam = (r as { mobile?: string }).mobile, p = (await import("../_shared/send.ts")).owns("efcuse").then(async (own) => own ? await (await import("../_shared/efcuse.ts")).queueFamily(fam) : await hubCallAct(String(me.name), { kind: "moves", act: "recheck", mobile: fam })).catch(() => null);
           const rt = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime; if (rt) rt.waitUntil(p); }
         return json(r);
       }

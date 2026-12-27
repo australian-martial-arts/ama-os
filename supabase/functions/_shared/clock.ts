@@ -214,7 +214,7 @@ export async function addUpdate(body: string, texted: string) {
 }
 const live: Io = {
   text: (key, kind, mob, body) => mob ? deliver(key, { flow: "clock", record: key, kind, channel: "sms", to: mob, body }, () => sendSms(mob, body)) : Promise.resolve(""),
-  tell: (key, kind, first, body) => staffTell(key, "clock", key, kind, first, body, "", { title: "May need cover", tag: "staff-cover" }),
+  tell: (key, kind, first, body) => staffTell(key, "clock", key, kind, first, body, "", { title: "May need cover", now: true, tag: "staff-cover" }),
   log: (Action, Person, School, Shift_, Change, Reason, rid, Result) => outbox("Shift changes", s(rid), "Deputy roster id", { At: { $date: new Date().toISOString() }, By: "AMA OS", Action, Person, School, Shift: Shift_, Change, Reason, Result }),
   upd: addUpdate, mobile: mobileOf, dep: (p, b) => dep(p, { method: "POST", body: JSON.stringify(b) }),
   sheet: async (r) => (await depAll("Timesheet", { s0: { field: "Employee", type: "eq", data: r.Employee }, ...range(ymd(new Date(r.StartTime * 1000))) }) as unknown as Sheet[]).filter((x) => good(x) && x.StartTime < r.EndTime + 3600)[0] ?? null,

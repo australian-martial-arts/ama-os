@@ -232,6 +232,12 @@ export async function promoDesk(): Promise<{ promo: Row | null; promobook: Row |
   return { promo: a.length ? { t: "Promotion arrivals today", n: a.length, d: a.slice(0, 4).map((x) => s(x.school) + " " + line(x)).join(" ") + (a.length > 4 ? " And more." : "") + " Tick them in (and any hand-outs) in Events > Promotions.", href: "#promos" } : null,
     promobook: tb.length ? { t: "Promotion families to book in", n: tb.length, d: tb.slice(0, 4).map((x) => s(x.name) + " (" + s(x.promo) + (x.done ? ", " + low(x.label) : ", not started") + ")").join("; ") + (tb.length > 4 ? " and more" : "") + ". They have paid but have no class booked. Book them from Events > Promotions.", href: "#promos" } : null };
 }
+/** Everything promotick.ts (the staff texts) works from, read once. */
+export async function promoNow() {
+  const L = await promoList(), [map, G, A, J, F] = await Promise.all([cidMap(L), given(), att(), joins(), fuMap()]);
+  return { L, map, J, F, arrivals: (day: string) => arrivals(day, L, map, G, A, J), people: () => people(L, A, J) };
+}
+export { fmtDay as promoDay, PROMOS };
 export const PROMO_READ_ACTS = ["list", "day", "people", "wins", "pinfo"];
 
 /* 20 Dec 2026 (Tate: "from each person who are apart of a promotion can u see who joined as a member", then "add joined from EFC"):

@@ -22,7 +22,7 @@ const sheetDay = (v: unknown) => { const d = cut(v); return d ? d + "T00:00:00" 
 const tidy = (r: Row) => Object.fromEntries(Object.entries(r).filter(([, v]) => v !== "" && v !== null && v !== undefined));
 
 // ---------------- EFC day registers ----------------
-const KEEP = 120, NEED = 42, SCAN_BACK = 45;
+const KEEP = 120, NEED = 42, SCAN_BACK = 85; // 85: Enrolled vs attending looks back 12 weeks (efcuse.ts); the newest days are always read first
 /** Which school days to read next: today hourly, the last 3 days once a night (late sign-ins), older days once. Newest first. */
 export function scanDue(today: string, have: { school: string; ymd: string; at: string }[], now = Date.now()) {
   const H = new Map(have.map((x) => [x.school + "|" + x.ymd, new Date(x.at).getTime()])), out: { school: string; ymd: string }[] = [];
@@ -56,38 +56,40 @@ export async function scanDay(school: string, ymd: string) {
 // ---------------- Classes a week from a subscription (hub efcUsePerWeek_, 10 Nov 2026, Mark) ----------------
 export function perWeek(desc: unknown, amt: unknown) {
   const t = s(desc).toLowerCase().replace(/\s+/g, " "), a = Number(amt) || 0;
-  if (!t || /georgia|membership fee/.test(t)) return { base: 0, up: 0, unl: false };
+  if (!t) return { base: 0, up: 0, unl: false, unknown: true, odd: false, skip: false, ups: [] as string[] };
+  if (/georgia|membership fee/.test(t)) return { base: 0, up: 0, unl: false, unknown: false, odd: false, skip: true, ups: [] as string[] };
   const re = /(?:(\d+)\s*x?\s*\(?\s*)?(kick ?starters?|(?<![a-z])ks(?![a-z])|gold|unlimited|prestige|once (?:per|a) (?:week|wk)|one class(?: per (?:week|family member))?|1\s*x?\s*\/?\s*(?:pw|wk|week)(?![a-z])|1\s*x?\s*(?:tkd|adults)|(?<![a-z])bbc(?![a-z])|black belt club|(?<![a-z])mc(?![a-z])|masters? club|bjj|jxt|tricking|sparring|ninjas?|online sign ?up|(\d+)\s*classes? per month|(\d+)\s*classes? (?:a|per) week|twice)(?:\s*x\s*(\d+)(?!\d))?/g;
   const near = (v: number, unit: number) => { const k = Math.round(v / unit); return k >= 1 && Math.abs(v - unit * k) <= 3 ? k : 0; };
-  let m: RegExpExecArray | null, main = 0, up = 0, unl = false; const extra: number[] = [];
+  let m: RegExpExecArray | null, main = 0, up = 0, unl = false, hit = false, odd = false; const extra: number[] = [], ups: string[] = [];
   while ((m = re.exec(t))) {
-    const kw = m[2]; let k = Number(m[1] || m[5] || 1); if (!(k > 0) || k > 6) k = 1;
+    hit = true; const kw = m[2]; let k = Number(m[1] || m[5] || 1); if (!(k > 0) || k > 6) k = 1;
     if (/^kick|^ks$/.test(kw)) main += 2 * k;
     else if (kw === "gold") main += 3 * k;
     else if (kw === "unlimited" || kw === "prestige") unl = true;
     else if (kw === "twice") main += 2 * k; // the hub's line adds 1 and then 1 more
     else if (/^once|^one class|^ninja/.test(kw) || (/^1/.test(kw) && !m[3] && !m[4])) main += k;
     else if (m[4]) main += Number(m[4]) * k;
-    else if (m[3]) main += Number(m[3]) / 4;
+    else if (m[3]) { main += Number(m[3]) / 4; odd = true; }
     else if (/online/.test(kw)) { const ks = near(a, 53) || near(a, 59) || near(a, 48); main += ks ? 2 * ks : near(a, 35) || 2; }
-    else if (kw === "bbc" || kw === "black belt club" || kw === "mc" || /master/.test(kw)) up += 2 * k;
+    else if (kw === "bbc" || kw === "black belt club" || kw === "mc" || /master/.test(kw)) { up += 2 * k; const u = /^b/.test(kw) ? "Black Belt Club" : "Masters Club"; if (!ups.includes(u)) ups.push(u); }
     else extra.push(k);
   }
   const only = !(main > 0 || unl || up), units = extra.reduce((x, k) => x + k, 0), each = a && units ? (a / units >= 45 ? 2 : 1) : 2;
   extra.forEach((k) => { main += (only ? each : 1) * k; });
-  return { base: main, up, unl };
+  return { base: main, up, unl, unknown: !hit, odd, skip: false, ups };
 }
-async function subsTick(members: { id: string; school: string }[], n: number) {
-  const at = new Map((await sql`select member_id, at from ama_os.efc_subs`).map((r) => [s(r.member_id), new Date(r.at as string).getTime()]));
-  const due = members.filter((m) => !at.has(m.id) || Date.now() - at.get(m.id)! > 7 * DAY).sort((a, b) => (at.get(a.id) ?? 0) - (at.get(b.id) ?? 0)).slice(0, n), today = ymdNow();
+async function subsTick(members: { id: string; school: string; mobile: string }[], n: number) {
+  const { keepSubs, activeSubs, subsKey, queueFamily } = await import("./efcuse.ts"), own = await (await import("./send.ts")).owns("efcuse");
+  const at = new Map((await sql`select member_id, at, hist is not null as full, subs from ama_os.efc_subs`).map((r) => [s(r.member_id), { t: r.full ? new Date(r.at as string).getTime() : 0, subs: r.subs as import("./efcuse.ts").Sub[] | null }])), when = (id: string) => at.get(id)?.t ?? 0;
+  const due = members.filter((m) => Date.now() - when(m.id) > DAY).sort((a, b) => when(a.id) - when(b.id)).slice(0, n), today = ymdNow(); // 27 Dec 2026: every member daily, as the hub does (it was weekly)
   let ok = 0, failed = 0;
   for (let i = 0; i < due.length; i += 4) await Promise.all(due.slice(i, i + 4).map(async (m) => {
     try {
       const r = await efcGet(m.school, "/version/1/locations/" + await efcLoc(m.school) + "/members/" + encodeURIComponent(m.id) + "/subscriptions");
       if (r.code !== 200 || !Array.isArray(r.body)) { failed++; return; }
-      const t = (r.body as Row[]).filter((x) => !x.cancelled && (!x.endDate || cut(x.endDate) >= today)).map((x) => perWeek(x.description, x.followingPaymentAmount)).reduce((a, x) => ({ base: a.base + x.base, up: a.up + x.up, unl: a.unl || x.unl }), { base: 0, up: 0, unl: false });
-      await sql`insert into ama_os.efc_subs (member_id, school, per_week, base_week, unlimited) values (${m.id}, ${m.school}, ${t.base + t.up}, ${t.base}, ${t.unl})
-        on conflict (member_id) do update set school = excluded.school, per_week = excluded.per_week, base_week = excluded.base_week, unlimited = excluded.unlimited, at = now()`; ok++;
+      const was = at.get(m.id)?.subs; // changed: the old copy stays until the whole family is checked, in a few minutes (Upgrades and downgrades)
+      if (own && was && subsKey(was) !== subsKey(activeSubs(r.body as Row[], today)) && s(m.mobile).replace(/\D/g, "").length >= 9) { await queueFamily(m.mobile); await sql`update ama_os.efc_subs set at = now() where member_id = ${m.id}`; }
+      else await keepSubs(m.id, m.school, r.body as Row[], today); ok++;
     } catch { failed++; }
   }));
   return { ok, failed, left: members.filter((m) => !at.has(m.id)).length - ok };
@@ -233,7 +235,7 @@ export async function feedTick() {
   const have = (await sql`select school, ymd::text as ymd, at from ama_os.efc_class_scans`) as unknown as { school: string; ymd: string; at: string }[], due = scanDue(today, have);
   for (let i = 0; i < Math.min(due.length, 20) && Date.now() - t0 < 45000; i += 4) await Promise.all(due.slice(i, i + 4).map(async (x) => { try { present += await scanDay(x.school, x.ymd); days++; } catch (e) { errs.push(s((e as Error).message ?? e).slice(0, 100)); } }));
   await sql`delete from ama_os.efc_classes where ymd < ${shift(today, -KEEP)}`; await sql`delete from ama_os.efc_class_scans where ymd < ${shift(today, -KEEP)}`;
-  const ms = (await sql`select r->>'Member ID' as id, r->>'School' as school from ama_os.cache c, jsonb_array_elements(c.data->'rows') r where c.key like 'efc_school_%'`) as unknown as { id: string; school: string }[];
+  const ms = (await sql`select r->>'Member ID' as id, r->>'School' as school, r->>'Mobile' as mobile from ama_os.cache c, jsonb_array_elements(c.data->'rows') r where c.key like 'efc_school_%'`) as unknown as { id: string; school: string; mobile: string }[];
   const subs = Date.now() - t0 < 60000 ? await subsTick(ms, 16) : null, res = { ok: true, today, days, daysLeft: due.length - days, present, subs, errs: errs.slice(0, 6), ms: Date.now() - t0 };
   await sql`update ama_os.cache set data = ${sql.json(res as never)} where key = 'feed_tick'`;
   return res;

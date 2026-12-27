@@ -72,7 +72,7 @@ export async function mediaoptNative(): Promise<Row> {
   const at = new Intl.DateTimeFormat("en-AU", { timeZone: TZ, day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(Number(meta.at))).replace(/ (am|pm)$/i, (m) => " " + m.trim().toUpperCase()).replace(",", ",");
   return { ok: true, at, stats: meta.stats ?? {}, list: rows.filter((r) => s(r["Student"])).map((r) => ({ school: s(r["School"]), student: s(r["Student"]), age: r["Age"] ?? "", parent: s(r["Parent"]), groups: s(r["Groups"]), photo: s(r["Photo"]), since: (() => { const v = s(r["Ticked on"]), d = new Date(v); return v && !isNaN(d.getTime()) ? new Intl.DateTimeFormat("en-AU", { timeZone: TZ, day: "numeric", month: "short", year: "numeric" }).format(d) : v; })(), form: s(r["Form"]) })), native: true };
 }
-export async function retentionNative(): Promise<Row> { const r = J(await setting("retention")) as Row | null; return r && r.ok !== false && Object.keys(r).length ? { ...r, native: true } : { ok: false, error: "not here yet" }; }
+export async function retentionNative(): Promise<Row> { const r = J(await setting("retention")) as Row | null; return r && r.ok !== false && Object.keys(r).length ? { ...r, ...(await (await import("./efcuse.ts")).usage().then((u) => u ? { usage: u } : {}).catch(() => ({}))), native: true } : { ok: false, error: "not here yet" }; }
 
 // ---- 12 Dec 2026: Failed payments (hub failPay_) done by AMA OS: families with an overdue EFC balance (AMA OS's own EFC copy), each one's
 // last failed payment from EFC (kept 3 hours), and the call log ("Failed payments" tab plus AMA OS's waiting changes).
