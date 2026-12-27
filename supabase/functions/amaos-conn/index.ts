@@ -138,9 +138,15 @@ Deno.serve(async (req) => {
       if (!["mark", "tate"].includes(g.staff.first)) return json({ ok: false, error: "Mark or Tate sees the music report." }, 403);
       const M = await import("../_shared/musreport.ts"); return json(await M.musReport(body as Record<string, unknown>));
     }
-    if (act === "muslist" || act === "musup" || act === "musdel" || act === "musset") { // 18 Dec 2026: AMA's own music for the Double class page (Mark or Tate)
+    if (act === "muslist" || act === "musup" || act === "musups" || act === "musfill" || act === "musadd" || act === "musdel" || act === "musset" || act === "muscov") { // 18 Dec 2026: AMA's own music for the Double class page (Mark or Tate)
       if (!["mark", "tate"].includes(g.staff.first)) return json({ ok: false, error: "Mark or Tate looks after the music." }, 403);
-      const M = await import("../_shared/music.ts"); return json(act === "muslist" ? await M.musList() : act === "musup" ? await M.musUp(body) : act === "musset" ? await M.musSet(body, g.staff.name) : await M.musDel(body));
+      const M = await import("../_shared/music.ts"); return json(act === "muslist" ? await M.musList() : act === "musup" ? await M.musUp(body) : act === "musups" ? await M.musUps(body) : act === "musfill" ? await M.musFill(body) : act === "musadd" ? await M.musAdd(body) : act === "muscov" ? await M.musCovers(body) : act === "musset" ? await M.musSet(body, g.staff.name) : await M.musDel(body));
+    }
+    if (act === "musdev") { // 27 Dec 2026 (Tate): sets the code for the music page's hidden dev panel; it is never sent back
+      if (g.staff.first !== "tate") return json({ ok: false, error: "Tate sets this code." }, 403);
+      const v = String(body.value ?? "").trim(); if (!/^\d{4,12}$/.test(v)) return json({ ok: false, error: "Use 4 to 12 numbers." });
+      await sql`insert into ama_os.connections (name, value, set_by) values ('MUSIC_DEV_CODE', ${v}, ${g.staff.name}) on conflict (name) do update set value = excluded.value, set_by = excluded.set_by, set_at = now()`;
+      return json({ ok: true });
     }
     if (act === "spallow") { // 18 Dec 2026: the playlists the Double class tablet may play (Mark or Tate)
       if (!["mark", "tate"].includes(g.staff.first)) return json({ ok: false, error: "Mark or Tate chooses the playlists." }, 403);

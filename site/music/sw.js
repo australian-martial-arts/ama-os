@@ -1,7 +1,7 @@
 // 27 Dec 2026 (Tate: "make it work as a pwa so offline works"): the AMA Music app. Only the page itself is kept here, so it opens with no
 // internet; the songs are saved by the page in the cache 'ama-music-v1' (shared with the Double class page) and are never touched here.
 // Network first, so a new version shows as soon as it's online, but a slow network gets 3 seconds before the saved page is used.
-const C = 'amamusicapp-v1', SHELL = ['/music/', '/music/manifest.webmanifest', '/config.js', '/icons/icon-192.png', '/icons/apple-180.png'];
+const C = 'amamusicapp-v3', SHELL = ['/music/', '/music/manifest.webmanifest', '/config.js', '/music/archivo.woff2', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-180.png'];
 self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(C).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' }))))); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('amamusicapp-') && k !== C).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', (e) => {
