@@ -101,11 +101,12 @@ FF_SNIP = '<script>/* 11 Dec 2026 (Mark: "it\'s not prefilling"): the fact findi
 REF_SNIP = '<script>' + (ROOT / 'scripts/rec_ref.js').read_text() + '</script>'  # 11 Dec 2026: referral prefill and member lookup (per student)
 MGMT_SNIP = '<script>' + (ROOT / 'scripts/rec_mgmt.js').read_text() + '</script>'  # 11 Dec 2026: management fee boxes in one folded panel
 SMART_SNIP = '<script>' + (ROOT / 'scripts/rec_smart.js').read_text() + '</script>'  # 11 Dec 2026: smart recommendations (Gold / Kickstarter; 1 Per Week last, with a reason)
-DESIGN_SNIP = '<script>' + (ROOT / 'scripts/rec_design.js').read_text() + '</script>'  # 11 Dec 2026: the new design (cards, running offer, Show the family)
+DESIGN_SNIP = '<script>' + (ROOT / 'scripts/rec_design.js').read_text() + '</script>'
+PAYNOTE_SNIP = '<script>' + (ROOT / 'scripts/rec_paynote.js').read_text() + '</script>'  # 29 Dec 2026: special rate note, the family's own payment link  # 11 Dec 2026: the new design (cards, running offer, Show the family)
 # 11 Dec 2026 (Mark): every manager and owner can adjust fees (was Mark, Sarah and Busra by name)
 _m = "var MGMT = /^(mark|sarah|busra)\\\\b/i.test(me);"
 assert _m in run, "MGMT line not found"
 run = run.replace(_m, "var MGMT = /^(mark|sarah|busra)\\\\b/i.test(me) || !!(ss && ss.mgmt);")
-out = head + boot + run + FF_SNIP + REF_SNIP + SMART_SNIP + MGMT_SNIP + DESIGN_SNIP + '</body></html>'
+out = head + boot + run + FF_SNIP + REF_SNIP + SMART_SNIP + MGMT_SNIP + DESIGN_SNIP + PAYNOTE_SNIP + '</body></html>'
 (ROOT / 'site/recommend/index.html').write_text(out)
 print('site/recommend/index.html', len(out), 'bytes,', len(blocks), 'page blocks')

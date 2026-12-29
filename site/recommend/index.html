@@ -4,7 +4,7 @@
 <style>body{margin:0;background:#f4f6f8}#amaOsBar{max-width:760px;margin:0 auto;padding:12px 16px 0;font:14px -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;display:flex;justify-content:space-between;align-items:center;color:#5b6670}
 #amaOsBar a{color:#1B7A3D;font-weight:600;text-decoration:none}#amaOsWait{max-width:520px;margin:80px auto;padding:0 16px;font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;text-align:center;color:#333}</style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&family=Public+Sans:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&family=Public+Sans:wght@400;500;600;700&display=swap"></noscript>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script><script src="/config.js"></script>
 <style>
 
@@ -798,5 +798,29 @@ body{background:#eceee8 !important}
   new MutationObserver(function (m) { if (m.some(function (r) { return r.target && (r.target.id === 'students' || r.target.id === 'step3' || inQuote(r.target)); })) soon(); }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class'] });
   draw(); setTimeout(draw, 900); setTimeout(draw, 2500);
   }).catch(function () {});
+})();
+</script><script>/* 29 Dec 2026 (Tate): with a special rate the family now gets their own EFC payment link at these figures (joining form, switch
+   join_efc_links), so the yellow note no longer says "no payment link, the office gets a task". Preview on Mark's and Tate's logins
+   first (Mark's rule for anything staff will see); add names to ON_FOR once Mark says. Existing families keep the office message. */
+(function () {
+  var ON_FOR = ['mark', 'tate'];
+  function who() { try { return String((JSON.parse(localStorage.getItem('amaHubSession') || 'null') || {}).name || '').trim().split(/\s+/)[0].toLowerCase(); } catch (e) { return ''; } }
+  document.addEventListener('click', function (e) {
+    if (!e.target || e.target.id !== 'calc') return;
+    setTimeout(function () {
+      try {
+        if (ON_FOR.indexOf(who()) < 0 && ON_FOR.indexOf('*') < 0) return;
+        if (typeof state === 'undefined' || !state || !state.special) return;
+        var ex = document.getElementById('exist'); if (ex && ex.value === 'Yes') return; // existing family: the office message stays
+        var box = document.getElementById('manual'); if (!box) return;
+        var t = TIERS[state.specialTier] || {}, rate = Number(t.rate || 0);
+        box.innerHTML = '<strong>Special rate: ' + String(t.name || '').replace(/</g, '&lt;') + ' at $' + rate.toFixed(2) + '/week.</strong> ' +
+          'The joining form goes out as normal. When the family submits it, they get their own payment link at these figures, ' +
+          'by text and email as usual. Nothing for the office to set up.' +
+          '<div style="margin-top:6px;font-size:12px;opacity:.75">Preview for Mark and Tate. True for every family once the joining form\u2019s own EFC links are switched on (Testing \u203a Checks).</div>';
+        box.classList.remove('hide');
+      } catch (err) {}
+    }, 80);
+  }, false);
 })();
 </script></body></html>
