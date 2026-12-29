@@ -822,5 +822,20 @@ body{background:#eceee8 !important}
       } catch (err) {}
     }, 80);
   }, false);
+  // The office note: the special-rate code adds "MANUAL BILLING - do not use the standard EFC package." when Agree & send is pressed,
+  // just before the page builds its summary. Registered after that code (once the page's blocks have run), in the same capture phase,
+  // so the corrected note is what's saved.
+  (window.__amaOsReady || Promise.resolve()).then(function () { setTimeout(function () {
+    document.addEventListener('click', function (e) {
+      try {
+        if (!e.target || e.target.id !== 'agree') return;
+        if (ON_FOR.indexOf(who()) < 0 && ON_FOR.indexOf('*') < 0) return;
+        if (typeof state === 'undefined' || !state || !state.special) return;
+        var ex = document.getElementById('exist'); if (ex && ex.value === 'Yes') return;
+        var n = document.getElementById('notes'); if (!n) return;
+        n.value = n.value.replace('MANUAL BILLING - do not use the standard EFC package.', 'Payment: the family gets their own EFC link at this rate when they submit the joining form (AMA OS). Nothing to set up by hand.');
+      } catch (err) {}
+    }, true);
+  }, 1500); }).catch(function () {});
 })();
 </script></body></html>
