@@ -97,10 +97,40 @@ async function sendDay(ymd: string, by: string, a: Awaited<ReturnType<typeof xma
   }
 }
 
+// 29 Dec 2026 (Mark OK'd the text, via Tate: "send to all"): one text to every Concord family today only: no 6pm class. Runs on the same 15-minute timer;
+// each mobile is claimed before it is texted (cache notice6pm_<day>_<mobile>), so nobody gets it twice, and nothing goes after 5:30pm or on another day.
+export const C6_DAY = "2026-12-29";
+export const c6Text = (first: string) => smsClean("Hi" + (first ? " " + first : "") + ", AMA Concord has no 6pm class today (Tuesday 29 December) due to our Christmas and New Year closures. Classes are on from 4pm to 6pm only. " +
+  "Christmas opening hours: " + xmasLink("Concord") + " Any questions, just reply to this message. AMA team");
+export const c6Open = (ymd: string, hhmm: string) => ymd === C6_DAY && hhmm >= "10:00" && hhmm < "17:30";
+/** One per mobile among Concord's members: the parent's first name as EFC has it. */
+export function c6List(all: (Row & { school?: string })[]) {
+  const m = new Map<string, { mobile: string; first: string }>();
+  for (const r of all) { if (r.school !== "Concord") continue; const mobile = mob(r["Mobile"]), f = s(r["Parent"]).trim().split(/\s+/)[0] ?? ""; if (!mobile || m.has(mobile)) continue;
+    m.set(mobile, { mobile, first: /^[A-Za-z'-]{2,20}$/.test(f) ? f.charAt(0).toUpperCase() + f.slice(1) : "" }); }
+  return [...m.values()];
+}
+async function c6Tick(hhmm: string) {
+  if (!c6Open(ymdNow(), hhmm)) return null;
+  if (!(await (await import("./msgcat.ts")).msgOn("xmas:family"))) return { skip: "switched off in Messages" };
+  const L = c6List(await members()), stop = Date.now() + 90000; let sent = 0, failed = 0, had = 0;
+  if (L.length > 150) return { skip: "more families than expected (" + L.length + ")" };
+  for (const f of L) {
+    if (Date.now() > stop) break; // the next timer run carries on
+    const k = "notice6pm_" + C6_DAY + "_" + f.mobile;
+    if (!(await sql`insert into ama_os.cache (key, data, at) values (${k}, ${sql.json({ first: f.first, result: "started" } as never)}, now()) on conflict (key) do nothing returning key`).length) { had++; continue; }
+    const r = await sendSms(f.mobile, c6Text(f.first)).catch((e) => "failed - " + String(e).slice(0, 100)); if (r === "sent") sent++; else failed++;
+    await sql`update ama_os.cache set data = data || ${sql.json({ result: r } as never)} where key = ${k}`;
+  }
+  if (sent || failed) await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values ('Tate (Mark OK)', '', 'staff', 'concord no 6pm class text: sent', ${sql.json({ day: C6_DAY, families: L.length, sent, failed, had, text: c6Text("") } as never)})`;
+  return { families: L.length, sent, failed, had };
+}
+
 /** 10am Sydney on a closed day (not Marrickville's): text the regulars of the closed schools who haven't had a Christmas text yet. Timer: amaosxmassms (0152). */
 export async function xmasTick() {
   const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Australia/Sydney", hour: "2-digit", hourCycle: "h23" }).formatToParts(new Date()).map((x) => [x.type, x.value]));
   const ymd = ymdNow(), hr = Number(p.hour);
+  const c6 = await c6Tick(new Intl.DateTimeFormat("en-GB", { timeZone: "Australia/Sydney", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date())); if (c6) return { ok: true, concord6pm: c6 };
   if (!XMAS_AUTO_ON || hr !== 10 || !closedOn(ymd).length) return { ok: true, skip: "not 10am on a closed day", ymd, hr };
   if (!(await (await import("./msgcat.ts")).msgOn("xmas:family"))) return { ok: true, skip: "switched off in Messages", ymd };
   if (XMAS_NO_AUTO.includes(ymd.slice(5))) return { ok: true, skip: "no automatic text on Christmas Day or New Year's Day", ymd }; // 21 Dec 2026 (Tate)
