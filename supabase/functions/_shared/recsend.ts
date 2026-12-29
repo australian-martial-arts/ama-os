@@ -38,7 +38,9 @@ export async function recSend(f: Record<string, unknown>, me: { name: string }) 
   const [byEmail, byPhone] = await Promise.all([dup("email=" + encodeURIComponent(email)), dup("number=" + encodeURIComponent(mobile(phone)))]);
   if (byEmail?.id && byPhone?.id && byEmail.id !== byPhone.id) return { ok: false, error: `that email is on GHL contact "${s(byEmail.firstName)} ${s(byEmail.lastName)}" and that mobile is on "${s(byPhone.firstName)} ${s(byPhone.lastName)}". Check both in GHL` };
   const firstOf = (x: string) => x.toLowerCase().split(/\s+/)[0] ?? "";
-  for (const c of [byEmail, byPhone]) if (c?.id && s(c.firstName) && firstOf(s(c.firstName)) !== firstOf(first)) return { ok: false, error: `that ${c === byEmail ? "email" : "mobile"} is already on GHL contact "${s(c.firstName)} ${s(c.lastName)}", a different name. Check it in GHL` };
+  // 29 Dec 2026 (Tate): a test send may reuse a test contact under another test name (both names contain "test"); real families stay protected
+  const testy = (c: { firstName?: string; lastName?: string }) => /test/i.test(s(c.firstName) + " " + s(c.lastName)) && /test/i.test(first + " " + s(f.last_name));
+  for (const c of [byEmail, byPhone]) if (c?.id && s(c.firstName) && firstOf(s(c.firstName)) !== firstOf(first) && !testy(c)) return { ok: false, error: `that ${c === byEmail ? "email" : "mobile"} is already on GHL contact "${s(c.firstName)} ${s(c.lastName)}", a different name. Check it in GHL` };
   const up = await ghl("/contacts/upsert", "POST", { locationId: LOCATION, firstName: first, lastName: s(f.last_name), phone: mobile(phone), email, customFields, source: "AMA OS recommendation" });
   const cid = s((up.contact as { id?: string })?.id ?? up.id);
   if (!cid) return { ok: false, error: "GHL didn't return the family's contact" };
