@@ -226,9 +226,11 @@ pre{white-space:pre-wrap;font-size:12.5px;background:#f2f5f3;border-radius:10px;
     const box = document.getElementById('pwBox'), go = document.getElementById('pwGo'); if (!box || !go) return;
     let timer = 0, tries = 0, win = null;
     const doneBox = function () { clearInterval(timer);
-      box.parentNode.innerHTML = '<div class="done" style="margin-top:6px"><div class="tick">&#10003;</div><h2 style="margin:4px 0">Payments set up' + (first ? ', ' + esc(first) : '') + '</h2>' +
-        '<p class="sub">You\u2019re all done. We\u2019ll see you at your first class.</p></div><div class="stp"><i style="background:var(--g2);color:#fff">&#10003;</i><span style="color:var(--mut)"><s>Joining form</s></span></div><div class="stp"><i style="background:var(--g2);color:#fff">&#10003;</i><span style="color:var(--mut)"><s>Payment setup</s></span></div><div class="stp"><i class="y">3</i><span><b>First class</b></span></div>' +
-        '<p class="muted">You can close the Educational Funding Company page if it\u2019s still open.</p>';
+      const pv = PREVIEW ? '<div class="pv">Preview: nothing was saved or sent. This is the screen the family would see.</div>' : '';
+      msg('<div class="done"><div class="tick">&#10003;</div><h1>You\u2019re all set' + (first ? ', ' + esc(first) : '') + '</h1><p class="sub">Your joining form and payments are done.</p></div>' +
+        '<div style="text-align:left;margin-top:14px"><div class="stp"><i style="background:var(--g2);color:#fff">&#10003;</i><span style="color:var(--mut)">Joining form</span></div><div class="stp"><i style="background:var(--g2);color:#fff">&#10003;</i><span style="color:var(--mut)">Payment setup</span></div><div class="stp"><i class="y">3</i><span><b>First class</b></span></div></div>' +
+        '<p class="muted">We\u2019ve emailed you a copy of your signed form. Questions? Call us on 02 9569 1943.</p>');
+      if (pv) app.insertAdjacentHTML('afterbegin', pv);
       try { if (win && !win.closed) win.close(); } catch (e) {} window.scrollTo(0, 0); };
     const waiting = function (closed) { box.innerHTML = '<div class="terms" style="text-align:center"><b>' + (closed ? 'Not finished yet' : 'Waiting for your payment setup\u2026') + '</b><br>' +
       (closed ? 'It looks like the payment page was closed before it was finished.' : 'Finish the steps on the Educational Funding Company page. This page will update by itself when it\u2019s done.') + '</div>' +
