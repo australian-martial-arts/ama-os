@@ -435,7 +435,7 @@
       if (r.ok) { LV.next = 0; await lvRead(); return; } } catch (e) {} } }
   /* 19 Dec 2026 (Tate: "free kiosk still isn't showing up"): the tablet kept the old page. Every 10 minutes the page checks for a newer version of
      itself and reloads: at once if no music is playing, otherwise when the song ends. AMA OS can also send Reload (Check-in tablets > Tablets). */
-  const DBL_VER = '20261227a';
+  const DBL_VER = '20261229a';
   function dbReload(now) { if (now || !LM.on || AU.paused) { location.reload(); return; } DBV.wait = true; }
   const DBV = { wait: false };
   AU.addEventListener('ended', () => { if (DBV.wait) location.reload(); });
