@@ -87,7 +87,9 @@ async function load(cid: string) {
     days: s(cf[F.days]), medical: s(cf[F.medical]), emergency: s(cf[F.emergency]), heard: s(cf[F.heard]), photo_no: list(cf[F.photo]).length > 0,
   };
   const d = await sql`select data, step, at from ama_os.join_drafts where cid = ${cid}`;
-  const done = await sql`select at from ama_os.joins where cid = ${cid} and result like 'ok%' order by at desc limit 1`;
+  // 29 Dec 2026 (Tate): a recommendation sent after their last form (changed or resent) opens the form fresh, so they can submit the new one
+  const done = await sql`select j.at from ama_os.joins j where j.cid = ${cid} and j.result like 'ok%'
+    and not exists (select 1 from ama_os.audit a where a.action = 'recsend' and a.detail->>'cid' = ${cid} and a.at > j.at) order by j.at desc limit 1`;
   return { ok: true, known, draft: d.length ? d[0].data : null, draftAt: d.length ? d[0].at : null, submittedAt: done.length ? done[0].at : null, pay: done.length ? payOf(cf) : "",
     rec: { location: r.loc, weekly: r.weekly, upfront: r.upfront, members: r.members, memberships: s(cf[F.memberships]) },
     ...(await joiningTerms(TERMS, TERMS_VERSION).then((t) => ({ terms: t.lines, version: t.version }))), agree: AGREE, photoNo: PHOTO_NO, locations: LOCATIONS, programs: PROGRAMS };
@@ -162,7 +164,8 @@ Deno.serve(async (req) => {
     const top = { firstName: v.first_name, lastName: v.last_name, phone: mobile(v.phone), email: v.email, address1: v.address, city: v.city, state: v.state, postalCode: v.postal_code };
     if (preview) { const x = await contact(cid).catch(() => null); const L = x ? await joinLink(cid, x.cf, { first: v.first_name, last: v.last_name, phone: mobile(v.phone), email: v.email, student: v.names[0] ?? "", dob: v.dobs[0] ?? "", location: v.location, names: v.names.slice(0, v.count) }, true).catch((e) => ({ fail: String(e) })) : null;
       return json({ ok: true, preview: true, pay: x ? payOf(x.cf) : "", efcLink: L, saved: { ...top, customFields, signature: "(saved as an image)", workflow: "Enrolment 2026 - 2. Joining Form to Payment Setup" } }); }
-    const recent = await sql`select at from ama_os.joins where cid = ${cid} and result like 'ok%' and at > now() - interval '30 minutes' limit 1`;
+    const recent = await sql`select j.at from ama_os.joins j where j.cid = ${cid} and j.result like 'ok%' and j.at > now() - interval '30 minutes'
+      and not exists (select 1 from ama_os.audit a where a.action = 'recsend' and a.detail->>'cid' = ${cid} and a.at > j.at) limit 1`;
     if (recent.length) { const p0 = await contact(cid).then((x) => payOf(x.cf)).catch(() => ""); return json({ ok: true, already: true, first: v.first_name, pay: p0 }); }
     const T = await joiningTerms(TERMS, TERMS_VERSION); // 11 Dec 2026: the published AMA T&Cs, recorded with the form
     const now = new Date(), stampTxt = new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", dateStyle: "medium", timeStyle: "short" }).format(now);
