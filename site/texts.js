@@ -197,7 +197,7 @@
     var cmp = '<div class="tx-cmp">' + (S.pending && S.pending.id === t.id ? '<div class="tx-undo">Sending to ' + esc(fn || phone(t.phone)) + (S.pending.ch && S.pending.ch !== 'sms' ? ' on ' + CH[S.pending.ch] : '') + ' in <b id="txCd">' + S.pending.left + '</b>…<button type="button" id="txUndo">Undo</button></div>' : '') +
       (S.sug && S.sug.id === t.id ? sugCard() : '') +
       (S.canSend ? chs + '<div class="tx-cbox"><textarea id="txText" rows="1" placeholder="' + (soc ? 'Message ' + esc(fn || 'them') + ' on ' + CH[ch] : 'Text ' + esc(fn || 'them')) + '">' + esc(d) + '</textarea><button type="button" class="tx-sd" id="txSend" aria-label="Send"' + (!d.trim() || bad || shut ? ' disabled' : '') + '>' + IC.send + '</button></div>' +
-        '<div class="tx-cf"><span id="txCnt" class="' + (bad || (!soc && sg.parts > 3) ? 'bad' : '') + '">' + (soc ? (d.length ? d.length + ' characters' : '') : cnt2(d)) + '</span><span class="sp"></span><button type="button" class="tx-ai" id="txSuggest"' + (S.sug && S.sug.busy ? ' disabled' : '') + '>' + IC.spark + ' Suggest a reply</button><button type="button" class="tx-ai" id="txTidy"' + (S.sug && S.sug.busy || !d.trim() ? ' disabled' : '') + ' title="' + (d.trim() ? 'Polish what you wrote' : 'Type your reply first') + '">' + IC.spark + ' Edit with AI</button><span>' + (soc ? 'On ' + CH[ch] : 'To ' + esc(phone(t.phone))) + ' · Enter sends</span></div>'
+        '<div class="tx-cf"><span id="txCnt" class="' + (bad || (!soc && sg.parts > 3) ? 'bad' : '') + '">' + (soc ? (d.length ? d.length + ' characters' : '') : cnt2(d)) + '</span><span class="sp"></span>' + (!soc && window.AMA_LINKS && window.AMA_LINKS.on() ? '<button type="button" class="tx-ai" id="txLinks">Send a link</button>' : '') + '<button type="button" class="tx-ai" id="txSuggest"' + (S.sug && S.sug.busy ? ' disabled' : '') + '>' + IC.spark + ' Suggest a reply</button><button type="button" class="tx-ai" id="txTidy"' + (S.sug && S.sug.busy || !d.trim() ? ' disabled' : '') + ' title="' + (d.trim() ? 'Polish what you wrote' : 'Type your reply first') + '">' + IC.spark + ' Edit with AI</button><span>' + (soc ? 'On ' + CH[ch] : 'To ' + esc(phone(t.phone))) + ' · Enter sends</span></div>'
         : '<div class="tx-cf" style="font-size:13px">Replying from AMA OS is being checked by Mark first. Reply in GHL for now, or add a team note on the right.</div>') + '</div>';
     return hd + '<div class="tx-msgs" id="txMsgs">' + (out || '<div class="tx-blank">' + (S.th.stub ? 'Loading messages…' : 'No texts yet.') + '</div>') + '</div>' + cmp;
   }
@@ -260,6 +260,7 @@
     if (sd) sd.onclick = send;
     Array.prototype.forEach.call(el.querySelectorAll('[data-ch]'), function (b) { b.onclick = function () { if (S.open) { S.chan[S.open] = b.dataset.ch; S.replyFocus = true; draw(); } }; });
     var ti = el.querySelector('#txTidy'); if (ti) ti.onclick = function () { tidy('edit'); };
+    var lkb = el.querySelector('#txLinks'); if (lkb) lkb.onclick = function () { var id = S.open, t = (S.th && S.th.thread) || {}; window.AMA_LINKS.open({ name: t.name, phone: phone(t.phone), use: function (v) { putIn(id, v); if (S.open === id) draw(); } }); };
     var sgb = el.querySelector('#txSuggest'); if (sgb) sgb.onclick = function () { tidy('suggest'); };
     Array.prototype.forEach.call(el.querySelectorAll('[data-sug]'), function (b) { b.onclick = function () { var a = b.dataset.sug;
       if (a === 'autooff') { try { localStorage.setItem('amaosTxAutoSug', '0'); } catch (e) {} S.sug = null; draw(); if (window.AMAOS_TOAST) window.AMAOS_TOAST('Suggestions now only come when you press Suggest a reply.', function () { try { localStorage.removeItem('amaosTxAutoSug'); } catch (e) {} }); return; }
@@ -393,11 +394,13 @@
     if (k === 'r' && S.open) { e.preventDefault(); var t = S.el.querySelector('#txText'); if (t) t.focus(); return; }
   });
   var poll = null;
-  window.AMA_TEXTS_OPEN_CONV = function (id) { S.want = id; };
+  window.AMA_TEXTS_OPEN_CONV = function (id, text) { S.want = id; if (text) putIn(id, text); };
+  // 29 Dec 2026 (Tate): Send a link (calllinks.js): the text goes in the box as an SMS, after anything already typed there. Nothing sends until Send.
+  function putIn(id, text) { var d = (S.draft[id] || '').trim(); S.draft[id] = d ? d + '\n' + text : text; S.chan[id] = 'sms'; S.replyFocus = true; }
   // 29 Dec 2026 (Tate: "make text opens up a convo in texts"): the Text button on a family opens their conversation, ready to type
-  window.AMA_TEXTS_TO = function (phone, name) { S.wantTo = { phone: String(phone || ''), name: String(name || '') }; };
+  window.AMA_TEXTS_TO = function (phone, name, text) { S.wantTo = { phone: String(phone || ''), name: String(name || ''), text: String(text || '') }; };
   function openTo(w) { S.box = 'all'; S.q = ''; S.open = null; S.th = null; S.cur = -1; S.to = w; load();
-    API({ op: 'to', phone: w.phone }).then(function (j) { if (S.to !== w) return; if (j && j.ok) { S.replyFocus = true; openThread(j.id); } else { w.err = (j && j.error) || 'The conversation could not be opened.'; draw(); } },
+    API({ op: 'to', phone: w.phone }).then(function (j) { if (S.to !== w) return; if (j && j.ok) { S.replyFocus = true; if (w.text) putIn(j.id, w.text); openThread(j.id); } else { w.err = (j && j.error) || 'The conversation could not be opened.'; draw(); } },
       function () { if (S.to === w) { w.err = 'The conversation could not be opened. Check the internet and try again.'; draw(); } }); }
   window.AMA_TEXTS_SEARCH = function (q, one) { S.wantQ = String(q || ''); S.wantOne = !!one; }; // 17 Dec 2026: from the Ctrl+K search (one: open it if there's just one)
   window.AMA_TEXTS_BOX = function (b) { S.wantBox = String(b || ''); }; // 17 Dec 2026: the bell opens a box (calls, missed, problems)
