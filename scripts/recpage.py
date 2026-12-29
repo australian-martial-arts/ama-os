@@ -76,12 +76,21 @@ boot = r'''<div id="amaOsWait">Loading…</div>
     // and "Start at a later date": the day, so the link's first payment falls on it
     try { var lc = document.getElementById('amaLaterChk'), ld = document.getElementById('amaLaterDate');
       if (lc && lc.checked && ld && /^\d{4}-\d{2}-\d{2}$/.test(ld.value) && out.joining_link_params) out.joining_link_params += '&ls=' + ld.value; } catch (e) {}
+    // 29 Dec 2026 (Tate): once sent, the screen shows only the sent message (the recommendation above it goes)
+    var onlyDone = function (on) {
+      if (!on) { [].forEach.call(document.querySelectorAll('[data-ama-sent-hid]'), function (x) { x.style.display = ''; x.removeAttribute('data-ama-sent-hid'); }); return; }
+      var n = document.getElementById('step3'); // hide everything beside the sent message (and its parents), but keep the header bar
+      while (n && n.parentNode && n !== document.body) { [].forEach.call(n.parentNode.children, function (x) {
+        if (x === n || /^(SCRIPT|STYLE|HEADER|LINK)$/.test(x.tagName) || x.id === 'amaOsBar' || x.querySelector('header') || x.style.display === 'none') return;
+        x.style.display = 'none'; x.setAttribute('data-ama-sent-hid', '1'); }); n = n.parentNode; }
+      window.scrollTo(0, 0); };
+    setTimeout(function () { var s3 = document.getElementById('step3'); if (s3 && !s3.classList.contains('hide')) onlyDone(true); }, 0);
     api('amaos-dash', { act: 'recsend', fields: out }).then(function (j) {
       if (j && j.ok) { if (j.warn) { var d = document.getElementById('doneMsg'); if (d) d.textContent += ' ' + j.warn; } return; }
       var e2 = document.getElementById('err2'), s3 = document.getElementById('step3'), s2 = document.getElementById('step2'), b = document.getElementById('agree');
-      if (s3) s3.classList.add('hide'); if (s2) s2.classList.remove('hide'); if (b) { b.disabled = false; b.textContent = 'Agree & send'; }
+      onlyDone(false); if (s3) s3.classList.add('hide'); if (s2) s2.classList.remove('hide'); if (b) { b.disabled = false; b.textContent = 'Agree & send'; }
       if (e2) { e2.textContent = 'Not sent: ' + ((j && j.error) || 'AMA OS could not reach GHL') + '. Nothing went to the family. Try again, or tell the office before the family leaves.'; e2.classList.remove('hide'); }
-    }).catch(function () { var e2 = document.getElementById('err2'); if (e2) { e2.textContent = 'Not sent: no connection. Nothing went to the family. Try again.'; e2.classList.remove('hide'); } document.getElementById('step3').classList.add('hide'); document.getElementById('step2').classList.remove('hide'); });
+    }).catch(function () { onlyDone(false); var e2 = document.getElementById('err2'); if (e2) { e2.textContent = 'Not sent: no connection. Nothing went to the family. Try again.'; e2.classList.remove('hide'); } document.getElementById('step3').classList.add('hide'); document.getElementById('step2').classList.remove('hide'); });
   });
   window.__amaOsReady = sb.auth.getSession().then(function (r) {
     if (!r.data || !r.data.session) { location.href = '/?next=recommend'; return Promise.reject('signin'); }
