@@ -76,3 +76,8 @@ Deno.test("joining form link: the fees saved on their own win when 'due today' i
   const u = termsOf({ [JF.combo]: "U,K,U", [JF.weekly]: "4310.25", [JF.dueToday]: "4015.25", [JF.promotion]: "None", [JF.params]: "loc=Sydenham&w=4310.25&u=4015.25&m=&f=205.00" }, PK2, today, "Sydenham");
   assertEquals(u.ok && [u.body.signUpFee, u.body.firstPaymentAmount], [205, 4310.25]);
 });
+
+Deno.test("joining form link: the later start saved with the recommendation (ls) moves the first debit", () => {
+  const a = termsOf({ [JF.combo]: "W", [JF.weekly]: "35", [JF.dueToday]: "240", [JF.promotion]: "None", [JF.params]: "loc=Sydenham&w=35.00&u=240.00&m=&f=205.00&ls=2027-02-02" }, PK, today, "Sydenham");
+  assertEquals(a.ok && [a.body.signUpFee, a.body.firstPaymentDate, a.later], [205, "2027-02-02", "2027-02-02"]);
+});

@@ -54,6 +54,7 @@ export function termsOf(cf: Row, pkg: Record<string, string>, today: Date, schoo
   const signUp = r2(Number.isFinite(fees) && fees >= 0 ? fees : fee - (weekToday ? weekly : 0)); // the first week is its own payment
   if (signUp < 0) return { ok: false as const, why: "due today is less than the first week" };
   // a later start ("Start at a later date" in the recommendation): the first debit falls on that day (a week after it with a promotion)
+  if (!later) later = s(q.get("ls")); // saved with the recommendation itself (the hub's later-start log may not reach AMA OS)
   const start = /^\d{4}-\d{2}-\d{2}$/.test(later) && later > sydDate(today) ? new Date(later + "T02:00:00Z") : today;
   const body: Row = { packageId, signUpFee: signUp, firstPaymentDate: sydDate(weekToday ? start : new Date(start.getTime() + 7 * 864e5)), firstPaymentAmount: r2(weekly), followingPaymentAmount: r2(weekly) };
   return { ok: true as const, key, promo, weekToday, later: start === today ? "" : later, body };
