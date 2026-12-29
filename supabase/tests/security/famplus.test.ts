@@ -1,6 +1,6 @@
 // 29 Dec 2026: the new family page's sums (payments, memberships, classes a week)
 import { assertEquals } from "jsr:@std/assert@1";
-import { allPays, aWeek, beltsOf, dayOf, famMobiles, moneyOf, payState, tidyPays, tidySubs, trainingOf } from "../../functions/_shared/famplus.ts";
+import { allPays, aWeek, beltsOf, covered, dayOf, famMobiles, moneyOf, payState, tidyPays, tidySubs, trainingOf } from "../../functions/_shared/famplus.ts";
 const T = "2026-12-29"; // a Tuesday
 
 Deno.test("EFC payment statuses: unpaid is not paid, a cancelled one never counted", () => {
@@ -60,4 +60,15 @@ Deno.test("belts: moved up from Little Dragons shows Taekwondo; still in Little 
   assertEquals(show(beltsOf(ld, null, [old, G("Taekwondo", "Orange Belt", "2026-09-01", 4)], [])), ["Taekwondo: Orange"]);
   const L = beltsOf(ld, null, [old, G("Taekwondo", "White Belt", "2026-04-01")], []); assertEquals([show(L), L[0].unit], [["Little Dragons: Master"], "stripes"]);
   assertEquals(show(beltsOf(null, null, [G("Kick Boxing", "White Belt", "2026-01-01")], [])), ["Kick Boxing: White"]); assertEquals(beltsOf(null, null, [], []), []);
+});
+Deno.test("a membership on a parent's account shows on the students it covers, and is one payment", () => {
+  const sub = (id: string, description: string, o = {}) => tidySubs([{ id, description, frequency: "month", followingPaymentAmount: 386, startDate: "2026-09-20", nextInvoiceDate: "2027-01-20", ...o }], T);
+  const kids = [{ mid: "1", name: "Ava Test", subs: sub("old", "Old plan", { cancelled: true, endDate: "2026-08-25" }) }, { mid: "2", name: "Leo Test", subs: [] }, { mid: "3", name: "Max Test", subs: sub("own", "Teens") }];
+  const deb = (name: string, enrolled = false) => [{ name: "Deb Test", enrolled, from: ["1", "2", "3"], subs: sub("p", name) }], who = (m: Map<string, unknown[]>) => [...m.keys()];
+  assertEquals(who(covered(kids, deb("Ava and Leo"))), ["1", "2"]); assertEquals(covered(kids, deb("Ava and Leo")).get("1")![0].by, "Deb Test");
+  assertEquals(who(covered(kids, deb("Family plan"))), ["1", "2"]); // not Max, who has their own
+  assertEquals(who(covered(kids, deb("Adults", true))), []); // the payer trains: it's theirs
+  assertEquals(who(covered(kids, [{ name: "Deb Test", enrolled: false, from: ["1"], subs: sub("q", "Ava", { cancelled: true, endDate: "2026-01-01" }) }])), []);
+  const k = (mid: string, name: string, subs: ReturnType<typeof sub>) => ({ mid, name, overdue: 0, subs, pays: [] }), m = moneyOf([k("1", "Ava Test", []), k("9", "Deb Test", sub("p", "Ava and Leo"))], T);
+  assertEquals([m.weekly, m.next.length, m.next[0].amt], [89.08, 1, 386]);
 });

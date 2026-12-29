@@ -24,7 +24,7 @@ const listOf = (b: unknown): Row[] => { if (Array.isArray(b)) return b as Row[];
 
 // ---------- the parts that only work things out (tested in supabase/tests/security/famplus.test.ts) ----------
 export type Pay = { id: string; d: string; amt: number; st: "paid" | "failed" | "refunded" | "due"; mid?: string; who?: string };
-export type Sub = { id: string; name: string; amt: number; freq: string; start: string; end: string; next: string; nextAmt: number; live: boolean };
+export type Sub = { id: string; name: string; amt: number; freq: string; start: string; end: string; next: string; nextAmt: number; live: boolean; by?: string; n?: number };
 /** EFC's payment status in our four words; null for one that never counted (cancelled or voided). */
 export function payState(v: unknown): Pay["st"] | null {
   const t = s(v).toLowerCase();
@@ -46,6 +46,16 @@ export function tidySubs(body: unknown, today: string): Sub[] {
       live: x.cancelled !== true && (!end || end >= today) }; })
     .sort((a, b) => Number(b.live) - Number(a.live) || b.start.localeCompare(a.start));
 }
+/** Often the membership sits on another EFC account (a parent who doesn't train), not on the student (Tate, 29 Dec 2026). Which students each
+ *  of those active memberships covers: the ones its name mentions ("Jarvis and Tate"); else, if the payer isn't a student, the students the
+ *  account was found from who have no active membership of their own. */
+export function covered(kids: { mid: string; name: string; subs: Sub[] }[], accts: { name: string; enrolled: boolean; from: string[]; subs: Sub[] }[]) {
+  const out = new Map<string, Sub[]>(), word = (t: string) => t.toLowerCase().split(/[^\p{L}\p{N}'-]+/u);
+  for (const a of accts) for (const x of a.subs) { if (!x.live) continue;
+    const named = kids.filter((k) => word(x.name).includes(word(k.name)[0])), who = named.length ? named : a.enrolled ? [] : kids.filter((k) => a.from.includes(k.mid) && !k.subs.some((y) => y.live));
+    for (const k of who) out.set(k.mid, [...(out.get(k.mid) ?? []), { ...x, by: a.name, n: who.length }]); }
+  return out;
+}
 /** What one membership costs a week (EFC's frequencies, as in efcuse.ts); null when EFC's frequency isn't one we know. */
 export const aWeek = (x: { amt: number; freq: string }) => { const f = ({ week: 1, twoWeeks: 1 / 2, fourWeeks: 1 / 4, month: 12 / 52, year: 1 / 52 } as Record<string, number>)[x.freq]; return f === undefined ? null : x.amt * f; };
 /** The family's money at a glance. A payment EFC lists under two children (same payment id) counts once. */
@@ -54,7 +64,7 @@ export function moneyOf(kids: { mid: string; name: string; overdue: number; subs
   kids.forEach((k) => k.pays.forEach((p, i) => { const key = p.id || k.mid + i, have = by.get(key), first = k.name.split(" ")[0];
     if (have) { if (!s(have.who).split(", ").includes(first)) have.who += ", " + first; } else by.set(key, { ...p, mid: k.mid, who: first }); }));
   const pays = [...by.values()].sort((a, b) => b.d.localeCompare(a.d)), from = shift(today, -365), yr = pays.filter((p) => p.d >= from && p.d <= today);
-  const live = kids.flatMap((k) => k.subs.filter((x) => x.live && x.start <= today)), wk = live.map(aWeek), sum = (L: Pay[]) => r2(L.reduce((a, p) => a + p.amt, 0));
+  const live = [...new Map(kids.flatMap((k) => k.subs.filter((x) => x.live && x.start <= today)).map((x, i) => [x.id || i, x])).values()], wk = live.map(aWeek), sum = (L: Pay[]) => r2(L.reduce((a, p) => a + p.amt, 0));
   const nexts = kids.flatMap((k) => k.subs.filter((x) => x.live && x.next && x.next >= today).map((x) => ({ d: x.next, amt: x.nextAmt || x.amt, who: k.name.split(" ")[0], what: x.name }))).sort((a, b) => a.d.localeCompare(b.d));
   const months: { m: string; paid: number; failed: number }[] = [];
   for (let i = 11; i >= 0; i--) { const t = new Date(today.slice(0, 7) + "-15T12:00:00Z"); t.setUTCMonth(t.getUTCMonth() - i); const m = t.toISOString().slice(0, 7), M = pays.filter((p) => p.d.slice(0, 7) === m);
@@ -125,11 +135,25 @@ export async function allPays(get: (path: string) => Promise<{ code: number; bod
   return { code: 200, rows: [...by.values()], cut: !!cur, how: "cursor " + pages };
 }
 type Efc = { subs: Row[]; pays: Row[]; books: Row[]; bad: string[]; at: string; how?: string };
-async function efcOne(id: string, school: string, today: string, fresh: boolean): Promise<Efc> {
-  const ck = "famplus2_" + id;
+type Acct = { id: string; school: string; name: string; overdue: number };
+/** The other EFC accounts with this student's email or phone (EFC's exact look-ups, as in holdefc.ts). An address or number on many records is
+ *  a placeholder, not a household, so it is skipped. */
+async function household(school: string, id: string, fresh: boolean): Promise<Acct[]> {
+  const ck = "famhouse1_" + id;
+  if (!fresh) { const hit = await sql`select data from ama_os.cache where key = ${ck} and at > now() - interval '20 minutes'`; if (hit.length) return (hit[0].data as { rows: Acct[] }).rows; }
+  const L = "/version/1/locations/" + await efcLoc(school) + "/members/", me = await cap(efcGet(school, L + encodeURIComponent(id))); if (me.code !== 200) throw new Error("EFC " + me.code);
+  const m = (me.body ?? {}) as Row, qs = [...new Set([s(m.email) ? "email=" + encodeURIComponent(s(m.email)) : "", ...[m.telephoneMobile, m.telephoneHome].map(s).filter((t) => t.replace(/\D/g, "").length >= 8).map((t) => "telephone=" + encodeURIComponent(t))].filter(Boolean))];
+  const by = new Map<string, Acct>();
+  for (const r of await Promise.all(qs.map((q) => cap(efcGet(school, L + "query?" + q + "&pageSize=20"))))) { if (r.code !== 200) throw new Error("EFC " + r.code);
+    const O = listOf(r.body); if (O.length > 10) continue; for (const o of O) if (s(o.id) && s(o.id) !== id) by.set(s(o.id), { id: s(o.id), school, name: [o.firstName, o.lastName].map(s).filter(Boolean).join(" "), overdue: Number(o.overdueBalance) || 0 }); }
+  const rows = [...by.values()]; await sql`insert into ama_os.cache (key, data, at) values (${ck}, ${sql.json({ rows } as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
+  return rows;
+}
+async function efcOne(id: string, school: string, today: string, fresh: boolean, payer = false): Promise<Efc> {
+  const ck = (payer ? "famplus2p_" : "famplus2_") + id; // a payer's classes aren't read
   if (!fresh) { const hit = await sql`select data from ama_os.cache where key = ${ck} and at > now() - interval '20 minutes'`; if (hit.length) return hit[0].data as Efc; }
   const base = "/version/1/locations/" + await efcLoc(school) + "/members/" + encodeURIComponent(id);
-  const [sub, pay, bk] = await Promise.all([cap(efcGet(school, base + "/subscriptions")), allPays((p) => cap(efcGet(school, p)), base + "/payments").then((r) => ({ code: r.code, body: r.rows as unknown, cut: r.cut, how: r.how })), cap(efcGet(school, base + "/bookings?startDate=" + shift(today, -84) + "&endDate=" + shift(today, 21)))]);
+  const [sub, pay, bk] = await Promise.all([cap(efcGet(school, base + "/subscriptions")), allPays((p) => cap(efcGet(school, p)), base + "/payments").then((r) => ({ code: r.code, body: r.rows as unknown, cut: r.cut, how: r.how })), payer ? Promise.resolve({ code: 200, body: [] as unknown }) : cap(efcGet(school, base + "/bookings?startDate=" + shift(today, -84) + "&endDate=" + shift(today, 21)))]);
   const out: Efc = { subs: listOf(sub.body), pays: listOf(pay.body), books: listOf(bk.body), bad: [["memberships", sub], ["payments", pay], ["classes", bk]].filter((x) => (x[1] as { code: number }).code !== 200).map((x) => x[0] as string), at: new Date().toISOString(), how: pay.how };
   if (pay.cut) out.bad.push("newer payments");
   // only the fields used are kept
@@ -168,22 +192,31 @@ export async function famPlus(b: Row, me: { name: string; money: boolean }) {
   if (!found.length) { const r = await pastMembers(m9s, b.fresh === true); found = r.rows; past = true; if (r.missed.length) bad.push("EFC at " + r.missed.join(", ")); }
   const seen = new Set<string>(), mem = found.filter((m) => { const id = s(m["Member ID"]); if (!/^[0-9a-f-]{36}$/i.test(id) || seen.has(id)) return false; seen.add(id); return true; }).slice(0, 8);
   const soft = async <T>(name: string, p: () => Promise<T>, d: T): Promise<T> => { try { return await p(); } catch (e) { bad.push(name); console.log("famplus " + name + " " + String((e as Error).message ?? e).slice(0, 120)); return d; } };
-  const [grading, passes, grades, ld, ext, stars, efc] = await Promise.all([
+  const [grading, passes, grades, ld, ext, stars, efc, accts] = await Promise.all([
     mem.length ? soft("belts", () => tab("Grading EFC", "Member ID") as Promise<Row[]>, [] as Row[]) : Promise.resolve([] as Row[]), soft("gradings", newBelts, []),
     soft("belts in other programmes", async () => mem.length && (await sql`select to_regprocedure('ama_os.tk_belts(text[])') is not null as y`)[0]?.y ? await sql`select efc_id, programme, belt, promoted_on::text as promoted_on, classes from ama_os.tk_belts(${mem.map((m) => s(m["Member ID"]))}::text[])` as unknown as Row[] : [], [] as Row[]),
     soft("Little Dragons belts", async () => await ldBeltsOpen(me.name) ? (await ldFamily(m9s.map((m) => "0" + m).join(" "), "")).kids : [], []),
     extras(m9s, me.money, bad),
     soft("AMA Stars", async () => { const cfg = await starsCfg(); if (!cfg.on) return null; const w = await famWallet(famKey(m9s[0]), cfg); return { balance: w.balance, next: w.next }; }, null),
     Promise.all(mem.map((m) => efcOne(s(m["Member ID"]), s(m["School"]), today, b.fresh === true).catch(() => ({ subs: [], pays: [], books: [], bad: ["memberships", "payments", "classes"], at: "" } as Efc)))),
+    soft("the account that pays", async () => { const ids = new Set(mem.map((m) => s(m["Member ID"]))), by = new Map<string, Acct & { from: string[] }>();
+      const H = await Promise.all(mem.map((m) => household(s(m["School"]), s(m["Member ID"]), b.fresh === true)));
+      H.forEach((L, i) => L.forEach((a) => { if (ids.has(a.id)) return; const have = by.get(a.id) ?? { ...a, from: [] }; have.from.push(s(mem[i]["Member ID"])); by.set(a.id, have); }));
+      const L = [...by.values()].slice(0, 8); if (!L.length) return [];
+      const enr = new Set((await sql`select x->>'Member ID' as id from ama_os.cache c, jsonb_array_elements(c.data->'rows') x where c.key like 'efc_school_%' and x->>'Member ID' = any(${L.map((a) => a.id)})`).map((r) => s(r.id)));
+      return (await Promise.all(L.map(async (a) => { const E = await efcOne(a.id, a.school, today, b.fresh === true, true).catch(() => ({ subs: [], pays: [], books: [], bad: ["memberships", "payments"], at: "" } as Efc));
+        return { mid: a.id, name: a.name, overdue: a.overdue, from: a.from, enrolled: enr.has(a.id), subs: tidySubs(E.subs, today), pays: tidyPays(E.pays), bad: E.bad }; }))).filter((a) => a.subs.length || a.pays.length || a.overdue || a.bad.length); }, []),
   ]);
   const full = mem.map((m, i) => { const id = s(m["Member ID"]), g = grading.find((r) => s(r["Member ID"]) === id), k = ld.find((x) => x.id === id), E = efc[i], name = s(m["Student"]);
     const own = passes.filter((p) => p.mid === id), hist = own.map((p) => ({ d: p.date, from: bare(p.from), belt: bare(p.belt), prog: progOf(p.programme) }));
     const belts = beltsOf(k ?? null, g ?? null, grades.filter((r) => s(r.efc_id) === id), own), belt = belts[0] ?? null;
     return { mid: id, ref: s(m["Reference"]), name, age: s(m["Age"]), school: s(m["School"]), groups: s(m["Groups"]), joined: dayOf(m["Enrolled on"]), last: dayOf(m["Last attended"]), month: Number(m["Classes this month"]) || 0, total: Number(m["Total classes"]) || 0,
       overdue: Number(m["Overdue"]) || 0, belt, belts, history: hist, subs: tidySubs(E.subs, today), pays: tidyPays(E.pays), subsOk: !E.bad.includes("memberships"), training: E.bad.includes("classes") ? null : trainingOf(E.books, today), bad: E.bad }; });
-  for (const k of full) for (const x of k.bad) { if (!me.money && x.endsWith("payments")) continue; const t = k.name.split(" ")[0] + "\u2019s " + x; if (!bad.includes(t)) bad.push(t); }
-  const money = me.money ? { ...moneyOf(full, today), cut: full.some((k) => k.bad.includes("newer payments")) } : null;
-  const kids = full.map(({ pays: _p, overdue, bad: _b, subs, ...k }) => ({ ...k, ...(me.money ? { overdue } : {}), subs: subs.slice(0, 8).map((x) => me.money ? x : { id: x.id, name: x.name, start: x.start, end: x.end, live: x.live }) }));
-  const payOk = !(past && bad.some((x) => x.startsWith("EFC at "))) && !full.some((k) => k.bad.includes("payments"));
-  return { ok: true, money: me.money, today, past: past && kids.length > 0, payOk, at: efc.map((e) => e.at).filter(Boolean).sort()[0] ?? "", kids, pay: money, extras: ext, stars, bad };
+  const cov = covered(full, accts), all = [...full, ...accts];
+  for (const k of all) for (const x of k.bad) { if (!me.money && x.endsWith("payments")) continue; const t = k.name.split(" ")[0] + "\u2019s " + x; if (!bad.includes(t)) bad.push(t); }
+  const money = me.money ? { ...moneyOf(all, today), cut: all.some((k) => k.bad.includes("newer payments")) } : null;
+  const seen1 = (x: Sub) => me.money ? x : { id: x.id, name: x.name, start: x.start, end: x.end, live: x.live, by: x.by, n: x.n };
+  const kids = full.map(({ pays: _p, overdue, bad: _b, subs, ...k }) => ({ ...k, ...(me.money ? { overdue } : {}), subs: [...cov.get(k.mid) ?? [], ...subs].sort((a, b) => Number(b.live) - Number(a.live)).slice(0, 8).map(seen1) }));
+  const payOk = !(past && bad.some((x) => x.startsWith("EFC at "))) && !bad.includes("the account that pays") && !all.some((k) => k.bad.includes("payments"));
+  return { ok: true, money: me.money, today, past: past && kids.length > 0, payOk, at: efc.map((e) => e.at).filter(Boolean).sort()[0] ?? "", kids, accts: accts.map((a) => ({ name: a.name, subs: a.subs.slice(0, 8).map(seen1) })), pay: money, extras: ext, stars, bad };
 }
