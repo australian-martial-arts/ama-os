@@ -988,6 +988,10 @@ Deno.serve(async (req) => {
       const X = await import("../_shared/xmashours.ts");
       try { return json(await X.xmasSms({ name: String(me.name), email: String(me.email) }, b as unknown as Record<string, unknown>)); } catch (e) { return json({ ok: false, error: String((e as Error).message ?? e).slice(0, 200) }); }
     }
+    if (b.act === "famplus") { // 29 Dec 2026 (Tate): the new family page: memberships, payments, belts, training, bookings (read only). Payment data only with the pay permission.
+      if (!familyOk(me) || hubRole === "instructor") return json({ ok: false, error: "Family details need the Family, Trials, Book or Calls screen (Staff access)." }, 403);
+      try { return json(await (await import("../_shared/famplus.ts")).famPlus(b as unknown as Record<string, unknown>, { name: String(me.name), money })); } catch (e) { console.log("famplus " + String((e as Error).message ?? e).slice(0, 200)); return json({ ok: false, error: "Couldn't get the payments and belts just now." }); }
+    }
     if (b.act === "ldfam" && !familyOk(me)) return json({ ok: false, error: "Family details need the Family, Trials, Book or Calls screen (Staff access)." }, 403); // 22 Dec 2026 (security review M1)
     if (b.act === "ldfam") { const LB = await import("../_shared/ldbelts.ts"); if (!(await LB.ldBeltsOpen(String(me.name)))) return json({ ok: true, kids: [], closed: true }); return json(await LB.ldFamily(String((b as Record<string, unknown>).key ?? ""), String((b as Record<string, unknown>).mobile ?? ""))); } // 22 Dec 2026: Little Dragons belts on the family card
     if (b.act === "improve") { // 20 Dec 2026 (Tate, from Mark): Report a problem, for room to improve as a team. Mark and Tate first; IMPROVE_ALL opens it to every staff member once Mark OKs it
