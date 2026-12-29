@@ -813,6 +813,7 @@
       <section id="tabFind" hidden><h2 class="sec" id="findHead">Find a family</h2><div id="findOut"><p class="note">Search by student, parent, mobile, email or EFC reference in the bar above. Read-only; each search is logged.</p></div></section>
       <section id="tabHub" hidden></section>
       <section id="tabConn" hidden></section>
+      <section id="tabDevChk" hidden></section>
       <section id="tabAuto" hidden></section>
       <section id="tabMsgs" hidden></section>
       <section id="tabFlows" hidden></section>
@@ -1035,7 +1036,7 @@
       staffcfg: { l: 'Staff settings', fn: 'AMA_STAFFCFG_OPEN', can: isMgmt }, partners: { l: 'Partners', fn: 'AMA_PARTNERS_OPEN', can: isMgmt }, pno: { l: 'Parents\' Night Out', os: 'pnobk', can: function () { return isMgmt() || perm('s.pno'); } }, pnobk: { l: 'Parents\' Night Out', os: 'pnobk', can: function () { return isMgmt() || perm('s.pno'); } }, cgd: { l: 'Christmas grading day', fn: 'AMA_CGD_OPEN', can: isMgmt },
       updates: { l: 'Staff updates', fn: 'AMA_UPD_OPEN', can: function () { return perm('updates'); } }, moves: { l: 'Upgrades and downgrades', fn: 'AMA_MOVES_OPEN', can: function () { return perm('moves'); } },
       gnums: { l: 'Grading numbers', fn: 'AMA_GNUMS_OPEN', can: isMgmt }, family: { l: 'Find a family', os: 'find' },
-      stars: { l: 'AMA Stars', h: '', os2: 'stars', can: isMgmt }, mhub: { l: 'Member Hub', h: '', fn: 'AMA_MHUB_NEW', can: function () { return perm('s.mhadmin'); } }, conns: { l: 'Connections', os: 'conns', can: isMgmt }, terms: { l: 'AMA T&Cs', os: 'terms', can: function () { return isMgmt(); } }, access: { l: 'Staff access', os: 'access' }, replace: { l: 'Replacements', os: 'replace' }, ckadmin: { l: 'Check-in tablets', os: 'ckadmin' }, displays: { l: 'TV and tablet displays', os: 'displays' }, lsa: { l: 'Service awards', os: 'lsa' }, mhadmin: { l: 'Member Hub admin', os: 'mhadmin' }, matside: { l: 'Matside (roster, timesheets, leave)', os: 'matside', can: function () { var n = String((ME && ME.name) || ''); return /^(mark|tate|sarah)\b/i.test(n) || ((ME && ME.perms) || []).indexOf('s.matside') > -1; /* 16 Dec 2026: Sarah too (Tate) */ } }, /* 12 Dec 2026 (Tate): Matside inside AMA OS, Mark and Tate first */ email: { l: 'Email', os: 'email', n: 'email', can: function () { var n = String((ME && ME.name) || ''); return /^(mark|tate)\b/i.test(n) || perm('s.email'); } }, team: { l: 'Team', os: 'team', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')) || perm('s.team'); } }, xmasroster: { l: 'Christmas roster', os: 'xmasroster', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')) || perm('s.xmasroster'); } }, /* 18 Dec 2026 (Mark, for Grandmaster Ridvan) */
+      stars: { l: 'AMA Stars', h: '', os2: 'stars', can: isMgmt }, mhub: { l: 'Member Hub', h: '', fn: 'AMA_MHUB_NEW', can: function () { return perm('s.mhadmin'); } }, devchk: { l: 'Checks', os: 'devchk', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')); } }, conns: { l: 'Connections', os: 'conns', can: isMgmt }, terms: { l: 'AMA T&Cs', os: 'terms', can: function () { return isMgmt(); } }, access: { l: 'Staff access', os: 'access' }, replace: { l: 'Replacements', os: 'replace' }, ckadmin: { l: 'Check-in tablets', os: 'ckadmin' }, displays: { l: 'TV and tablet displays', os: 'displays' }, lsa: { l: 'Service awards', os: 'lsa' }, mhadmin: { l: 'Member Hub admin', os: 'mhadmin' }, matside: { l: 'Matside (roster, timesheets, leave)', os: 'matside', can: function () { var n = String((ME && ME.name) || ''); return /^(mark|tate|sarah)\b/i.test(n) || ((ME && ME.perms) || []).indexOf('s.matside') > -1; /* 16 Dec 2026: Sarah too (Tate) */ } }, /* 12 Dec 2026 (Tate): Matside inside AMA OS, Mark and Tate first */ email: { l: 'Email', os: 'email', n: 'email', can: function () { var n = String((ME && ME.name) || ''); return /^(mark|tate)\b/i.test(n) || perm('s.email'); } }, team: { l: 'Team', os: 'team', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')) || perm('s.team'); } }, xmasroster: { l: 'Christmas roster', os: 'xmasroster', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')) || perm('s.xmasroster'); } }, /* 18 Dec 2026 (Mark, for Grandmaster Ridvan) */
       evck: { l: 'Event check-in', os: 'evck', can: function () { return true; } }, // 18 Dec 2026 (Tate): camp and PNO check-in, on for all staff (Tate, 18 Dec)
       improve: { l: 'Report a problem', os: 'improve', can: function () { return IMP_ALL || IMP_WHO.indexOf(String((ME && ME.first) || '')) > -1 || /^(owner|full)$/i.test(String((ME && ME.role) || '')); } }, // 20 Dec 2026 (Tate, from Mark): room to improve as a team
       incidents: { l: 'Incidents', os: 'incidents', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')) || perm('s.incidents'); } }, texts: { l: 'Texts', os: 'texts', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')) || perm('s.texts'); } }, /* 15 Dec 2026 (Mark): every family text from GHL, like Email; its own Staff access switch (started on for everyone with Email) */ speed: { l: 'Speed check', os: 'speed', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')); } }, emtpl: { l: 'Email templates', os: 'emtpl', can: function () { return /^(mark|tate|sarah|hakan|busra|ridvan)\b/i.test(String((ME && ME.name) || '')); } }, smsf: { l: 'SMS features', os: 'smsf', can: function () { return /^(mark|tate|sarah|hakan|busra|ridvan)\b/i.test(String((ME && ME.name) || '')); } }, review: { l: 'Staff reviews (preview)', os: 'review', can: function () { return /^(mark|tate|sarah)\b/i.test(String((ME && ME.name) || '')); } }, onb: { l: 'Staff onboarding (preview)', os: 'onb', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')) || perm('s.onb'); } }, curr: { l: 'Curriculum', os: 'curr', can: function () { return !!ME; } } /* 12 Dec 2026: every staff member (Mark's OK, via Tate) */, voice: { l: 'AI receptionist', os: 'voice', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')); } }, control: { l: 'Control (screens)', os: 'control' }, autos: { l: 'Automations', os: 'autos', can: isMgmt }, msgs: { l: 'Messages (every text and email)', os: 'msgs', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')); } }, flows: { l: 'Workflows', os: 'flows', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')); } }
@@ -1051,7 +1052,7 @@
       ['Marketing', ['marketing', 'social']], // 23 Dec 2026 (Tate): its own section
       ['Business', ['mgmtd', 'exec', 'kpi', 'voice', 'fammail', 'ytd', 'efcchk', 'students', 'sales', 'mediaopt', 'retention', 'mhub', 'partners', 'moves', 'gnums']],
       ['Settings', ['access', 'terms', 'conns', 'msgs', 'flows', 'autos', 'smsf', 'emtpl', 'speed']],
-      ['Testing', ['review', 'onb', 'control', 'mhadmin', 'stars']]]; // 8 Dec 2026 (Tate): mock-ups being tried out
+      ['Testing', ['devchk', 'review', 'onb', 'control', 'mhadmin', 'stars']]]; // 8 Dec 2026 (Tate): mock-ups being tried out
     var NAV_LINKS = ['clock', 'efc', 'ghl', 'toolkit'], NAV_HUE = { 'My work': 150, 'Families': 205, 'Classes': 28, 'Events': 310, 'Team': 270, 'Staff and pay': 340, 'Marketing': 180, 'Business': 45, 'Settings': 220, 'Testing': 95 };
     var NAV = { q: '', shut: (function () { try { return JSON.parse(localStorage.getItem('amaosNavShut') || 'null'); } catch (e) { return null; } })() || { 'Business': 1, 'Staff and pay': 1, 'Settings': 1 } };
     /* 7 Dec 2026 (Mark): the same menus as the hub for each role. Instructors get the hub's instructor view; junior admins the junior admin view.
@@ -1201,7 +1202,7 @@
       if (DJ && DJ.me && DJ.me.hub) { if (view === 'list:holds') view = 'holds2'; if (view === 'list:cancels') view = 'cancels2'; if (view === 'list:close') view = 'close2'; if (view === 'list:followup') view = 'follow2'; if (view === 'list:newmembers') view = 'newmem2'; if (view === 'list:absent') view = 'absent2'; if (view === 'list:grading') view = 'grading2'; }
       { var vi = voBar.id && I[voBar.id], vk = vi && (vi.os === view || vi.os2 === view || voBar.id === view) ? voBar.id : Object.keys(I).filter(function (k) { return I[k].os === view || I[k].os2 === view || k === view; })[0]; voBar(vk || ''); }
       CUR = view; window.AMA_VIEW = view; OS_PLACE.fn = ''; if (view !== 'team' && document.body.classList.contains('tmchat')) { document.body.classList.remove('tmchat'); document.querySelector('.main').style.height = ''; } document.body.classList.remove('menu'); if (document.body.classList.toggle('fullapp', view === 'email' || view === 'texts' || view === 'team')) window.scrollTo(0, 0);
-      ['tabEfcm', 'tabPnoBk', 'tabEvck', 'tabDash', 'tabMgmt', 'tabExec', 'tabYtd', 'tabFam', 'tabKpi', 'tabHolds', 'tabList', 'tabFind', 'tabHub', 'tabConn', 'tabAuto', 'tabMsgs', 'tabFlows', 'tabPk', 'tabAppr', 'tabDay', 'tabChk', 'tabReq', 'tabBook', 'tabHreq', 'tabShift', 'tabFp', 'tabStars', 'tabAv', 'tabLa', 'tabRef', 'tabParty', 'tabPv', 'tabCamp', 'tabEfc', 'tabPrint', 'tabStock', 'tabSec', 'tabPb', 'tabIh', 'tabRc', 'tabSq', 'tabEpb', 'tabPay', 'tabHolds', 'tabMc', 'tabCx', 'tabClose', 'tabFollow', 'tabNm', 'tabAbs', 'tabGr', 'tabEvc', 'tabAccess', 'tabTest', 'tabCkA', 'tabDisp', 'tabLsa', 'tabVoice', 'tabRepl', 'tabMhA', 'tabCtl', 'tabCur', 'tabOnb', 'tabRev', 'tabSmsf', 'tabEmail', 'tabTexts', 'tabTeam', 'tabInc', 'tabImp', 'tabXr', 'tabEvs', 'tabEmtpl', 'tabPromo', 'tabSoc', 'tabSpeed', 'tabTerms', 'tabMs'].forEach(function (t) { $(t).hidden = true; });
+      ['tabEfcm', 'tabPnoBk', 'tabEvck', 'tabDash', 'tabMgmt', 'tabExec', 'tabYtd', 'tabFam', 'tabKpi', 'tabHolds', 'tabList', 'tabFind', 'tabHub', 'tabConn', 'tabDevChk', 'tabAuto', 'tabMsgs', 'tabFlows', 'tabPk', 'tabAppr', 'tabDay', 'tabChk', 'tabReq', 'tabBook', 'tabHreq', 'tabShift', 'tabFp', 'tabStars', 'tabAv', 'tabLa', 'tabRef', 'tabParty', 'tabPv', 'tabCamp', 'tabEfc', 'tabPrint', 'tabStock', 'tabSec', 'tabPb', 'tabIh', 'tabRc', 'tabSq', 'tabEpb', 'tabPay', 'tabHolds', 'tabMc', 'tabCx', 'tabClose', 'tabFollow', 'tabNm', 'tabAbs', 'tabGr', 'tabEvc', 'tabAccess', 'tabTest', 'tabCkA', 'tabDisp', 'tabLsa', 'tabVoice', 'tabRepl', 'tabMhA', 'tabCtl', 'tabCur', 'tabOnb', 'tabRev', 'tabSmsf', 'tabEmail', 'tabTexts', 'tabTeam', 'tabInc', 'tabImp', 'tabXr', 'tabEvs', 'tabEmtpl', 'tabPromo', 'tabSoc', 'tabSpeed', 'tabTerms', 'tabMs'].forEach(function (t) { $(t).hidden = true; });
       if (view === 'home' || view === 'today') { $('tabDash').hidden = false; if (view === 'today') setTimeout(function () { var b = $('osTrialsBox'); if (b) b.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50); else window.scrollTo(0, 0); }
       else if (view === 'holdsd') { $('tabHolds').hidden = false; window.scrollTo(0, 0); if (window.AMA_HOLDS_OPEN) window.AMA_HOLDS_OPEN(); } // 17 Dec 2026: holds dashboard
       else if (view === 'kpi') { $('tabKpi').hidden = false; window.scrollTo(0, 0); if (window.AMA_KPI_OPEN) window.AMA_KPI_OPEN(); } // 14 Dec 2026: staff scorecards
@@ -1284,6 +1285,7 @@
       else if (view === 'onb') { $('tabOnb').hidden = false; window.scrollTo(0, 0); if (window.AMA_ONB) window.AMA_ONB.open($('tabOnb')); else $('tabOnb').innerHTML = '<p class="note">Loading…</p>'; } // 9 Dec 2026 (Mark): Staff Onboarding
       else if (view === 'curr') { $('tabCur').hidden = false; window.scrollTo(0, 0); if (window.AMA_CURR) window.AMA_CURR.open($('tabCur')); else $('tabCur').innerHTML = '<p class="note">Loading…</p>'; } // 9 Dec 2026 (Mark): instructor courses
       else if (view === 'conns') { $('tabConn').hidden = false; loadConns(); window.scrollTo(0, 0); }
+      else if (view === 'devchk') { $('tabDevChk').hidden = false; loadChecks(); window.scrollTo(0, 0); }
       else if (view.indexOf('list:') === 0) { $('tabList').hidden = false; loadList(view.slice(5)); window.scrollTo(0, 0); }
       navBuild(); osPlaceSave();
     }
@@ -1293,7 +1295,7 @@
       if (!b) { if (!show) return; b = document.createElement('div'); b.id = 'voBar'; b.className = 'vo-bar'; var m = document.querySelector('main.card'); if (!m) return; m.insertBefore(b, m.firstChild); }
       b.hidden = !show; if (show) b.innerHTML = '<b>View only</b> You can look at ' + esc(I[id].l) + ' but not change anything on it. Ask Mark to tick Edit for you (Staff access).'; }
     function hubCard(id) {
-      var x = I[id]; CUR = 'hub:' + id; window.AMA_VIEW = id; OS_PLACE.fn = ''; document.body.classList.remove('fullapp'); ['tabEfcm', 'tabPnoBk', 'tabEvck', 'tabDash', 'tabMgmt', 'tabExec', 'tabYtd', 'tabFam', 'tabKpi', 'tabHolds', 'tabList', 'tabFind', 'tabConn', 'tabAuto', 'tabMsgs', 'tabFlows', 'tabPk', 'tabAppr', 'tabDay', 'tabChk', 'tabReq', 'tabBook', 'tabHreq', 'tabShift', 'tabFp', 'tabStars', 'tabAv', 'tabLa', 'tabRef', 'tabParty', 'tabPv', 'tabCamp', 'tabEfc', 'tabPrint', 'tabStock', 'tabSec', 'tabPb', 'tabIh', 'tabRc', 'tabSq', 'tabEpb', 'tabPay', 'tabHolds', 'tabMc', 'tabCx', 'tabClose', 'tabFollow', 'tabNm', 'tabAbs', 'tabGr', 'tabEvc', 'tabAccess', 'tabTest', 'tabCkA', 'tabDisp', 'tabLsa', 'tabVoice', 'tabRepl', 'tabMhA', 'tabCtl', 'tabCur', 'tabOnb', 'tabRev', 'tabSmsf', 'tabEmail', 'tabTexts', 'tabTeam', 'tabInc', 'tabImp', 'tabXr', 'tabEvs', 'tabEmtpl', 'tabPromo', 'tabSoc', 'tabSpeed', 'tabTerms', 'tabMs'].forEach(function (t) { $(t).hidden = true; }); $('tabHub').hidden = false; document.body.classList.remove('menu');
+      var x = I[id]; CUR = 'hub:' + id; window.AMA_VIEW = id; OS_PLACE.fn = ''; document.body.classList.remove('fullapp'); ['tabEfcm', 'tabPnoBk', 'tabEvck', 'tabDash', 'tabMgmt', 'tabExec', 'tabYtd', 'tabFam', 'tabKpi', 'tabHolds', 'tabList', 'tabFind', 'tabConn', 'tabDevChk', 'tabAuto', 'tabMsgs', 'tabFlows', 'tabPk', 'tabAppr', 'tabDay', 'tabChk', 'tabReq', 'tabBook', 'tabHreq', 'tabShift', 'tabFp', 'tabStars', 'tabAv', 'tabLa', 'tabRef', 'tabParty', 'tabPv', 'tabCamp', 'tabEfc', 'tabPrint', 'tabStock', 'tabSec', 'tabPb', 'tabIh', 'tabRc', 'tabSq', 'tabEpb', 'tabPay', 'tabHolds', 'tabMc', 'tabCx', 'tabClose', 'tabFollow', 'tabNm', 'tabAbs', 'tabGr', 'tabEvc', 'tabAccess', 'tabTest', 'tabCkA', 'tabDisp', 'tabLsa', 'tabVoice', 'tabRepl', 'tabMhA', 'tabCtl', 'tabCur', 'tabOnb', 'tabRev', 'tabSmsf', 'tabEmail', 'tabTexts', 'tabTeam', 'tabInc', 'tabImp', 'tabXr', 'tabEvs', 'tabEmtpl', 'tabPromo', 'tabSoc', 'tabSpeed', 'tabTerms', 'tabMs'].forEach(function (t) { $(t).hidden = true; }); $('tabHub').hidden = false; document.body.classList.remove('menu');
       $('tabHub').innerHTML = '<h2 class="sec">' + esc(x.l) + '</h2><div class="box hubcard"><p>This part hasn\'t moved to AMA OS yet, so it still lives in the hub. Nothing is lost: use it in the hub as normal.</p><a class="btn" href="' + HUB_URL + (x.h || '') + '" target="_blank" rel="noopener">Open ' + esc(x.l) + ' in the hub</a></div>';
       navBuild(); window.scrollTo(0, 0); osPlaceSave();
     }
@@ -1325,6 +1327,41 @@
       this.setAttribute('aria-pressed', String(show)); this.setAttribute('aria-label', show ? 'Hide PIN' : 'Show PIN'); p.focus(); };
     featApply();
     /* Connections (owners): AMA OS's own EFC and GHL keys. Saved privately, never shown again. */
+    /* 29 Dec 2026 (Tate: "put new things under Testing, easier to find"): Mark's and Tate's checks, one screen */
+    function loadChecks() {
+      var el = $('tabDevChk'); el.innerHTML = '<h2>Checks</h2><p class="note">Tools for Mark and Tate while things move off the hub. Each says what it does; none of them sends anything to families or staff.</p>';
+        /* 29 Dec 2026 (Tate): read only, what each school's EFC sells, for exact payment links on the joining form */
+          el.insertAdjacentHTML('beforeend', '<div class="box" id="efcPk"><h3>EFC packages (read only)</h3><p class="note">What each school\u2019s EFC sells, whether AMA OS\u2019s EFC keys may read it, and whether the packages the recommendation page links to are real. Creates and sends nothing.</p><button class="btn" type="button" id="efcPkGo" style="width:auto;padding:9px 18px">Check packages</button><div id="efcPkOut" style="margin-top:10px"></div></div>');
+          $('efcPkGo').onclick = function () {
+            var b = $('efcPkGo'), o = $('efcPkOut'); b.disabled = true; o.innerHTML = '<p class="note">Asking EFC\u2026</p>';
+            api('amaos-conn', { act: 'efcpkgs' }).then(function (r) {
+              b.disabled = false; if (!r || !r.ok) { o.innerHTML = '<p class="msg err">' + esc((r && r.error) || 'Couldn\u2019t check.') + '</p>'; return; }
+              var money = function (v) { return v === null || v === undefined || v === '' ? '' : (typeof v === 'number' ? '$' + v.toFixed(2) : esc(String(v))); };
+              o.innerHTML = '<p class="note">The recommendation page has ' + r.pageCombos + ' package links outside Marrickville.</p>' + r.schools.map(function (x) {
+                if (!x.ok) return '<h4 style="margin:12px 0 4px">' + esc(x.school) + '</h4><p class="note"><span style="color:var(--err)">Can\u2019t read packages</span> (' + esc(String(x.code)) + '): ' + esc(x.error) + '</p>';
+                return '<details style="margin:10px 0"><summary><b>' + esc(x.school) + '</b>: ' + x.count + ' packages' + (x.school === 'Marrickville' ? '' : ', page links found ' + x.pageFound + ' of ' + r.pageCombos + (x.pageMissing.length ? ' (missing: ' + esc(x.pageMissing.slice(0, 12).join('  ')) + (x.pageMissing.length > 12 ? ' \u2026' : '') + ')' : '')) + '</summary>' +
+                  '<table class="tbl" style="margin-top:6px;font-size:13px"><tr><th>Package</th><th>Type</th><th>Sign-up fee</th><th>Billing</th></tr>' + x.packages.map(function (p) {
+                    var sb = p.sub ? Object.keys(p.sub).map(function (k) { return esc(k) + ' ' + (/amount/i.test(k) ? money(p.sub[k]) : esc(String(p.sub[k]))); }).join(', ') : 'none';
+                    return '<tr><td>' + esc(p.name || p.id) + '<div class="note" style="font-size:11px">' + esc(p.id) + '</div></td><td>' + esc(p.type) + '</td><td>' + (p.fee === null ? 'none' : money(p.fee)) + '</td><td>' + sb + '</td></tr>'; }).join('') + '</table></details>';
+              }).join('');
+            });
+          };
+        
+          /* 27 Dec 2026 (Tate): copy the hub's live code into the repo's backup (read only) */
+            el.insertAdjacentHTML('beforeend', '<div class="box"><h3>Copy the hub\u2019s code</h3>' +
+              '<p class="note">Reads the hub\u2019s live code with this Google sign-in and saves it as the backup the \u201cHub backup\u201d workflow commits. Changes nothing in the hub.</p>' +
+              '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0"><input id="hcId" placeholder="Script ID (only the first time)" style="flex:2;min-width:200px"><input id="hcVer" placeholder="Version, e.g. v593" style="flex:1;min-width:120px">' +
+              '<button class="btn" type="button" id="hcGo" style="width:auto;padding:9px 18px">Copy code</button></div><div id="hcOut" class="note"></div></div>');
+            $('hcGo').onclick = function () {
+              var btn = $('hcGo'), out = $('hcOut'); btn.disabled = true; out.textContent = 'Reading the hub\u2019s code\u2026';
+              api('amaos-conn', { act: 'hubcode', script: $('hcId').value.trim(), version: $('hcVer').value.trim() }).then(function (x) {
+                btn.disabled = false;
+                if (x && x.ok) { out.innerHTML = '<span style="color:var(--ok)">Saved ' + esc(x.version) + '</span> (through ' + esc(x.how) + '): ' + (x.files || []).map(function (f) { return esc(f.name) + ' ' + Number(f.chars).toLocaleString('en-AU') + ' characters'; }).join(', ') + '. Now run the \u201cHub backup\u201d workflow, or ask Claude to.'; $('hcId').value = ''; return; }
+                out.innerHTML = '<span style="color:var(--err)">' + esc((x && x.error) || 'Couldn\u2019t copy.') + '</span>' + (x && x.help ? '<ol style="margin:6px 0 0 18px;padding:0">' + x.help.map(function (h) { return '<li>' + esc(h) + '</li>'; }).join('') + '</ol>' : '');
+              });
+            };
+          
+    }
     function loadConns() {
       var el = $('tabConn'); el.innerHTML = '<h2 class="sec">Connections</h2><p class="note">Loading…</p>';
       api('amaos-conn', { act: 'list' }).then(function (j) {
@@ -1349,42 +1386,9 @@
             '<p class="note">AMA OS uses <b>' + esc(r.box) + '</b>\u2019s Google Sheets, Drive and Calendar for the jobs moving off the hub (the hub\u2019s spreadsheet, signed forms and photos in Drive, the trial calendars). Google sign-in, pressed once. AMA OS never sees the password.</p>' +
             (r.connected ? '<p class="note" style="margin:6px 0">Connected by ' + esc(r.by) + ', ' + esc(when(r.at)) + '.</p><ul class="note" style="margin:0 0 8px 18px;padding:0">' + (r.checks || []).map(function (c) { return '<li>' + esc(c.name) + ': ' + (c.ok ? '<span style="color:var(--ok)">working</span>' : '<span style="color:var(--err)">' + esc(c.error || 'not working') + '</span>') + '</li>'; }).join('') + '</ul>' : '<p class="note" style="margin:6px 0"><b>Not connected yet.</b></p>') +
             (can ? '<button class="btn" type="button" id="ggGo" style="width:auto;padding:9px 18px">' + (r.connected ? 'Connect Google again' : 'Connect Google') + '</button> <span class="note" id="ggErr"></span><p class="note" style="margin-top:8px">Sign in as ' + esc(r.box) + ' and tick every box Google shows.</p>' : '<p class="note">Mark connects this.</p>');
-          /* 27 Dec 2026 (Tate): copy the hub's live code into the repo's backup (read only) */
-          if (can && r.connected) {
-            gg.insertAdjacentHTML('beforeend', '<div style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px"><h3 style="margin:0 0 4px">Copy the hub\u2019s code</h3>' +
-              '<p class="note">Reads the hub\u2019s live code with this Google sign-in and saves it as the backup the \u201cHub backup\u201d workflow commits. Changes nothing in the hub.</p>' +
-              '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0"><input id="hcId" placeholder="Script ID (only the first time)" style="flex:2;min-width:200px"><input id="hcVer" placeholder="Version, e.g. v593" style="flex:1;min-width:120px">' +
-              '<button class="btn" type="button" id="hcGo" style="width:auto;padding:9px 18px">Copy code</button></div><div id="hcOut" class="note"></div></div>');
-            $('hcGo').onclick = function () {
-              var btn = $('hcGo'), out = $('hcOut'); btn.disabled = true; out.textContent = 'Reading the hub\u2019s code\u2026';
-              api('amaos-conn', { act: 'hubcode', script: $('hcId').value.trim(), version: $('hcVer').value.trim() }).then(function (x) {
-                btn.disabled = false;
-                if (x && x.ok) { out.innerHTML = '<span style="color:var(--ok)">Saved ' + esc(x.version) + '</span> (through ' + esc(x.how) + '): ' + (x.files || []).map(function (f) { return esc(f.name) + ' ' + Number(f.chars).toLocaleString('en-AU') + ' characters'; }).join(', ') + '. Now run the \u201cHub backup\u201d workflow, or ask Claude to.'; $('hcId').value = ''; return; }
-                out.innerHTML = '<span style="color:var(--err)">' + esc((x && x.error) || 'Couldn\u2019t copy.') + '</span>' + (x && x.help ? '<ol style="margin:6px 0 0 18px;padding:0">' + x.help.map(function (h) { return '<li>' + esc(h) + '</li>'; }).join('') + '</ol>' : '');
-              });
-            };
-          }
           var b = $('ggGo'); if (b) b.onclick = function () { b.disabled = true; api('amaos-conn', { act: 'googleconnect' }).then(function (x) { if (x && x.ok && x.url) location.href = x.url; else { b.disabled = false; $('ggErr').textContent = (x && x.error) || 'Couldn\u2019t start.'; } }); };
         };
         api('amaos-conn', { act: 'google' }).then(ggDraw);
-        /* 29 Dec 2026 (Tate): read only, what each school's EFC sells, for exact payment links on the joining form */
-        if (/^(mark|tate)/.test(String((ME && ME.first) || (DJ && DJ.me && DJ.me.first) || '').toLowerCase())) {
-          el.insertAdjacentHTML('beforeend', '<div class="box" id="efcPk"><h3>EFC packages (read only)</h3><p class="note">What each school\u2019s EFC sells, whether AMA OS\u2019s EFC keys may read it, and whether the packages the recommendation page links to are real. Creates and sends nothing.</p><button class="btn" type="button" id="efcPkGo" style="width:auto;padding:9px 18px">Check packages</button><div id="efcPkOut" style="margin-top:10px"></div></div>');
-          $('efcPkGo').onclick = function () {
-            var b = $('efcPkGo'), o = $('efcPkOut'); b.disabled = true; o.innerHTML = '<p class="note">Asking EFC\u2026</p>';
-            api('amaos-conn', { act: 'efcpkgs' }).then(function (r) {
-              b.disabled = false; if (!r || !r.ok) { o.innerHTML = '<p class="msg err">' + esc((r && r.error) || 'Couldn\u2019t check.') + '</p>'; return; }
-              var money = function (v) { return v === null || v === undefined || v === '' ? '' : (typeof v === 'number' ? '$' + v.toFixed(2) : esc(String(v))); };
-              o.innerHTML = '<p class="note">The recommendation page has ' + r.pageCombos + ' package links outside Marrickville.</p>' + r.schools.map(function (x) {
-                if (!x.ok) return '<h4 style="margin:12px 0 4px">' + esc(x.school) + '</h4><p class="note"><span style="color:var(--err)">Can\u2019t read packages</span> (' + esc(String(x.code)) + '): ' + esc(x.error) + '</p>';
-                return '<details style="margin:10px 0"><summary><b>' + esc(x.school) + '</b>: ' + x.count + ' packages' + (x.school === 'Marrickville' ? '' : ', page links found ' + x.pageFound + ' of ' + r.pageCombos + (x.pageMissing.length ? ' (missing: ' + esc(x.pageMissing.slice(0, 12).join('  ')) + (x.pageMissing.length > 12 ? ' \u2026' : '') + ')' : '')) + '</summary>' +
-                  '<table class="tbl" style="margin-top:6px;font-size:13px"><tr><th>Package</th><th>Type</th><th>Sign-up fee</th><th>Billing</th></tr>' + x.packages.map(function (p) {
-                    var sb = p.sub ? Object.keys(p.sub).map(function (k) { return esc(k) + ' ' + (/amount/i.test(k) ? money(p.sub[k]) : esc(String(p.sub[k]))); }).join(', ') : 'none';
-                    return '<tr><td>' + esc(p.name || p.id) + '<div class="note" style="font-size:11px">' + esc(p.id) + '</div></td><td>' + esc(p.type) + '</td><td>' + (p.fee === null ? 'none' : money(p.fee)) + '</td><td>' + sb + '</td></tr>'; }).join('') + '</table></details>';
-              }).join('');
-            });
-          };
-        }
         /* 18 Dec 2026 (Tate): the "is an admin clocked in at Marrickville?" link for GHL workflows (Deputy and Matside) */
         el.insertAdjacentHTML('beforeend', '<div class="box" id="admOn"><h3>Is an admin clocked in? (link for GHL)</h3><p class="note">Loading…</p></div>');
         var ad = $('admOn'), adDraw = function (r) { if (!r || !r.ok) { ad.querySelector('.note').textContent = (r && r.error) || 'Only owners can see this.'; return; }
