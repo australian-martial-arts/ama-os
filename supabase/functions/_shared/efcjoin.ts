@@ -109,7 +109,7 @@ export async function joinLink(cid: string, cf: Row, fam: { first: string; last:
   const school = SCHOOLS.includes(fam.location) ? fam.location : SCHOOLS.find((x) => x === s(cf[JF.recLocation])) ?? "";
   const later = s(((await sql`select data from ama_os.cache where key = ${"later_start:" + cid}`.catch(() => []))[0]?.data as Row | undefined)?.day);
   const t = termsOf(cf, await packages(), new Date(), school, later);
-  if (!t.ok) return { skip: t.why };
+  if (!t.ok) { if (!preview) await sql`insert into ama_os.audit (actor, action, detail) values ('AMA OS (joining form)', 'joinefclink', ${sql.json({ cid, school, mode, result: "skipped", error: t.why } as never)})`.catch(() => {}); return { skip: t.why }; }
   if (preview) return { skip: "preview", terms: t.body, note: noteOf(cf, t, fam.names ?? [fam.student], school, new Date()) };
   const log = async (result: string, extra: Row) => { await sql`insert into ama_os.audit (actor, action, detail) values ('AMA OS (joining form)', 'joinefclink', ${sql.json({ cid, school, mode, result, terms: t.body, ...extra } as never)})`.catch(() => {}); };
   try {
@@ -122,4 +122,21 @@ export async function joinLink(cid: string, cf: Row, fam: { first: string; last:
     await log("ok", { member: m.id, created: m.created, expires: s((r.body ?? {}).expiresAt), note });
     return { link: url, terms: t.body };
   } catch (e) { const msg = String((e as Error).message ?? e).slice(0, 240); await log("failed", { error: msg }); return { fail: msg }; }
+}
+
+/** Mark/Tate check: replay a submitted joining form through the link step without making anything (why it was or wasn't made). */
+export async function joinExplain(cid0: string) {
+  const row = (cid0 ? await sql`select cid, data, at from ama_os.joins where cid = ${cid0} order by at desc limit 1` : await sql`select cid, data, at from ama_os.joins where result like 'ok%' order by at desc limit 1`)[0];
+  if (!row) return { ok: false, error: "No joining form found." };
+  const cid = s(row.cid), v = row.data as Row;
+  const { key } = await import("./keys.ts");
+  const r = await fetch("https://services.leadconnectorhq.com/contacts/" + cid, { headers: { Authorization: "Bearer " + (await key("GHL_TOKEN")), Version: "2021-07-28", Accept: "application/json" }, signal: AbortSignal.timeout(15000) });
+  const j = await r.json().catch(() => ({})) as Row; const c = (j.contact ?? j) as Row;
+  const cf: Row = {}; for (const x of (c.customFields ?? []) as Row[]) cf[s(x.id)] = x.value ?? x.field_value;
+  const names = ((v.names ?? []) as string[]).slice(0, Number(v.count) || 1);
+  const fam = { first: s(v.first_name), last: s(v.last_name), phone: s(v.phone), email: s(v.email), student: names[0] ?? "", dob: s(((v.dobs ?? []) as string[])[0]), location: s(v.location), names };
+  const L = await joinLink(cid, cf, fam, true);
+  const pick = (id: string) => s(cf[id]);
+  return { ok: true, cid, submitted: row.at, mode: await joinMode(), result: L,
+    saw: { combo: pick(JF.combo), weekly: pick(JF.weekly), dueToday: pick(JF.dueToday), promotion: pick(JF.promotion), manual: pick(JF.manual), students: JF.pkg.map((id, i) => pick(id) + " " + pick(JF.rate[i])).filter((x) => x.trim()) } };
 }
