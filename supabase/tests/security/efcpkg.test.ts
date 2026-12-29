@@ -81,3 +81,12 @@ Deno.test("joining form link: the later start saved with the recommendation (ls)
   const a = termsOf({ [JF.combo]: "W", [JF.weekly]: "35", [JF.dueToday]: "240", [JF.promotion]: "None", [JF.params]: "loc=Sydenham&w=35.00&u=240.00&m=&f=205.00&ls=2027-02-02" }, PK, today, "Sydenham");
   assertEquals(a.ok && [a.body.signUpFee, a.body.firstPaymentDate, a.later], [205, "2027-02-02", "2027-02-02"]);
 });
+
+Deno.test("the EFC note: a special-rate child is never the one marked with the family discount", () => {
+  const cf = { [JF.combo]: "G,K,K", [JF.weekly]: "126.25", [JF.dueToday]: "420", [JF.promotion]: "None", [JF.params]: "loc=Concord&f=420.00",
+    [JF.pkg[0]]: "Kickstarter", [JF.rate[0]]: "44.25", [JF.pkg[1]]: "Kickstarter Special Rate", [JF.rate[1]]: "20.00", [JF.pkg[2]]: "Gold", [JF.rate[2]]: "65.00" };
+  const PK3 = { ...PK, "G,K,K": "66666666-6666-6666-6666-666666666666" };
+  const t = termsOf(cf, PK3, today, "Concord"); if (!t.ok) throw new Error(t.why);
+  const n = noteOf(cf, t, ["Ava", "Leo", "Mia"], "Concord", today);
+  if (!n.includes("- Ava: Kickstarter, $44.25/week (25% family discount, normally $59.00)") || /Leo[^\n]*family discount/.test(n)) throw new Error(n);
+});

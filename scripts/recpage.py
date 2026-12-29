@@ -72,6 +72,7 @@ boot = r'''<div id="amaOsWait">Loading…</div>
     // 29 Dec 2026 (Tate): the uniform and joining fees on their own (the page's own figures, promotion and special rate applied), so the
     // family's EFC link charges them as the sign-up fee and the first week as its own payment ("due today" can be out of step with weekly)
     try { if (typeof state !== 'undefined' && state && state.codes && typeof TIERS !== 'undefined') { var fees = state.codes.reduce(function (s, c) { return s + (TIERS[c] ? Number(TIERS[c].uniform || 0) + Number(TIERS[c].joining || 0) : 0); }, 0);
+      fees = Math.max(0, fees + (Number(window.SP_FEE_DELTA) || 0)); // a member's special joining or uniform
       if (isFinite(fees) && out.joining_link_params) out.joining_link_params += '&f=' + fees.toFixed(2); } } catch (e) {}
     // and "Start at a later date": the day, so the link's first payment falls on it
     try { var lc = document.getElementById('amaLaterChk'), ld = document.getElementById('amaLaterDate');

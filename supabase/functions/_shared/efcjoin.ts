@@ -66,7 +66,7 @@ export function noteOf(cf: Row, t: { promo: string; weekToday: boolean; later?: 
   const sum = s(cf[JF.summary]), line = (k: string) => (sum.split("\n").find((l) => l.toLowerCase().startsWith(k.toLowerCase())) ?? "").slice(k.length).trim();
   const rows = JF.pkg.map((id, i) => ({ name: s(names[i]) || "Student " + (i + 1), pkg: s(cf[id]), rate: money(cf[JF.rate[i]]) })).filter((r) => r.pkg);
   const disc = Math.max(0, rows.length - 2); // 25% off from the third member, on the cheapest (the page's rule)
-  const off = new Set(rows.map((r, i) => i).sort((a, b) => (rows[a].rate || 0) - (rows[b].rate || 0)).slice(0, disc));
+  const off = new Set(rows.map((r, i) => i).filter((i) => !/special rate/i.test(rows[i].pkg)).sort((a, b) => (rows[a].rate || 0) - (rows[b].rate || 0)).slice(0, disc));
   const special = (s(sum).match(/SPECIAL RATE approved by[^\n]*/) ?? [""])[0].replace(/\s*(MANUAL BILLING - do not use the standard EFC package\.|Payment: the family gets their own EFC link[^\n]*)$/, "").trim();
   const b = t.body, fee = Number(b.signUpFee), wk = Number(b.followingPaymentAmount);
   const out = ["AMA OS: membership breakdown (" + school + ", joining form " + sydDate(today) + ")", ""];
