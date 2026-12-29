@@ -102,5 +102,17 @@ export async function beltList() {
   const counts = await sql`select status, count(*)::int n from ama_os.belt_sync group by 1`;
   const items = await sql`select mid, name, school, programme, belt, efc_belt, status, error, grading_date::text gd, applied_at, applied_by from ama_os.belt_sync
     where status in ('update', 'ahead', 'nobelt', 'noprog', 'error') or (status = 'done' and applied_at > now() - interval '2 days') order by case status when 'update' then 0 when 'error' then 1 when 'nobelt' then 2 when 'ahead' then 3 when 'noprog' then 4 else 5 end, school, name limit 400`;
-  return { ok: true, counts: Object.fromEntries(counts.map((c) => [c.status || "unchecked", c.n])), items };
+  const auto = s((await sql`select value, set_by from ama_os.settings where key = 'efc_belts_auto'`.catch(() => []))[0]?.value) || "off";
+  return { ok: true, auto, counts: Object.fromEntries(counts.map((c) => [c.status || "unchecked", c.n])), items };
+}
+
+/** The timer: check the next students, then, while "keep going" is on (settings efc_belts_auto, pressed by Mark or Tate), update up to
+ *  30 of those marked update. A refusal from EFC (not allowed, 401/403) switches keep going off so it never hammers EFC. */
+export async function beltTick() {
+  const plan = await planTick(40);
+  const on = s((await sql`select value from ama_os.settings where key = 'efc_belts_auto'`.catch(() => []))[0]?.value) === "on";
+  if (!on) return { plan, auto: "off" };
+  const r = await applyBelts("AMA OS (keep going)", [], 30);
+  if (r.out.some((x) => /EFC 40[13]/.test(s(x.error)))) await sql`update ama_os.settings set value = 'off', set_by = 'AMA OS (EFC refused)', set_at = now() where key = 'efc_belts_auto'`;
+  return { plan, auto: "on", done: r.done, failed: r.failed, left: r.left };
 }

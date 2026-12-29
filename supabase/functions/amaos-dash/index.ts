@@ -523,7 +523,7 @@ async function refresh(what: string, school: string) {
     return out;
   }
   if (what === "ghlcallread") return await (await import("../_shared/ghlcallread.ts")).ghlCallsRead(); // 21 Dec 2026 (Tate): finished calls marked read in GHL
-  if (what === "beltplan") return await (await import("../_shared/efcbelts.ts")).planTick(); // 29 Dec 2026 (Tate): Toolkit belts against EFC (read only)
+  if (what === "beltplan") return await (await import("../_shared/efcbelts.ts")).beltTick(); // 29 Dec 2026 (Tate): Toolkit belts against EFC (read only)
   if (what === "efcverify") return await (await import("../_shared/efcverify.ts")).verifyTick(); // 29 Dec 2026 (Tate): holds and cancellations, does EFC match
   if (what === "joinenrol") return await (await import("../_shared/efcenrol.ts")).enrolTick(); // 29 Dec 2026 (Tate): enrol each child once the family has paid
   if (what === "xmassms") return await (await import("../_shared/xmashours.ts")).xmasTick(); // 21 Dec 2026 (Tate): Christmas closed-day text, 10am Sydney
