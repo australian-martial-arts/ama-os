@@ -47,7 +47,7 @@ export async function planTick(limit = 40) {
     on conflict (mid, programme) do update set name = excluded.name, school = excluded.school, belt = excluded.belt, grading_date = excluded.grading_date, passed_at = excluded.passed_at,
       status = case when ama_os.belt_sync.belt is distinct from excluded.belt then '' else ama_os.belt_sync.status end,
       checked_at = case when ama_os.belt_sync.belt is distinct from excluded.belt then null else ama_os.belt_sync.checked_at end`;
-  const due = await sql`select mid, programme, school, belt, applied_at from ama_os.belt_sync where status not in ('done') and (checked_at is null or checked_at < now() - interval '6 hours') order by checked_at nulls first, grading_date desc limit ${limit}`;
+  const due = await sql`select mid, programme, school, belt, applied_at from ama_os.belt_sync where status not in ('done') and (checked_at is null or checked_at < now() - interval '6 hours' or (status in ('noprog', 'nobelt', 'error') and checked_at < now() - interval '20 minutes')) order by checked_at nulls first, grading_date desc limit ${limit}`;
   const t0 = Date.now(); let n = 0;
   for (const r of due) {
     if (Date.now() - t0 > 100000) break;
