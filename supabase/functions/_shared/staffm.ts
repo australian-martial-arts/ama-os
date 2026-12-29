@@ -123,6 +123,20 @@ async function setRange(name: string, a1: string, vals: unknown[][]) {
 }
 const nowCell = () => new Intl.DateTimeFormat("sv-SE", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }).format(new Date()); // "2026-12-29 14:03:00": Sheets reads it as a date in any locale
 
+// ---------- 29 Dec 2026 (Tate: "add file upload for staff, make it so I can edit"): files on a staff file, in a private bucket ----------
+const BUCKET = "amaos-staff", MAX_FILE = 8 * 1024 * 1024;
+const OK_MIME = ["application/pdf", "image/jpeg", "image/png", "image/heic", "image/webp", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "text/plain"];
+async function store(path: string, init: RequestInit) {
+  const url = Deno.env.get("SUPABASE_URL") ?? "", key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  return await fetch(url + "/storage/v1" + path, { ...init, headers: { apikey: key, Authorization: "Bearer " + key, ...(init.headers ?? {}) } });
+}
+let bucketOk = false;
+async function filesOf(sid: number) {
+  const r = await sql`select id, rid, name, mime, size, by, at::text as at from ama_os.staff_files where sid = ${sid} and archived_at is null order by at desc`;
+  return r.map((x) => ({ id: Number(x.id), rid: s(x.rid), name: s(x.name), mime: s(x.mime), size: Number(x.size), by: s(x.by), at: s(x.at).slice(0, 10) }));
+}
+export function fileName(v: unknown) { return s(v).replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 120) || "file"; }
+
 /** The hub's staff_ answer for kind "staff", or null to let the hub answer (lateness heads-up actions). */
 export async function staffApi(who: { name: string; first: string }, b: Row): Promise<Row | null> {
   const act = s(b.act) || "list";
@@ -157,7 +171,7 @@ export async function staffApi(who: { name: string; first: string }, b: Row): Pr
     const recs = recs0.reverse(), pr = P[id], r = R[String(id)] ?? {} as Partial<Rel>, n = r.late30 ?? 0;
     const sentRec = recs.find((x) => /^Lateness heads-up text sent/.test(x.title));
     const late = n < LATE_MIN ? { due: false, n, min: LATE_MIN, on: false, full } : { due: true, n, min: LATE_MIN, text: lateText(person.name.split(" ")[0], { late30: n, ts: r.lateTs ?? [] }, pr?.mgrName ? pr.mgrName.split(" ")[0] : ""), sent: sentRec?.at ?? "", on: false, full, mobile: !!ct.mobile };
-    return { ok: true, full, score: await score(id, r), acts: null, late, p: card(person, R, recs), prof: { start: pr?.start || ct.start, wwcc: pr?.wwcc ?? "", fa: pr?.fa ?? "", cs: pr?.cs ?? "", notes: full ? pr?.notes ?? "" : "" }, contact: ct, rel: r, recs };
+    return { ok: true, native: true, me: me?.id ?? 0, myName: who.name, files: await filesOf(id), statuses: ["Open", "Closed"], full, score: await score(id, r), acts: null, late, p: card(person, R, recs), prof: { start: pr?.start || ct.start, wwcc: pr?.wwcc ?? "", fa: pr?.fa ?? "", cs: pr?.cs ?? "", notes: full ? pr?.notes ?? "" : "" }, contact: ct, rel: r, recs };
   }
   if (act === "assign" || act === "save") {
     if (!full) return { ok: false, error: "Only management can change this." };
@@ -182,6 +196,45 @@ export async function staffApi(who: { name: string; first: string }, b: Row): Pr
     const rid = "SR" + Date.now().toString(36).toUpperCase();
     await append("Staff records", [rid, nowCell(), id, person.name, type, title, detail, s(b.actions).slice(0, 2000), due, who.name, "Open"]);
     return { ok: true, id: rid };
+  }
+  if (act === "editrec") { // management, or whoever wrote it
+    const r = (await records(id)).find((x) => x.id === s(b.rid)); if (!r) return { ok: false, error: "Not found." };
+    if (!full && r.by !== who.name) return { ok: false, error: "Only management or the person who wrote it can change this." };
+    const type = s(b.type) || r.type; if (!TYPES.includes(type)) return { ok: false, error: "Pick a type." };
+    const title = s(b.title).slice(0, 200), detail = s(b.detail).slice(0, 5000); if (!title && !detail) return { ok: false, error: "Add a few words about it." };
+    const due = /^\d{4}-\d{2}-\d{2}$/.test(s(b.due)) ? "'" + s(b.due) : "", status = ["Open", "Closed"].includes(s(b.status)) ? s(b.status) : r.status;
+    await setRange("Staff records", "E" + r.row + ":I" + r.row, [[type, title, detail, s(b.actions).slice(0, 2000), due]]);
+    await setRange("Staff records", "K" + r.row, [[status]]);
+    await sql`insert into ama_os.audit (actor, action, detail) values (${who.name}, 'staff record edited', ${sql.json({ sid: id, rid: r.id } as never)})`.catch(() => {});
+    return { ok: true };
+  }
+  if (act === "fileadd") {
+    const name = fileName(b.name), mime = s(b.mime).toLowerCase(), b64 = s(b.data).replace(/^data:[^,]*,/, "");
+    if (!OK_MIME.includes(mime)) return { ok: false, error: "That kind of file can't be added. Use a PDF, photo, Word document or text file." };
+    let bytes: Uint8Array; try { bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)); } catch { return { ok: false, error: "The file didn't come through. Try again." }; }
+    if (!bytes.length || bytes.length > MAX_FILE) return { ok: false, error: "Files can be up to 8 MB." };
+    const rid = s(b.rid); if (rid && !(await records(id)).some((x) => x.id === rid)) return { ok: false, error: "That record wasn't found." };
+    if (!bucketOk) { await store("/bucket", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: BUCKET, name: BUCKET, public: false, file_size_limit: MAX_FILE }) }).catch(() => null); bucketOk = true; }
+    const path = id + "/" + Date.now() + "-" + crypto.randomUUID().slice(0, 8) + "-" + name.replace(/[^A-Za-z0-9._-]+/g, "_");
+    const up = await store("/object/" + BUCKET + "/" + path, { method: "POST", headers: { "content-type": mime }, body: bytes as unknown as BodyInit });
+    if (!up.ok) return { ok: false, error: "Couldn't save the file just now. Try again." };
+    const ins = await sql`insert into ama_os.staff_files (sid, rid, name, mime, size, path, by) values (${id}, ${rid}, ${name}, ${mime}, ${bytes.length}, ${path}, ${who.name}) returning id`;
+    await sql`insert into ama_os.audit (actor, action, detail) values (${who.name}, 'staff file added', ${sql.json({ sid: id, rid, name, size: bytes.length } as never)})`.catch(() => {});
+    return { ok: true, id: Number(ins[0].id) };
+  }
+  if (act === "fileurl" || act === "fileremove") {
+    const f = (await sql`select id, path, by, name from ama_os.staff_files where id = ${Number(b.fid) || 0} and sid = ${id} and archived_at is null`)[0];
+    if (!f) return { ok: false, error: "That file wasn't found." };
+    if (act === "fileremove") { // kept in storage and in the table (archived), never deleted
+      if (!full && s(f.by) !== who.name) return { ok: false, error: "Only management or the person who added it can remove it." };
+      await sql`update ama_os.staff_files set archived_at = now(), archived_by = ${who.name} where id = ${f.id}`;
+      await sql`insert into ama_os.audit (actor, action, detail) values (${who.name}, 'staff file removed', ${sql.json({ sid: id, name: f.name } as never)})`.catch(() => {});
+      return { ok: true };
+    }
+    const r = await store("/object/sign/" + BUCKET + "/" + s(f.path), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ expiresIn: 600 }) });
+    const j = await r.json().catch(() => ({})) as Row; if (!j.signedURL) return { ok: false, error: "Couldn't open the file just now." };
+    await sql`insert into ama_os.audit (actor, action, detail) values (${who.name}, 'staff file opened', ${sql.json({ sid: id, name: f.name } as never)})`.catch(() => {});
+    return { ok: true, url: (Deno.env.get("SUPABASE_URL") ?? "") + "/storage/v1" + s(j.signedURL) };
   }
   if (act === "closerec") {
     const r = (await records(id)).find((x) => x.id === s(b.rid)); if (!r) return { ok: false, error: "Not found." };

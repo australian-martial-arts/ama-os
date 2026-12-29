@@ -1855,7 +1855,7 @@ try {
   }
   var HELP={'One-on-one':'Wins · commitments from last month · performance (scorecard) · challenges · action plan with dates','Feedback':'What you saw, the standard, the value it links to, and your belief they can meet it','Verbal warning (VCE)':'Vision: why their role matters. Commitment: what you will do for them and what they will do. Execution: exactly what changes, how it is measured and by when.','PIP':'The measurable steps, the support you will give, weekly check-in day, and the end date (4–6 weeks)','PIP check-in':'Progress against each step this week','Recognition':'What they did, who noticed, and how we celebrated it','Review':'Annual review summary, rating and agreed development plan','Note':'Anything else worth keeping on their file'};
   function smOpen(id){
-    SM.view='p'; SM.id=id; var m=E('smMain'); m.innerHTML='<p class="ao-m">Loading…</p>';
+    SM.view='p'; SM.edit=''; SM.id=id; var m=E('smMain'); m.innerHTML='<p class="ao-m">Loading…</p>';
     post({kind:'staff',act:'get',id:id}).then(function(r){ SM.p=r; smP(); });
   }
   function smP(){
@@ -1895,8 +1895,40 @@ try {
     h+='</div>';
     h+='<div class="ao-card" style="margin-top:14px"><h3>Add to their file</h3><div class="ao-f"><label>Type<select id="smT">'+types.map(function(t){ return '<option>'+esc(t)+'</option>'; }).join('')+'</select></label><label>Title<input id="smTi" placeholder="For example: November one-on-one"></label><label>Follow up by<input id="smDue" type="date"></label></div><p class="ao-m" id="smHelp">'+esc(HELP[types[0]]||'')+'</p><div class="ao-f"><label>What happened<textarea id="smDe"></textarea></label><label>Agreed actions<textarea id="smAc"></textarea></label></div><button class="ao-b ok" data-sm="add">Save to file</button><div class="ao-err" id="smRE"></div></div>';
     var recs=r.recs||[];
-    h+='<div class="ao-card" style="margin-top:14px"><h3>File <small>'+recs.length+' record'+(recs.length===1?'':'s')+'</small></h3>'+(recs.length?recs.map(function(x){ var cls=/warning|PIP/.test(x.type)?'r':x.type==='Recognition'?'g':''; return '<div class="ao-rec"><div class="ao-rt"><span class="ao-pill '+cls+'">'+esc(x.type)+'</span> '+esc(x.title)+' <span class="ao-m">· '+esc(nice(x.at))+' · '+esc(x.by)+'</span></div>'+(x.detail?'<div style="white-space:pre-wrap">'+esc(x.detail)+'</div>':'')+(x.actions?'<div class="ao-m" style="white-space:pre-wrap">Actions: '+esc(x.actions)+'</div>':'')+(x.due?'<div class="ao-m">Follow up by '+esc(nice(x.due))+'</div>':'')+(x.status!=='Closed'&&/PIP|warning|Feedback/.test(x.type)?'<button class="ao-b" style="margin-top:6px" data-sm="closerec" data-rid="'+esc(x.id)+'">Mark resolved</button>':(x.status==='Closed'?'<span class="ao-pill g">Resolved</span>':''))+'</div>'; }).join(''):'<p class="ao-empty">Nothing on file yet.</p>')+'</div>';
+    if(r.native) h+=smFiles(r,recs);
+    h+='<div class="ao-card" style="margin-top:14px"><h3>File <small>'+recs.length+' record'+(recs.length===1?'':'s')+'</small></h3>'+(recs.length?recs.map(function(x){ var cls=/warning|PIP/.test(x.type)?'r':x.type==='Recognition'?'g':''; return '<div class="ao-rec"><div class="ao-rt"><span class="ao-pill '+cls+'">'+esc(x.type)+'</span> '+esc(x.title)+' <span class="ao-m">· '+esc(nice(x.at))+' · '+esc(x.by)+'</span></div>'+(x.detail?'<div style="white-space:pre-wrap">'+esc(x.detail)+'</div>':'')+(x.actions?'<div class="ao-m" style="white-space:pre-wrap">Actions: '+esc(x.actions)+'</div>':'')+(x.due?'<div class="ao-m">Follow up by '+esc(nice(x.due))+'</div>':'')+(x.status!=='Closed'&&/PIP|warning|Feedback/.test(x.type)?'<button class="ao-b" style="margin-top:6px" data-sm="closerec" data-rid="'+esc(x.id)+'">Mark resolved</button>':(x.status==='Closed'?'<span class="ao-pill g">Resolved</span>':''))+smRecExtra(r,x)+'</div>'; }).join(''):'<p class="ao-empty">Nothing on file yet.</p>')+'</div>';
     m.innerHTML=h;
+  }
+  /* 29 Dec 2026 (Tate): edit a record and keep files on a staff file. Only when AMA OS answers (r.native); the hub's own screen is unchanged. */
+  function smFsize(n){ return n>=1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB'; }
+  function smFileRow(r,f){ var mine=r.full||f.by===r.myName; return '<div class="ao-row" style="gap:8px"><span><a href="#" data-sm="fileopen" data-fid="'+f.id+'">'+esc(f.name)+'</a> <span class="ao-m">· '+smFsize(f.size)+' · '+esc(nice(f.at))+' · '+esc(f.by)+'</span></span>'+(mine?'<button class="ao-b" data-sm="filerm" data-fid="'+f.id+'">Remove</button>':'')+'</div>'; }
+  function smRecExtra(r,x){
+    if(!r.native) return '';
+    var fs=(r.files||[]).filter(function(f){ return f.rid===x.id; }), mine=r.full||x.by===r.myName;
+    if(SM.edit===x.id){ var types=(SM.d&&SM.d.types)||Object.keys(HELP);
+      return '<div class="ao-card" style="margin-top:8px"><div class="ao-f"><label>Type<select id="smEt">'+types.map(function(t){ return '<option'+(t===x.type?' selected':'')+'>'+esc(t)+'</option>'; }).join('')+'</select></label><label>Title<input id="smEti" value="'+esc(x.title)+'"></label><label>Follow up by<input id="smEdue" type="date" value="'+esc(x.due)+'"></label><label>Status<select id="smEst"><option'+(x.status!=='Closed'?' selected':'')+'>Open</option><option'+(x.status==='Closed'?' selected':'')+'>Closed</option></select></label></div>'
+        +'<div class="ao-f"><label>What happened<textarea id="smEde">'+esc(x.detail)+'</textarea></label><label>Agreed actions<textarea id="smEac">'+esc(x.actions)+'</textarea></label></div>'
+        +'<button class="ao-b ok" data-sm="editsave" data-rid="'+esc(x.id)+'">Save changes</button> <button class="ao-b" data-sm="editcancel">Cancel</button><div class="ao-err" id="smEE"></div></div>';
+    }
+    return (fs.length?'<div style="margin-top:6px">'+fs.map(function(f){ return smFileRow(r,f); }).join('')+'</div>':'')
+      +'<div style="margin-top:6px;display:flex;gap:6px">'+(mine?'<button class="ao-b" data-sm="editrec" data-rid="'+esc(x.id)+'">Edit</button>':'')+'<button class="ao-b" data-sm="fileadd" data-rid="'+esc(x.id)+'">Attach file</button></div>';
+  }
+  function smFiles(r,recs){
+    var fs=(r.files||[]).filter(function(f){ return !f.rid; });
+    return '<div class="ao-card" style="margin-top:14px"><h3>Documents <small>'+fs.length+' file'+(fs.length===1?'':'s')+'</small></h3>'
+      +'<p class="ao-m">Contracts, certificates, WWCC, first aid, signed policies. PDF, photo, Word or text, up to 8 MB. Only the people who can see this profile can open them.</p>'
+      +(fs.length?fs.map(function(f){ return smFileRow(r,f); }).join(''):'<p class="ao-empty">No documents yet.</p>')
+      +'<button class="ao-b ok" style="margin-top:8px" data-sm="fileadd" data-rid="">Upload a document</button><div class="ao-err" id="smFE"></div></div>';
+  }
+  function smUpload(rid){
+    var inp=document.createElement('input'); inp.type='file'; inp.accept='.pdf,.jpg,.jpeg,.png,.heic,.webp,.doc,.docx,.txt';
+    inp.onchange=function(){ var f=inp.files&&inp.files[0]; if(!f) return; var er=E('smFE');
+      if(f.size>8*1048576){ alert('Files can be up to 8 MB.'); return; }
+      var ext=(f.name.split('.').pop()||'').toLowerCase(), MT={pdf:'application/pdf',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',heic:'image/heic',webp:'image/webp',doc:'application/msword',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',txt:'text/plain'};
+      var rd=new FileReader(); toast('Uploading '+f.name+'…');
+      rd.onload=function(){ post({kind:'staff',act:'fileadd',id:SM.id,rid:rid,name:f.name,mime:MT[ext]||f.type,data:String(rd.result)}).then(function(x){ if(x&&x.ok){ toast('Added.'); smOpen(SM.id); } else { var m=(x&&x.error)||'Could not upload.'; if(er) er.textContent=m; alert(m); } }); };
+      rd.readAsDataURL(f); };
+    inp.click();
   }
   function v(id){ var e=E(id); return e?e.value:''; }
   function smClick(e){
@@ -1910,6 +1942,12 @@ try {
     if(k==='add'){ t.setAttribute('disabled',''); post({kind:'staff',act:'addrec',id:SM.id,type:v('smT'),title:v('smTi'),detail:v('smDe'),actions:v('smAc'),due:v('smDue')}).then(function(r){ t.removeAttribute('disabled'); if(r&&r.ok){ toast('Saved to their file.'); smOpen(SM.id); } else E('smRE').textContent=(r&&r.error)||'Not saved.'; }); return; }
     if(k==='latehu'){ if(!confirm('Send this lateness heads-up text now?')) return; t.setAttribute('disabled',''); post({kind:'staff',act:'latehu',id:SM.id}).then(function(r){ t.removeAttribute('disabled'); if(r&&r.ok){ toast('Heads-up text sent.'); smOpen(SM.id); } else E('smLE').textContent=(r&&r.error)||'Not sent.'; }); return; }
     if(k==='latehuauto'){ var on=t.checked; post({kind:'staff',act:'latehuauto',on:on}).then(function(r){ if(r&&r.ok) toast(on?'Automatic heads-up texts are on.':'Automatic heads-up texts are off.'); else { t.checked=!on; E('smLE').textContent=(r&&r.error)||'Not changed.'; } }); return; }
+    if(k==='editrec'){ SM.edit=t.getAttribute('data-rid'); smP(); return; }
+    if(k==='editcancel'){ SM.edit=''; smP(); return; }
+    if(k==='editsave'){ t.setAttribute('disabled',''); post({kind:'staff',act:'editrec',id:SM.id,rid:t.getAttribute('data-rid'),type:v('smEt'),title:v('smEti'),detail:v('smEde'),actions:v('smEac'),due:v('smEdue'),status:v('smEst')}).then(function(r){ t.removeAttribute('disabled'); if(r&&r.ok){ SM.edit=''; toast('Saved.'); smOpen(SM.id); } else { var x=E('smEE'); if(x) x.textContent=(r&&r.error)||'Could not save.'; } }); return; }
+    if(k==='fileadd'){ smUpload(t.getAttribute('data-rid')||''); return; }
+    if(k==='fileopen'){ e.preventDefault(); var w=window.open('','_blank'); post({kind:'staff',act:'fileurl',id:SM.id,fid:+t.getAttribute('data-fid')}).then(function(r){ if(r&&r.ok&&r.url){ if(w) w.location=r.url; else location.href=r.url; } else { if(w) w.close(); alert((r&&r.error)||'Could not open.'); } }); return; }
+    if(k==='filerm'){ if(!confirm('Remove this file from their profile? It is kept in the archive.')) return; t.setAttribute('disabled',''); post({kind:'staff',act:'fileremove',id:SM.id,fid:+t.getAttribute('data-fid')}).then(function(r){ if(r&&r.ok){ toast('Removed.'); smOpen(SM.id); } else { t.removeAttribute('disabled'); alert((r&&r.error)||'Could not remove.'); } }); return; }
     if(k==='closerec'){ t.setAttribute('disabled',''); post({kind:'staff',act:'closerec',id:SM.id,rid:t.getAttribute('data-rid')}).then(function(){ smOpen(SM.id); }); return; }
   }
   function smChange(e){

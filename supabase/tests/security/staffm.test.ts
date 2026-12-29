@@ -22,3 +22,7 @@ Deno.test("staff management: late and missed clock-ons, managers skipped", () =>
   const r = relFrom(ro, ts, [], names, now);
   assertEquals([r["5"].shifts, r["5"].late30, r["5"].none30, r["6"]], [2, 1, 1, undefined]);
 });
+Deno.test("staff management: uploaded file names are made safe", async () => {
+  const { fileName } = await import("../../functions/_shared/staffm.ts");
+  assertEquals([fileName("../a/b:c?.pdf"), fileName(""), fileName("WWCC  card.jpg")], [".. a b c .pdf", "file", "WWCC card.jpg"]);
+});
