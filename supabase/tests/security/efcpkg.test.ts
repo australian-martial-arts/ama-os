@@ -68,3 +68,11 @@ Deno.test("the EFC note lists each student, the family discount, the special rat
     "Recommended by: Sarah Smith", "sign-up $210.00, first debit $125.25 on 2026-12-29, then $125.25 a week"]) if (!n.includes(want)) throw new Error("missing: " + want + "\n" + n);
   if (/MANUAL BILLING/.test(n)) throw new Error("manual billing text left in");
 });
+
+Deno.test("joining form link: the fees saved on their own win when 'due today' is out of step (two special rates)", () => {
+  const t = termsOf({ [JF.combo]: "U,K,U", [JF.weekly]: "4310.25", [JF.dueToday]: "4015.25", [JF.promotion]: "None", [JF.params]: "loc=Sydenham&w=4310.25&u=4015.25&m=&f=205.00" }, PK, today, "Sydenham");
+  assertEquals(t.ok, false); // K,U,U isn't in this test's packages
+  const PK2 = { ...PK, "K,U,U": "55555555-5555-5555-5555-555555555555" };
+  const u = termsOf({ [JF.combo]: "U,K,U", [JF.weekly]: "4310.25", [JF.dueToday]: "4015.25", [JF.promotion]: "None", [JF.params]: "loc=Sydenham&w=4310.25&u=4015.25&m=&f=205.00" }, PK2, today, "Sydenham");
+  assertEquals(u.ok && [u.body.signUpFee, u.body.firstPaymentAmount], [205, 4310.25]);
+});

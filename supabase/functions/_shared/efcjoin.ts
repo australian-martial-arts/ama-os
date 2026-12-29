@@ -49,7 +49,9 @@ export function termsOf(cf: Row, pkg: Record<string, string>, today: Date, schoo
   const promo = /^(none|no promotion)?$/i.test(s(cf[JF.promotion])) ? "" : s(cf[JF.promotion]); // the page saves "None" when there is none
   const weekToday = !promo || PROMO_STILL_CHARGES_FIRST_WEEK.includes(key);
   const r2 = (n: number) => Math.round(n * 100) / 100;
-  const signUp = r2(fee - (weekToday ? weekly : 0)); // the first week is its own payment, not part of the sign-up fee
+  // the uniform and joining fees, saved on their own by the recommendation tool (f); older sends: due today less the first week
+  const fees = money(q.get("f"));
+  const signUp = r2(Number.isFinite(fees) && fees >= 0 ? fees : fee - (weekToday ? weekly : 0)); // the first week is its own payment
   if (signUp < 0) return { ok: false as const, why: "due today is less than the first week" };
   // a later start ("Start at a later date" in the recommendation): the first debit falls on that day (a week after it with a promotion)
   const start = /^\d{4}-\d{2}-\d{2}$/.test(later) && later > sydDate(today) ? new Date(later + "T02:00:00Z") : today;
@@ -65,13 +67,13 @@ export function noteOf(cf: Row, t: { promo: string; weekToday: boolean; later?: 
   const disc = Math.max(0, rows.length - 2); // 25% off from the third member, on the cheapest (the page's rule)
   const off = new Set(rows.map((r, i) => i).sort((a, b) => (rows[a].rate || 0) - (rows[b].rate || 0)).slice(0, disc));
   const special = (s(sum).match(/SPECIAL RATE approved by[^\n]*/) ?? [""])[0].replace(/\s*(MANUAL BILLING - do not use the standard EFC package\.|Payment: the family gets their own EFC link[^\n]*)$/, "").trim();
-  const b = t.body, fee = Number(b.signUpFee), wk = Number(b.followingPaymentAmount), due = money(cf[JF.dueToday]);
+  const b = t.body, fee = Number(b.signUpFee), wk = Number(b.followingPaymentAmount);
   const out = ["AMA OS: membership breakdown (" + school + ", joining form " + sydDate(today) + ")", ""];
   out.push("Students:");
   for (const [i, r] of rows.entries()) out.push("- " + r.name + ": " + r.pkg + (Number.isFinite(r.rate) ? ", " + $(r.rate) + "/week" : "") + (off.has(i) && Number.isFinite(r.rate) ? " (25% family discount, normally " + $(r.rate / 0.75) + ")" : "") + (/special rate/i.test(r.pkg) ? " (special rate)" : ""));
   if (!rows.length && line("Members:")) out.push("- " + line("Members:"));
   out.push("", "Family weekly: " + $(wk) + (disc ? " (family discount applied)" : ""));
-  out.push("Due today: " + (Number.isFinite(due) ? $(due) : "?") + " = uniform and joining " + $(fee) + (t.weekToday ? " + first week " + $(wk) + (t.later ? " (the first week is debited on the start day, " + t.later + ")" : "") : " (first week free)"));
+  out.push("Due today: " + $(fee + (t.weekToday ? wk : 0)) + " = uniform and joining " + $(fee) + (t.weekToday ? " + first week " + $(wk) + (t.later ? " (the first week is debited on the start day, " + t.later + ")" : "") : " (first week free)"));
   if (t.later) out.push("Starts later: " + t.later + ". First debit " + s(b.firstPaymentDate) + ".");
   if (t.promo) out.push("Promotion: " + t.promo + " (free uniform, first week free; debits start " + s(b.firstPaymentDate) + ")");
   if (special) out.push("Special rate: " + special.replace(/^SPECIAL RATE /, ""));
