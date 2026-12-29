@@ -9,3 +9,4 @@ create table if not exists ama_os.efc_mail_seen (
   forced boolean not null default false, -- "Mark as unread" pressed
   by text not null default ''
 );
+revoke all on ama_os.efc_mail_seen from public;

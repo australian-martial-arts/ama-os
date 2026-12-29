@@ -22,7 +22,7 @@ const inGmail = (id: string) => box[id].messages.some((m: any) => m.labelIds.inc
 Deno.test({ name: "email read state works as Gmail does", sanitizeOps: false, sanitizeResources: false, fn: async (t) => {
   await db.unsafe(`drop schema if exists ama_os cascade; create schema ama_os; create table ama_os.connections (name text primary key, value text, updated_at timestamptz, updated_by text);
     insert into ama_os.connections (name, value) values ('GMAIL_REFRESH','r'),('GMAIL_CLIENT_ID','c'),('GMAIL_CLIENT_SECRET','s'); create table ama_os.audit (actor text, actor_login text, role text, action text, detail jsonb);`);
-  for (const f of Array.from(Deno.readDirSync(new URL("../../migrations/", import.meta.url))).map((x) => x.name).filter((n) => /^(0059|0116|0211)_/.test(n) || /alter table ama_os\.email_threads/.test(Deno.readTextFileSync(new URL("../../migrations/" + n, import.meta.url)))).sort())
+  for (const f of Array.from(Deno.readDirSync(new URL("../../migrations/", import.meta.url))).map((x) => x.name).filter((n) => /^(0059|0116|0212)_/.test(n) || /alter table ama_os\.email_threads/.test(Deno.readTextFileSync(new URL("../../migrations/" + n, import.meta.url)))).sort())
     for (const q of Deno.readTextFileSync(new URL("../../migrations/" + f, import.meta.url)).replace(/--[^\n]*/g, "").split(/;\s*\n/)) if (/email_threads|efc_mail_seen/.test(q)) await db.unsafe(q);
   const up = (id: string) => W.upsertThread(structuredClone(box[id]));
   await t.step("opening marks it read in Gmail and in the copy at once", async () => {

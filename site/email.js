@@ -240,8 +240,8 @@
     if (S.tagError && !S.tag) h += '<div class="gm-note err">The AI couldn\'t sort these emails just now (' + esc(S.tagError) + '). Labels will appear on the next try.</div>';
     if (S.tag === 'waiting') h += '<div class="gm-note">Emails in the inbox where the last message is theirs' + (pv() ? ', read or not' : '') + ', oldest first' + (C.oldestHours ? ' (the oldest has waited ' + C.oldestHours + ' working hours)' : '') + '. Press Done when it\'s sorted.</div>';
     if (S.q) h += '<div class="gm-note">Results for <b>' + esc(S.q) + '</b></div>';
-    if (S.tag === 'efc') h += '<div class="gm-note">Messages in EFC for each school. Replies go from that school\u2019s EFC email (or its text number) and show in EFC. Read and unread here are AMA OS\u2019s own: EFC keeps its own marks.<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">' +
-      [''].concat(EFCS).map(function (k) { return '<button type="button" class="gm-lb" data-efs="' + k + '" style="cursor:pointer;border:0;' + (E.school === k ? 'background:' + EFCC + ';color:#fff' : '') + '">' + (k || 'All schools') + '</button>'; }).join('') + '</div></div>';
+    if (S.tag === 'efc') h += '<div class="gm-note">Messages in EFC for each school. Replies go from that school\u2019s EFC email (or its text number) and show in EFC. Read, unread and done here are AMA OS\u2019s own: EFC keeps its own marks.<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">' +
+      [''].concat(EFCS, '_done').map(function (k) { return '<button type="button" class="gm-lb" data-efs="' + k + '" style="cursor:pointer;border:0;' + (E.school === k ? 'background:' + EFCC + ';color:#fff' : '') + '">' + (k === '_done' ? 'Done' : k || 'All schools') + '</button>'; }).join('') + '</div></div>';
     if (efcOn() && E.errs.length && (S.tag === 'efc' || R.length !== S.items.length)) h += '<div class="gm-note err">EFC: ' + E.errs.map(function (e) { return esc(e.school) + ': ' + esc(e.error); }).join(' \u00b7 ') + '</div>';
     var nU = splitRead() ? R.filter(function (x) { return x.unread; }).length : -1;
     var secH = function (t, n) { return '<div class="gm-sec">' + t + ' <em>' + n + '</em></div>'; };
@@ -270,7 +270,7 @@
     var al = S.el.querySelector('#emAll'); if (al) al.onchange = function () { if (al.checked) S.items.forEach(function (x) { S.sel[x.id] = 1; }); else S.sel = {}; drawList(); };
     Array.prototype.forEach.call(S.el.querySelectorAll('[data-th]'), function (r) { r.onclick = function (e) { if (e.target.closest('[data-star]') || e.target.closest('.gm-ck') || e.target.closest('[data-hv]')) return; var dr = /^draft:(\d+)$/.exec(r.dataset.th); if (dr) openDraft(+dr[1]); else openThread(r.dataset.th); };
       var t = 0; r.onmouseenter = function () { t = setTimeout(function () { prefetch(r.dataset.th); }, 150); }; r.onmouseleave = function () { clearTimeout(t); }; });
-    Array.prototype.forEach.call(S.el.querySelectorAll('[data-efc]'), function (r) { r.onclick = function (e) { var h = e.target.closest('[data-efm]'), x = h && efcItem(r.dataset.efc); if (x) { efcMark(x, h.dataset.efm === 'unread').then(function () { if (!S.open) drawList(); }); return; } efcOpen(r.dataset.efc); }; });
+    Array.prototype.forEach.call(S.el.querySelectorAll('[data-efc]'), function (r) { r.onclick = function (e) { var h = e.target.closest('[data-efm]'), x = h && efcItem(r.dataset.efc); if (x) { efcMark(x, h.dataset.efm === 'unread').then(function () { if (!S.open) drawList(); }); return; } if (e.target.closest('[data-efdone]')) efcDone(r.dataset.efc); else efcOpen(r.dataset.efc); }; });
     Array.prototype.forEach.call(S.el.querySelectorAll('[data-efs]'), function (b) { b.onclick = function () { E.school = b.dataset.efs; try { localStorage.setItem('amaosEfcmSch', E.school); } catch (e) {} E.items = []; drawList(); efcLoad(true); }; });
     Array.prototype.forEach.call(S.el.querySelectorAll('[data-sel]'), function (c) { c.onchange = function () { if (c.checked) S.sel[c.dataset.sel] = 1; else delete S.sel[c.dataset.sel]; drawList(); }; });
     Array.prototype.forEach.call(S.el.querySelectorAll('[data-bulk]'), function (b) { b.onclick = function () { bulk(b.dataset.bulk, Object.keys(S.sel)); }; });
@@ -668,7 +668,7 @@
   function isG(x) { return x && x.school === 'GHL'; }
   function srcTag(x) { return isG(x) ? '<span class="em-tag" style="--c:' + GHLC + '">GHL</span>' : '<span class="em-tag" style="--c:' + EFCC + '">EFC</span><span class="gm-lb">' + esc(x.school || '') + '</span>'; }
   function srcName(x) { return isG(x) ? 'GHL' : x.school + '\u2019s EFC'; }
-  function efcRow(c) { return { efc: true, id: 'efc:' + c.school + '|' + c.id, school: c.school, cid: c.id, channel: c.channel, name: c.name, address: c.address, memberId: c.memberId, subject: c.subject, snippet: c.preview, at: Date.parse(c.at) || 0, unread: c.unread > 0, n: c.n }; }
+  function efcRow(c) { return { efc: true, id: 'efc:' + c.school + '|' + c.id, school: c.school, cid: c.id, channel: c.channel, name: c.name, address: c.address, memberId: c.memberId, subject: c.subject, snippet: c.preview, at: Date.parse(c.at) || 0, unread: c.unread > 0, n: c.n, doneBy: c.doneBy || '' }; }
   // 21 Dec 2026 (Tate: "make this so it by timestamp like when it comes in, oldest at bottom"): every list newest first by time
   // ("Reply needed" stays oldest first, as it says on screen)
   // 21 Dec 2026 (Tate: "Team inbox unread and read"): Team inbox puts Unread first, then Read, each newest first
@@ -689,16 +689,17 @@
     if (!efcOn()) return;
     if (force || Date.now() - E.sumAt > 60000) { E.sumAt = Date.now(); EAPI({ op: 'summary' }).then(function (r) { if (!r || !r.ok) return; E.unread = 0; (r.schools || []).forEach(function (x) { E.unread += x.unread || 0; }); if (!S.open && S.el && S.st && S.st.connected) drawList(); }).catch(function () {}); }
     var sch = S.tag === 'efc' ? E.school : ''; if (E.busy || (!force && sch === E.sch && Date.now() - E.at < 60000)) return; E.busy = true;
-    EAPI({ op: 'list', school: sch }).then(function (r) { E.busy = false; E.at = Date.now();
+    EAPI(sch === '_done' ? { op: 'list', school: '', done: true } : { op: 'list', school: sch }).then(function (r) { E.busy = false; E.at = Date.now();
       if (!r || !r.ok) E.errs = [{ school: 'EFC', error: (r && r.error) || 'Couldn\u2019t load.' }]; else { E.items = rdKeep(efcMerge((r.items || []).map(efcRow))); E.errs = r.errors || []; E.sch = sch; }
       if (!S.open && S.el) drawList(); }, function () { E.busy = false; E.errs = [{ school: 'AMA OS', error: 'Couldn\u2019t reach AMA OS.' }]; if (!S.open && S.el) drawList(); });
   }
   function efcRowHtml(x) {
-    return '<div class="gm-r' + (x.unread ? ' u' : '') + '" data-efc="' + esc(x.id) + '"><span class="gm-ck"></span><span class="gm-st"></span>' +
+    return '<div class="gm-r' + (x.unread && !x.doneBy ? ' u' : '') + '" data-efc="' + esc(x.id) + '"><span class="gm-ck"></span><span class="gm-st"></span>' +
       '<div class="f">' + esc(x.name || x.address || 'Unknown') + (x.n > 1 ? '<span class="n">' + x.n + '</span>' : '') + '</div>' +
-      '<div class="s">' + srcTag(x) + (x.channel !== 'email' ? '<span class="gm-lb">' + esc(CHL[x.channel] || x.channel) + '</span>' : '') +
+      '<div class="s">' + srcTag(x) + (x.doneBy ? '<span class="gm-lb dn">Done by ' + esc(first(x.doneBy)) + '</span>' : '') + (x.channel !== 'email' ? '<span class="gm-lb">' + esc(CHL[x.channel] || x.channel) + '</span>' : '') +
       (isG(x) && !x.subject ? '<span class="sn">' : '<b>' + esc(x.subject || (x.channel === 'sms' ? 'Text messages' : '(no subject)')) + '</b><span class="sn"> - ') + esc(x.snippet) + '</span></div><div class="d">' + when(x.at) + '</div>' +
-      '<div class="hv"><button type="button" class="gm-ib" data-efm="' + (x.unread ? 'read' : 'unread') + '" title="' + (x.unread ? 'Mark as read' : 'Mark as unread') + '">' + (x.unread ? IC.open : IC.mail) + '</button></div></div>';
+      '<div class="hv"><button type="button" class="gm-ib" data-efdone="1" title="' + (x.doneBy ? 'Put back in the list' : 'Done (sorted)') + '">' + (x.doneBy ? IC.back : IC.check) + '</button>' +
+      (x.doneBy ? '' : '<button type="button" class="gm-ib" data-efm="' + (x.unread ? 'read' : 'unread') + '" title="' + (x.unread ? 'Mark as read' : 'Mark as unread') + '">' + (x.unread ? IC.open : IC.mail) + '</button>') + '</div></div>';
   }
   // 27 Dec 2026 (Tate: "i replyed and now its double"): EFC starts a new conversation for every reply sent from AMA OS (its send has no
   // conversation to reply into), so the same email chain is put back together here: same school, same person, same subject = one row and one thread.
@@ -723,6 +724,15 @@
       E.th = ok.length ? { ok: true, messages: ms } : (rs[0] || { ok: false }); rdSet(x, false); drawEfc(); },
       function () { if (E.open === id) { E.th = { ok: false, error: 'Couldn\u2019t reach AMA OS.' }; drawEfc(); } }); }
   function efcMark(x, u) { return EAPI({ op: 'mark', school: x.school, ids: x.cids && x.cids.length ? (u ? [x.cid] : x.cids) : [x.cid], unread: u }).then(function (r) { if (r && r.ok) rdSet(x, u); }).catch(function () {}); }
+  // 29 Dec 2026 (Tate: "why cant i mark as done"): Done on EFC and GHL messages, with Undo. AMA OS remembers it (EFC and GHL are not changed); a newer message brings it back
+  function efcDone(id) { var x = efcItem(id); if (!x) return; var was = !!x.doneBy, at = x.at || 0;
+    if (E.open === id) { if (E.draft && String(E.draft.body || '').replace(sig().trim(), '').trim()) { E.msg = 'Send or discard your reply first.'; var em = S.el.querySelector('#efMsg'); if (em) em.textContent = E.msg; return; }
+      ((E.th && E.th.messages) || []).forEach(function (m) { at = Math.max(at, Date.parse(m.at) || 0); }); }
+    if (x.sent) at = Math.max(at, x.sent + 120000); // EFC logs a reply as its own conversation up to a minute later
+    var say = function (op) { return EAPI({ op: op, school: x.school, ids: x.cids && x.cids.length ? x.cids : [x.cid], channel: x.channel, name: x.name, address: x.address, subject: x.subject, upto: at }).then(function (r) { if (!r || !r.ok) throw new Error((r && r.error) || 'It didn\u2019t save.'); }); };
+    var put = function () { if (!efcItem(id)) E.items = E.items.concat([x]); if (!S.open && S.el) drawList(); }, bad = function (e) { put(); window.alert('Not saved: ' + (e.message || 'couldn\u2019t reach AMA OS') + ' Try again.'); };
+    E.items = E.items.filter(function (y) { return y !== x; }); E.at = Date.now(); efcBack();
+    say(was ? 'undone' : 'done').then(function () { if (window.AMAOS_TOAST) window.AMAOS_TOAST(was ? 'Put back in the list.' : 'Marked done.', function () { say(was ? 'done' : 'undone').then(put, bad); }); }, bad); }
   function efcBack() { E.open = null; S.open = null; E.th = null; E.draft = null; drawList(); }
   function efcOut(m) { return m.dir !== 'inbound' && m.dir !== 'received' && m.status !== 'received'; }
   function efcReply() { var x = efcItem(E.open), ms = (E.th && E.th.messages) || [], last = ms.filter(function (m) { return m.subject; }).slice(-1)[0];
@@ -744,7 +754,7 @@
   function drawEfc() {
     var x = efcItem(E.open) || {}, t = E.th, sms = x.channel === 'sms', can = x.channel === 'email' || sms;
     var h = '<style>.ef-src{margin-top:16px;padding-top:12px;border-top:1px solid var(--g-line);font-size:13px}.ef-src>div{display:flex;justify-content:space-between;gap:12px;padding:4px 0}.ef-src span{color:var(--g-ink3)}.ef-src b{font-weight:500;color:var(--g-ink)}.ef-src p{margin:8px 0 0;color:var(--g-ink3);font-size:12.5px;line-height:1.45}.ef-file{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--g-line);background:var(--g-pan);border-radius:8px;padding:8px 12px;max-width:260px;font-size:13px;color:inherit;text-decoration:none}.ef-file span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ef-file:hover{background:var(--g-hov,rgba(0,0,0,.04))}.ef-body{display:block;width:100%;box-sizing:border-box;min-height:200px;border:0;outline:0;resize:none;background:none;font:inherit;color:var(--g-ink);padding:12px 16px;line-height:1.5}</style>' +
-      '<div class="gm-bar"><button type="button" class="gm-ib" id="efBack" title="Back to the list (U)">' + IC.back + '</button><button type="button" class="gm-ib" id="efUnread" title="Mark as unread">' + IC.mail + '</button><span class="gm-sp"></span><span class="gm-pg">Read here, not in ' + (isG(x) ? 'GHL' : 'EFC') + '</span></div>' +
+      '<div class="gm-bar"><button type="button" class="gm-ib" id="efBack" title="Back to the list (U)">' + IC.back + '</button><button type="button" class="gm-ib" id="efUnread" title="Mark as unread">' + IC.mail + '</button><span class="gm-sp"></span><span class="gm-pg">Read here, not in ' + (isG(x) ? 'GHL' : 'EFC') + '</span><button type="button" class="gm-ib" id="efDone" title="' + (x.doneBy ? 'Put back in the list' : 'Done (D)') + '">' + (x.doneBy ? IC.inbox || IC.open : IC.check) + '</button></div>' +
       '<div class="gm-th"><div class="gm-subj">' + esc(x.subject || (sms ? 'Text messages' : '(no subject)')) + srcTag(x) + (x.channel && x.channel !== 'email' ? '<span class="gm-lb">' + esc(CHL[x.channel] || x.channel) + '</span>' : '') + '</div><div class="em-grid"><div>';
     if (!t) h += '<p class="note" style="padding:0 24px 0 72px">Opening\u2026</p>';
     else if (!t.ok) h += '<p class="msg err" style="margin:0 24px 0 72px">' + esc(t.error || 'Couldn\u2019t open it.') + '</p>';
@@ -774,9 +784,9 @@
         (fam === undefined && x.address && x.channel === 'email' ? '<small class="sx-none">Looking up the family\u2026</small>' : fam === null ? '<small class="sx-none">Not found in AMA\u2019s families</small>' : '')) +
       (fp ? fp[1] : '') +
       '<div class="ef-src"><div><span>From</span><b>' + (isG(x) ? 'GHL' : esc(x.school || '') + '\u2019s EFC') + '</b></div><div><span>Channel</span><b>' + esc(CHL[x.channel] || x.channel || '') + '</b></div>' +
-      '<p>' + 'Opening it marks it read in AMA OS. ' + (isG(x) ? 'GHL' : 'EFC') + ' keeps its own unread mark.' + '</p></div></div></div></div>';
+      '<p>' + 'Press Done when it\u2019s sorted. It leaves this list, and comes back if they write again. It stays unread in ' + (isG(x) ? 'GHL' : 'EFC') + ' until someone marks it read there.' + '</p></div></div></div></div>';
     shell(h);
-    S.el.querySelector('#efBack').onclick = efcBack;
+    S.el.querySelector('#efBack').onclick = efcBack; S.el.querySelector('#efDone').onclick = function () { efcDone(E.open); };
     S.el.querySelector('#efUnread').onclick = function () { efcMark(x, true).then(efcBack); };
     if (t && t.ok) Array.prototype.forEach.call(S.el.querySelectorAll('iframe[data-ei]'), function (f) { var m = t.messages[+f.dataset.ei]; f.setAttribute('scrolling', 'no');
       f.srcdoc = '<!doctype html><base target="_blank"><style>' + EMQCSS + '.amaq blockquote,.amaq .amaqr,.amaq .amaqr~*{display:none!important}html,body{overflow:hidden}body{font-family:system-ui,sans-serif;font-size:14px;line-height:1.5;margin:0;color:#222;word-break:break-word}body>:last-child{margin-bottom:0}img{max-width:100%;height:auto}.pt{white-space:pre-wrap}p{margin:0 0 .8em}</style>' + efBodyHtml(m.body);
@@ -812,7 +822,7 @@
       function send() { bar.querySelector('span').textContent = 'Sending\u2026'; var ub = bar.querySelector('button'); if (ub) ub.remove();
         EAPI({ op: 'send', school: x.school, channel: sms ? 'sms' : 'email', to: x.address, name: x.name, memberId: x.memberId, conversationId: x.cid, subject: d.subject || '', body: body, replyTo: isG(x) ? ((((E.th && E.th.messages) || []).filter(function (q) { return !efcOut(q) && q.emailId; }).slice(-1)[0]) || {}).emailId || '' : '' }).then(function (r) { bar.remove();
           if (!r || !r.ok) { if (E.open === id) { go.disabled = false; bad((r && r.error) || 'It didn\u2019t send.'); } return; }
-          if (E.open === id) { E.draft = null; var sm = isG(x) ? 'Sent through GHL.' : 'Sent. EFC sends it within a minute.'; E.msg = sm; efcOpen(id); E.msg = sm; } },
+          x.sent = Date.now(); if (E.open === id) { E.draft = null; var sm = isG(x) ? 'Sent through GHL.' : 'Sent. EFC sends it within a minute.'; E.msg = sm; efcOpen(id); E.msg = sm; } },
           function () { bar.remove(); if (E.open === id) { go.disabled = false; bad('Couldn\u2019t reach AMA OS. Check ' + (isG(x) ? 'GHL' : 'EFC') + ' before sending again.'); } }); }
     };
   }
@@ -832,7 +842,7 @@
     var t = document.getElementById('tabEmail'); if (!t || t.hidden || !S.el || e.metaKey || e.ctrlKey || e.altKey) return;
     var tg = e.target, typing = tg && (/^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName) || tg.isContentEditable); if (typing) { if (e.key === 'Escape') tg.blur(); return; }
     var k = e.key.toLowerCase(), it = S.items[S.cur];
-    if (E.open) { if (k === 'u' || k === 'escape') { e.preventDefault(); efcBack(); } else if (k === 'r' && E.th && E.th.ok && !E.draft) { e.preventDefault(); efcReply(); } return; }
+    if (E.open) { if (k === 'u' || k === 'escape') { e.preventDefault(); efcBack(); } else if (k === 'd') { e.preventDefault(); efcDone(E.open); } else if (k === 'r' && E.th && E.th.ok && !E.draft) { e.preventDefault(); efcReply(); } return; }
     if (k === '/') { e.preventDefault(); if (S.open) back(); setTimeout(function () { var q = S.el.querySelector('#emQ'); if (q) q.focus(); }, 0); return; }
     if (k === 'j' || k === 'k') { e.preventDefault(); if (!S.items.length) return; S.cur = Math.max(0, Math.min(S.items.length - 1, S.cur + (k === 'j' ? 1 : -1)));
       if (S.open) openThread(S.items[S.cur].id); else { drawList(); var r = S.el.querySelector('.gm-r.cur'); if (r) { r.scrollIntoView({ block: 'nearest' }); prefetch(S.items[S.cur].id); } } return; }

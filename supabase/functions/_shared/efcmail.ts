@@ -33,7 +33,7 @@ export async function markSeen(school: string, ids: string[], read: boolean, by:
     on conflict (key) do update set seen_at = coalesce(excluded.seen_at, ama_os.efc_mail_seen.seen_at), forced = excluded.forced, by = excluded.by`;
 }
 /** Puts AMA OS's read marks on the conversations. newest(c) reads a conversation's messages, to spot a reply sent from EFC itself (only when given). */
-export async function applySeen(items: Conv[], newest?: (c: Conv) => Promise<Row | null>): Promise<Conv[]> {
+export async function applySeen<T extends Conv>(items: T[], newest?: (c: Conv) => Promise<Row | null>): Promise<T[]> {
   if (!items.length) return items;
   const at = (v: unknown) => v ? new Date(v as string).getTime() || 0 : 0;
   const rows = new Map((await sql`select key, seen_at, checked_at, forced from ama_os.efc_mail_seen where key = any(${items.map((c) => seenKey(c.school, c.id))})`).map((r) => [s(r.key), r as Row]));
@@ -62,10 +62,22 @@ async function newestMsg(c: Conv): Promise<Row | null> {
 const GHL = "GHL";
 const ghlConv = (c: Row) => ({ school: GHL, id: s(c.id), channel: "email", memberId: s(c.contactId), name: s(c.fullName) || s(c.contactName) || s(c.email), address: s(c.email),
   subject: "", preview: s(c.lastMessageBody).replace(/\s+/g, " ").slice(0, 200), at: c.lastMessageDate ? new Date(Number(c.lastMessageDate) || s(c.lastMessageDate)).toISOString() : "", n: 0, unread: Number(c.unreadCount) || 0 });
-async function ghlList(lim: number, unread: boolean) {
+// 29 Dec 2026 (Tate: "why cant i mark as done"): Done for these messages, kept in AMA OS only (nothing changes in EFC or GHL). A newer message brings one back.
+type Item = { school: string; id: string; channel: string; name: string; address: string; subject: string; at: string };
+export function doneKeys(x: Item): string[] {
+  const who = (x.address || x.name).trim().toLowerCase(), subj = x.channel === "sms" ? "" : x.subject.toLowerCase().replace(/^((re|fw|fwd)\s*:\s*)+/g, "").replace(/\s+/g, " ").trim();
+  return ["c|" + x.school + "|" + x.id, ...(x.school !== GHL && who ? ["k|" + x.school + "|" + x.channel + "|" + who + "|" + subj] : [])].map((k) => k.slice(0, 600));
+}
+async function doneSplit<T extends Item>(items: T[], done: boolean): Promise<(T & { doneBy?: string })[]> {
+  if (!items.length) return [];
+  const R = await sql`select k, upto, by_name from ama_os.email_ext_done where k = any(${[...new Set(items.flatMap(doneKeys))]})`, by = new Map(R.map((r) => [s(r.k), r]));
+  return items.map((x) => { const hit = doneKeys(x).map((k) => by.get(k)).find((r) => r && (Date.parse(x.at) || 0) <= new Date(r.upto as string).getTime()); return hit ? { ...x, doneBy: s(hit.by_name) } : x; })
+    .filter((x) => done === ("doneBy" in x));
+}
+async function ghlList(lim: number, unread: boolean, done = false) {
   // Only conversations where the family wrote last: GHL also holds every email AMA sent out (the Christmas break notice alone is hundreds)
   const d = await ghl("/conversations/search", { locationId: GHL_LOCATION, lastMessageType: "TYPE_EMAIL", limit: 100, sortBy: "last_message_date", sort: "desc", ...(unread ? { status: "unread" } : {}) });
-  return ((d.conversations ?? []) as Row[]).filter((c) => s(c.lastMessageDirection) === "inbound").slice(0, lim).map(ghlConv);
+  return (await doneSplit(((d.conversations ?? []) as Row[]).filter((c) => s(c.lastMessageDirection) === "inbound").map(ghlConv), done)).slice(0, lim);
 }
 async function ghlThread(id: string) {
   const d = await ghl("/conversations/" + id + "/messages", { limit: 40, type: "TYPE_EMAIL" });
@@ -84,6 +96,15 @@ async function ghlThread(id: string) {
 export async function efcMail(me: { name: string; login?: string; role?: string }, b: Row): Promise<Row> {
   const op = s(b.op) || "list";
   const isG = s(b.school) === GHL;
+  if (op === "done" || op === "undone") {
+    const school = isG ? GHL : schoolOf(b.school), ids = (Array.isArray(b.ids) ? b.ids : []).map(s).filter((x) => /^[A-Za-z0-9-]{10,40}$/.test(x)).slice(0, 60); if (!school || !ids.length) return { ok: false, error: "Pick a conversation." };
+    const ks = [...new Set(ids.flatMap((id) => doneKeys({ school, id, channel: s(b.channel), name: s(b.name), address: s(b.address), subject: s(b.subject), at: "" })))];
+    if (op === "undone") { await sql`delete from ama_os.email_ext_done where k = any(${ks})`; return { ok: true }; }
+    const t = Number(b.upto) || 0; if (t <= 0) return { ok: false, error: "Refresh the list and try again." };
+    const upto = new Date(Math.min(t, Date.now() + 3 * 60e3)); // never past now (3 minutes covers a reply EFC is still sending), so a new message always shows
+    await sql`insert into ama_os.email_ext_done ${sql(ks.map((k) => ({ k, upto, by_name: me.name })) as never, "k", "upto", "by_name")} on conflict (k) do update set upto = excluded.upto, by_name = excluded.by_name, at = now()`;
+    return { ok: true };
+  }
   if (op === "thread" && isG) {
     const id = s(b.id); if (!/^[A-Za-z0-9]{10,40}$/.test(id)) return { ok: false, error: "Pick a conversation." };
     try { const messages = await ghlThread(id); if (!b.peek) await markSeen(GHL, [id], true, me.name).catch(() => {}); return { ok: true, school: GHL, id, messages }; } catch (e) { return { ok: false, error: "GHL: " + String((e as Error).message ?? e).slice(0, 120) }; }
@@ -107,24 +128,24 @@ export async function efcMail(me: { name: string; login?: string; role?: string 
   }
   if (op === "summary") { // unread conversations at each school
     const out = await Promise.all(SCHOOLS.map(async (school) => { try { const r = await get(school, "/version/1/locations/" + await efcLoc(school) + "/conversations?limit=50&unread=true");
-      return r.code === 200 && Array.isArray(r.body) ? { school, unread: (await applySeen((r.body as Row[]).map((c) => conv(school, c)))).filter((c) => c.unread).length } : { school, error: why(r.code) }; } catch (e) { return { school, error: String((e as Error).message ?? e).slice(0, 120) }; } }));
+      return r.code === 200 && Array.isArray(r.body) ? { school, unread: (await applySeen(await doneSplit((r.body as Row[]).map((c) => conv(school, c)), false))).filter((c) => c.unread).length } : { school, error: why(r.code) }; } catch (e) { return { school, error: String((e as Error).message ?? e).slice(0, 120) }; } }));
     try { out.push({ school: GHL, unread: (await applySeen(await ghlList(100, true))).filter((c) => c.unread).length }); }
     catch (e) { out.push({ school: GHL, error: String((e as Error).message ?? e).slice(0, 120) }); }
     return { ok: true, schools: out };
   }
   if (op === "list") { // one school (with paging) or every school (newest first, first page of each)
-    const unread0 = !!b.unread, only = (l: Conv[]) => unread0 ? l.filter((c) => c.unread) : l;
-    if (isG) { try { return { ok: true, items: only(await applySeen(await ghlList(40, unread0))), errors: [], next: "" }; } catch (e) { return { ok: true, items: [], errors: [{ school: GHL, error: String((e as Error).message ?? e).slice(0, 120) }], next: "" }; } }
-    const ghlP = s(b.school) ? null : ghlList(20, unread0).then((items) => ({ school: GHL, items, error: "" })).catch((e) => ({ school: GHL, items: [] as ReturnType<typeof conv>[], error: String((e as Error).message ?? e).slice(0, 120) }));
-    const one = schoolOf(b.school), list = one ? [one] : SCHOOLS, unread = !!b.unread, lim = one ? 40 : 15;
+    const unread0 = !!b.unread, done = !!b.done, only = <T extends Conv>(l: T[]) => unread0 ? l.filter((c) => c.unread) : l;
+    if (isG) { try { return { ok: true, items: only(await applySeen(await ghlList(40, unread0, done))), errors: [], next: "" }; } catch (e) { return { ok: true, items: [], errors: [{ school: GHL, error: String((e as Error).message ?? e).slice(0, 120) }], next: "" }; } }
+    const ghlP = s(b.school) ? null : ghlList(done ? 40 : 20, unread0, done).then((items) => ({ school: GHL, items, error: "" })).catch((e) => ({ school: GHL, items: [] as ReturnType<typeof conv>[], error: String((e as Error).message ?? e).slice(0, 120) }));
+    const one = schoolOf(b.school), list = one ? [one] : SCHOOLS, unread = !!b.unread, lim = 40, show = one || done ? 40 : 15; let lastId = "", full = false;
     const res = await Promise.all(list.map(async (school) => { try {
       const r = await get(school, "/version/1/locations/" + await efcLoc(school) + "/conversations?limit=" + lim + (unread ? "&unread=true" : "") + (one && s(b.cursor) ? "&cursor=" + encodeURIComponent(s(b.cursor)) : ""));
       if (r.code !== 200 || !Array.isArray(r.body)) return { school, items: [] as ReturnType<typeof conv>[], error: why(r.code) };
-      return { school, items: (r.body as Row[]).map((c) => conv(school, c)) }; } catch (e) { return { school, items: [] as ReturnType<typeof conv>[], error: String((e as Error).message ?? e).slice(0, 120) }; } }));
+      const all = (r.body as Row[]).map((c) => conv(school, c)); if (one) { full = all.length === lim; lastId = all[all.length - 1]?.id ?? ""; }
+      return { school, items: (await doneSplit(all, done)).slice(0, show) }; } catch (e) { return { school, items: [] as ReturnType<typeof conv>[], error: String((e as Error).message ?? e).slice(0, 120) }; } }));
     if (ghlP) res.push(await ghlP);
     const items = res.flatMap((x) => x.items).sort((p, q) => q.at.localeCompare(p.at));
-    const last = one && items.length === lim ? items[items.length - 1].id : "";
-    return { ok: true, items: only(await applySeen(items, newestMsg)), errors: res.filter((x) => x.error).map((x) => ({ school: x.school, error: x.error })), next: last };
+    return { ok: true, items: only(await applySeen(items, newestMsg)), errors: res.filter((x) => x.error).map((x) => ({ school: x.school, error: x.error })), next: one && full ? lastId : "" };
   }
   if (op === "thread") {
     const school = schoolOf(b.school), id = s(b.id); if (!school || !/^[0-9a-f-]{36}$/i.test(id)) return { ok: false, error: "Pick a conversation." };
