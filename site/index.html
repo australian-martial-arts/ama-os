@@ -1388,11 +1388,16 @@
               return '<option value="' + esc(p.id) + '">' + esc(p.name || p.id) + ' \u00b7 fee ' + (p.fee === null ? 'none' : m(p.fee)) + (p.sub ? ' \u00b7 ' + m(p.sub.followingPaymentAmount) + ' per ' + esc(p.sub.frequency || '') : '') + '</option>'; }).join('');
           };
           $('suSch').onchange = window.AMA_SUFILL; window.AMA_SUFILL();
+          /* 29 Dec 2026: when several test records share the mobile, pick which one */
+          $('suMob').insertAdjacentHTML('afterend', '<select id="suWho" style="display:none;margin-top:6px"></select>');
+          window.AMA_SUWHO = function () { var w = $('suWho'); return w && w.style.display !== 'none' ? w.value : ''; };
+          window.AMA_SUCHOICES = function (list) { var w = $('suWho'); w.innerHTML = list.map(function (c) { return '<option value="' + esc(c.id) + '">' + esc(c.name) + '</option>'; }).join(''); w.style.display = ''; };
+          $('suMob').addEventListener('input', function () { $('suWho').style.display = 'none'; });
           $('suGo').onclick = function () {
             var b = $('suGo'), o = $('suOut'); b.disabled = true; o.innerHTML = '<p class="note">Asking EFC\u2026</p>';
-            api('amaos-conn', { act: 'efcsignuptest', school: $('suSch').value, mobile: $('suMob').value, packageId: $('suPkg').value, fee: $('suFee').value.trim(), firstDate: $('suDate').value, first: $('suFirst').value.trim(), following: $('suFol').value.trim() }).then(function (r) {
+            api('amaos-conn', { act: 'efcsignuptest', school: $('suSch').value, mobile: $('suMob').value, memberId: window.AMA_SUWHO ? window.AMA_SUWHO() : '', packageId: $('suPkg').value, fee: $('suFee').value.trim(), firstDate: $('suDate').value, first: $('suFirst').value.trim(), following: $('suFol').value.trim() }).then(function (r) {
               b.disabled = false;
-              if (!r || !r.ok) { o.innerHTML = '<p class="msg err">' + esc((r && r.error) || 'Couldn\u2019t make it.') + (r && r.code ? ' (' + esc(String(r.code)) + ')' : '') + '</p>'; return; }
+              if (r && r.choices) window.AMA_SUCHOICES(r.choices); if (!r || !r.ok) { o.innerHTML = '<p class="msg err">' + esc((r && r.error) || 'Couldn\u2019t make it.') + (r && r.code ? ' (' + esc(String(r.code)) + ')' : '') + '</p>'; return; }
               o.innerHTML = '<p class="note"><span style="color:var(--ok)">Made for ' + esc(r.member) + '</span>' + (r.expiresAt ? ', works until ' + esc(new Date(r.expiresAt).toLocaleString('en-AU')) : '') + '. EFC sent it to: ' + (r.sentTo ? esc(JSON.stringify(r.sentTo)) : 'no one') + '.</p>' +
                 '<p><a href="' + esc(r.url) + '" target="_blank" rel="noopener">Open the test link</a></p><p class="note">Terms sent: ' + esc(JSON.stringify(r.sent)) + '</p>';
             });
@@ -1400,8 +1405,8 @@
           /* 29 Dec 2026 (Tate): does ending a test membership stop its EFC payments? (same school and mobile as the test link above) */
           $('suOut').insertAdjacentHTML('afterend', '<div style="margin-top:12px"><b>Ending a membership</b><p class="note">For the same test record: check its payments, then end its membership in EFC and see if the payments stop.</p><button class="btn" type="button" id="etChk" style="width:auto;padding:7px 14px">Check its payments</button> <button class="btn ghost" type="button" id="etEnd" style="width:auto;padding:7px 14px">End test membership</button><div id="etOut" class="note" style="white-space:pre-wrap;margin-top:8px"></div></div>');
           var etRun = function (go) { var o = $('etOut'); o.textContent = go ? 'Ending the membership in EFC, then checking again (about 10 seconds)\u2026' : 'Reading EFC\u2026';
-            api('amaos-conn', { act: 'efcendtest', school: $('suSch').value, mobile: $('suMob').value, go: go }).then(function (r) {
-              if (!r || !r.ok) { o.textContent = 'Not done: ' + ((r && r.error) || JSON.stringify(r)); return; }
+            api('amaos-conn', { act: 'efcendtest', school: $('suSch').value, mobile: $('suMob').value, memberId: window.AMA_SUWHO(), go: go }).then(function (r) {
+              if (r && r.choices) window.AMA_SUCHOICES(r.choices); if (!r || !r.ok) { o.textContent = 'Not done: ' + ((r && r.error) || JSON.stringify(r)); return; }
               var line = function (x) { return '  ' + (x.status || 'schedule') + (x.amount != null ? ', $' + x.amount : '') + (x.startDate ? ', from ' + x.startDate : '') + (x.endDate ? ', ends ' + x.endDate : '') + (x.next ? ', next ' + x.next : ''); };
               o.textContent = r.member + ': ' + r.subscriptions + ' payment schedule(s), ' + r.liveBefore + ' live' + (go ? '\nMembership ended (EFC answered ' + r.expire.code + ')' + (r.expire.text ? ': ' + r.expire.text : '') + '.\nAfter: ' + r.liveAfter + ' live' + (r.liveAfter ? ' \u2014 the payments did NOT stop.' : ' \u2014 the payments stopped.') + '\n' + (r.after || []).map(function (x) { return '  ' + (x.status || 'schedule') + (x.endDate ? ', ends ' + x.endDate : '') + (x.cancelledOn ? ', cancelled ' + x.cancelledOn : ''); }).join('\n') : '\n' + (r.subs || []).map(line).join('\n')) + '\n\nSaved for Claude to read.';
             }); };

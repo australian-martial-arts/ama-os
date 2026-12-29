@@ -70,8 +70,9 @@ export async function signupTest(by: string, b: Row) {
   const nm = (m: Row) => s(m.name ?? [m.firstName, m.lastName].filter(Boolean).join(" "));
   const tests = all.filter((m) => /test/i.test(nm(m)));
   if (!tests.length) return { ok: false, error: all.length ? "That mobile belongs to " + all.length + " EFC record(s) and none has \"test\" in its name, so nothing was made." : "No EFC member at " + school + " has that mobile." };
-  if (tests.length > 1) return { ok: false, error: "More than one test record has that mobile; leave one." };
-  const m = tests[0], id = s(m.id ?? m.memberId);
+  const pick = tests.length > 1 ? tests.find((x) => s(x.id ?? x.memberId) === s(b.memberId)) : tests[0];
+  if (!pick) return { ok: false, error: "More than one test record has that mobile: pick one.", choices: tests.map((x) => ({ id: s(x.id ?? x.memberId), name: nm(x) })) };
+  const m = pick, id = s(m.id ?? m.memberId);
   const r = await efcWrite(school, "POST", "/version/1/locations/" + loc + "/members/" + id + "/sign-up", body, { "Idempotency-Key": crypto.randomUUID() });
   const got = (r.body ?? {}) as Row;
   await sql`insert into ama_os.cache (key, data, at) values ('efc_signup_test', ${sql.json({ by, school, member: nm(m), sent: body, code: r.code, answer: got, text: r.code >= 300 ? r.text : "" } as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`.catch(() => {});
@@ -114,8 +115,10 @@ export async function endTest(by: string, b: Row) {
   if (q.code !== 200) return { ok: false, error: "EFC member search said " + q.code };
   const nm = (m: Row) => s(m.name ?? [m.firstName, m.lastName].filter(Boolean).join(" "));
   const tests = listOf(q.body).filter((m) => /test/i.test(nm(m)));
-  if (tests.length !== 1) return { ok: false, error: tests.length ? "More than one test record has that mobile; leave one." : "No EFC record with that mobile has \"test\" in its name." };
-  const m = tests[0], id = s(m.id ?? m.memberId), M = L + "/members/" + id;
+  if (!tests.length) return { ok: false, error: "No EFC record with that mobile has \"test\" in its name." };
+  const pick = tests.length > 1 ? tests.find((x) => s(x.id ?? x.memberId) === s(b.memberId)) : tests[0];
+  if (!pick) return { ok: false, error: "More than one test record has that mobile: pick one.", choices: tests.map((x) => ({ id: s(x.id ?? x.memberId), name: nm(x) })) };
+  const m = pick, id = s(m.id ?? m.memberId), M = L + "/members/" + id;
   const look = async () => {
     const [sub, en, su] = await Promise.all([efcGetFull(school, M + "/subscriptions"), efcGetFull(school, M + "/enrolment"), efcGetFull(school, M + "/sign-up")]);
     const subs = listOf(sub.body).map((x) => ({ id: s(x.id), status: s(x.status ?? x.state), startDate: s(x.startDate), endDate: s(x.endDate), cancelledOn: s(x.cancelledOn ?? x.cancelledAt), amount: x.amount ?? x.paymentAmount ?? x.followingPaymentAmount ?? null, next: s(x.nextPaymentDate ?? x.nextInvoiceDate), raw: x }));
