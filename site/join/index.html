@@ -252,7 +252,9 @@ pre{white-space:pre-wrap;font-size:12.5px;background:#f2f5f3;border-radius:10px;
   call({ act: 'load' }).then((r) => {
     if (!r || !r.ok) { msg('<h1>We can\'t open your form</h1><p class="muted">' + esc((r && r.error) || 'Please call us on 02 9569 1943.') + '</p>'); return; }
     D = r;
-    if (r.submittedAt && !PREVIEW) { D = r; done(r.known.first_name, true, r.pay); return; }
+    // 29 Dec 2026 (Tate): &again=1 lets a test record (name has "test") fill the form in again, to make a fresh EFC link
+    const again = Q.get('again') === '1' && /test/i.test(((r.known || {}).first_name || '') + ' ' + ((r.known || {}).last_name || ''));
+    if (r.submittedAt && !PREVIEW && !again) { D = r; done(r.known.first_name, true, r.pay); return; }
     // what we know, then anything they typed before (on this device, or saved from another one), newest first
     const base = Object.assign({ names: ['', '', '', ''], dobs: ['', '', '', ''], programs: [], agree: false, photo_no: false, sig_name: '' }, r.known);
     const local = lsGet(), server = r.draft ? { data: r.draft, step: 0, at: r.draft.at || new Date(r.draftAt).getTime() } : null;
