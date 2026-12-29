@@ -97,6 +97,8 @@ async function laterStart(day: string, x: { fam: string; kids: string; by: strin
   if (x.cid) { await ghlPost("/contacts/" + x.cid + "/tags", { tags: ["start later"] });
     await ghlPost("/contacts/" + x.cid + "/notes", { body: "Wants to start on " + when + " (recommended by " + x.by + "). They fill in the joining form now to lock in the class and price. Manual billing: set the first EFC payment for " + when + "." }); }
   const txt = "AMA later start: " + x.fam + (x.kids ? " (" + x.kids + ")" : "") + ", " + x.loc + ", wants to start on " + when + ". When their joining form comes in, set them up in EFC with the first payment on " + when + " (Manual billing). Recommended by " + x.by + ".";
+  // 29 Dec 2026 (Tate): kept for the joining form, so the family's own EFC link starts on this day (efcjoin.ts)
+  if (x.cid) await sql`insert into ama_os.cache (key, data, at) values (${"later_start:" + x.cid}, ${sql.json({ day, by: x.by } as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`.catch(() => {});
   const sent: string[] = [];
   for (const n of ["Bianca", "Mady"]) if (await staffTell("recl:" + x.ref + ":" + n, "reclog", "rec:" + x.ref, "startlater", n, txt, "", { title: "Later start", tag: "staff-later" })) sent.push(n);
   await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values ('Later starts', ${x.mobile}, 'Mobile', 'add', ${sql.json({ "Logged at": { $date: new Date().toISOString() }, "Start date": { $day: day }, "Family": x.fam, "Contact ID": x.cid, "School": x.loc,

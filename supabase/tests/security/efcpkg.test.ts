@@ -30,19 +30,41 @@ Deno.test("EFC's paged lists (records) are read", () => {
   assertEquals(listOf([{ id: "a" }, { id: "b" }]).length, 2);
 });
 
-import { termsOf, JF } from "../../functions/_shared/efcjoin.ts";
-const PK = { "K,W": "11111111-1111-1111-1111-111111111111", "W": "22222222-2222-2222-2222-222222222222" };
+import { termsOf, noteOf, JF } from "../../functions/_shared/efcjoin.ts";
+const PK = { "K,W": "11111111-1111-1111-1111-111111111111", "W": "22222222-2222-2222-2222-222222222222", "U": "33333333-3333-3333-3333-333333333333", "G,K,W": "44444444-4444-4444-4444-444444444444" };
 const today = new Date("2026-12-29T02:00:00Z");
-Deno.test("joining form link: agreed fee and weekly from the contact, a manager's edit wins over the recommendation", () => {
-  const t = termsOf({ [JF.combo]: "W,K", [JF.weekly]: "$61.25", [JF.dueToday]: "$410.00", [JF.params]: "loc=Concord&w=70.00&u=410.00&m=" }, PK, today, "Concord");
-  assertEquals(t, { ok: true, key: "K,W", promo: "", body: { packageId: PK["K,W"], signUpFee: 410, firstPaymentAmount: 61.25, followingPaymentAmount: 61.25 } });
+Deno.test("joining form link: no promotion ('None'): the first week is taken today, not inside the sign-up fee; a manager's edit wins", () => {
+  const t = termsOf({ [JF.combo]: "W,K", [JF.weekly]: "$61.25", [JF.dueToday]: "$471.25", [JF.promotion]: "None", [JF.params]: "loc=Concord&w=70.00&u=480.00&m=" }, PK, today, "Concord");
+  assertEquals(t.ok && t.body, { packageId: PK["K,W"], signUpFee: 410, firstPaymentDate: "2026-12-29", firstPaymentAmount: 61.25, followingPaymentAmount: 61.25 });
 });
-Deno.test("joining form link: a promotion moves the first payment a week out; Nothing due today waives the fee", () => {
-  const t = termsOf({ [JF.combo]: "W", [JF.weekly]: "35", [JF.dueToday]: "Nothing", [JF.promotion]: "Registration Week" }, PK, today, "Sydenham");
-  assertEquals(t.ok && t.body, { packageId: PK.W, signUpFee: 0, firstPaymentAmount: 35, followingPaymentAmount: 35, firstPaymentDate: "2027-01-05" });
+Deno.test("joining form link: a promotion makes the first week free, so debits start a week out and the whole due today is the fee", () => {
+  const t = termsOf({ [JF.combo]: "W", [JF.weekly]: "35", [JF.dueToday]: "75", [JF.promotion]: "Registration Week" }, PK, today, "Sydenham");
+  assertEquals(t.ok && t.body, { packageId: PK.W, signUpFee: 75, firstPaymentDate: "2027-01-05", firstPaymentAmount: 35, followingPaymentAmount: 35 });
+  const u = termsOf({ [JF.combo]: "U", [JF.weekly]: "120", [JF.dueToday]: "120", [JF.promotion]: "Registration Week" }, PK, today, "Sydenham");
+  assertEquals(u.ok && u.body.signUpFee, 0); assertEquals(u.ok && u.body.firstPaymentDate, "2026-12-29"); // single Unlimited still takes the week
 });
-Deno.test("joining form link: existing families and unknown mixes keep the old way", () => {
-  assertEquals(termsOf({ [JF.combo]: "W", [JF.weekly]: "35", [JF.dueToday]: "0", [JF.summary]: "Existing family member: Yes (Smith)" }, PK, today, "Sydenham").ok, false);
-  assertEquals(termsOf({ [JF.combo]: "U,U,U,U,U", [JF.weekly]: "35", [JF.dueToday]: "0" }, PK, today, "Sydenham").ok, false);
+Deno.test("joining form link: a later start moves the first debit to that day (a week after it on a promotion)", () => {
+  const a = termsOf({ [JF.combo]: "W", [JF.weekly]: "35", [JF.dueToday]: "240", [JF.promotion]: "None" }, PK, today, "Sydenham", "2027-02-02");
+  assertEquals(a.ok && [a.body.signUpFee, a.body.firstPaymentDate, a.later], [205, "2027-02-02", "2027-02-02"]);
+  const b = termsOf({ [JF.combo]: "W", [JF.weekly]: "35", [JF.dueToday]: "75", [JF.promotion]: "Registration Week" }, PK, today, "Sydenham", "2027-02-02");
+  assertEquals(b.ok && b.body.firstPaymentDate, "2027-02-09");
+  const past = termsOf({ [JF.combo]: "W", [JF.weekly]: "35", [JF.dueToday]: "240" }, PK, today, "Sydenham", "2026-12-01");
+  assertEquals(past.ok && past.body.firstPaymentDate, "2026-12-29");
+});
+Deno.test("joining form link: existing families, unknown mixes and missing amounts keep the old way", () => {
+  assertEquals(termsOf({ [JF.combo]: "W", [JF.weekly]: "35", [JF.dueToday]: "40", [JF.summary]: "Existing family member: Yes (Smith)" }, PK, today, "Sydenham").ok, false);
+  assertEquals(termsOf({ [JF.combo]: "U,U,U,U,U", [JF.weekly]: "35", [JF.dueToday]: "40" }, PK, today, "Sydenham").ok, false);
   assertEquals(termsOf({ [JF.combo]: "W", [JF.dueToday]: "0" }, PK, today, "Sydenham").ok, false);
+  assertEquals(termsOf({ [JF.combo]: "W", [JF.weekly]: "35", [JF.dueToday]: "10", [JF.promotion]: "None" }, PK, today, "Sydenham").ok, false); // less than the first week
+});
+Deno.test("the EFC note lists each student, the family discount, the special rate, the promotion and the link's terms", () => {
+  const cf = { [JF.combo]: "G,K,W", [JF.weekly]: "125.25", [JF.dueToday]: "335.25", [JF.promotion]: "None",
+    [JF.pkg[0]]: "Gold", [JF.rate[0]]: "65.00", [JF.pkg[1]]: "Kickstarter Special Rate", [JF.rate[1]]: "34.00", [JF.pkg[2]]: "1 Per Week", [JF.rate[2]]: "26.25",
+    [JF.summary]: "Venue: Concord\nMembers: x\nNotes: SPECIAL RATE approved by Mark: Kickstarter Special Rate $34.00/week (normal Kickstarter $59/week), joining $75, uniform $130. Reason: hardship. MANUAL BILLING - do not use the standard EFC package.\nRecommended by: Sarah Smith" };
+  const t = termsOf(cf, PK, today, "Concord"); if (!t.ok) throw new Error(t.why);
+  const n = noteOf(cf, t, ["Ava Lee", "Leo Lee", "Mia Lee"], "Concord", today);
+  for (const want of ["- Ava Lee: Gold, $65.00/week", "- Leo Lee: Kickstarter Special Rate, $34.00/week (special rate)", "- Mia Lee: 1 Per Week, $26.25/week (25% family discount, normally $35.00)",
+    "Family weekly: $125.25 (family discount applied)", "Due today: $335.25 = uniform and joining $210.00 + first week $125.25", "Special rate: approved by Mark: Kickstarter Special Rate $34.00/week (normal Kickstarter $59/week), joining $75, uniform $130. Reason: hardship.",
+    "Recommended by: Sarah Smith", "sign-up $210.00, first debit $125.25 on 2026-12-29, then $125.25 a week"]) if (!n.includes(want)) throw new Error("missing: " + want + "\n" + n);
+  if (/MANUAL BILLING/.test(n)) throw new Error("manual billing text left in");
 });

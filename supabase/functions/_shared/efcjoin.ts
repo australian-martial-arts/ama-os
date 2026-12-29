@@ -4,7 +4,8 @@
 // Payment Setup" still texts and emails it, so families get the same messages with the right link. EFC's own send is never used.
 // Terms come from the GHL contact at submit time (what the recommendation tool saved, or a manager changed since):
 //   package  = the recommendation page's package for the membership mix (same IDs at every school)
-//   fee      = family_due_today        weekly = family_weekly        promotion set = first debit a week later (first week free)
+//   fee      = family_due_today less the first week (taken today, unless a promotion makes it free: then debits start a week later)
+//   weekly   = family_weekly. A note with each student's breakdown goes on the EFC profile.
 // Existing family members still go to the office, as now. Switch (ama_os.settings join_efc_links): off | test (only contacts whose
 // name contains "test") | on. Off by default.
 import { sql } from "./amaos.ts";
@@ -14,7 +15,11 @@ import { listOf, pageIds } from "./efcpkg.ts";
 type Row = Record<string, unknown>;
 const s = (v: unknown) => String(v ?? "").trim();
 export const JF = { combo: "iXw03xG7y7ZMEzF2HVnH", promotion: "cS1VKS2J3Lu9USdNy7Jt", summary: "JOTO7ZiazslBKzZpSQen", efc: "0LezTwJAuJXiCw0UrDJF",
-  manual: "bOeX84FOpkswU8hbwlnQ", weekly: "QMD6qJroUahqukBeNrGc", dueToday: "u8qWQTnSFyXGWkNmMPVW", params: "LwJWZtNU9EL1Iqy9x8HI", recLocation: "xM7ipPRLADGnUba0UWYP" };
+  manual: "bOeX84FOpkswU8hbwlnQ", weekly: "QMD6qJroUahqukBeNrGc", dueToday: "u8qWQTnSFyXGWkNmMPVW", params: "LwJWZtNU9EL1Iqy9x8HI", recLocation: "xM7ipPRLADGnUba0UWYP",
+  pkg: ["O0htSbSSrCxkNVMrmRBe", "2oL5eUAco68KAOHasSkK", "ICXrijQjlJjLKMIY61tc", "zO0NTgw3mBcPCcjBWPG0"], rate: ["iV39ioGPWuqx9qIYR3Lo", "vI0uRqA8PDk9JKgjilFh", "e1DhGx4dqD2imeUbj24w", "XkRVEIyu1d2KFb9Im9vi"] };
+// The recommendation page (Part 5): "due today" = uniform + joining + the first week, except on a promotion, where the first week is free
+// and debits start 7 days later. One package still takes the first week on a promotion (single Unlimited).
+const PROMO_STILL_CHARGES_FIRST_WEEK = ["U"];
 
 export async function joinMode(): Promise<"off" | "test" | "on"> {
   const v = s((await sql`select value from ama_os.settings where key = 'join_efc_links'`.catch(() => []))[0]?.value);
@@ -31,7 +36,7 @@ async function packages() {
 }
 
 /** The agreed terms, from the GHL contact's custom fields (cf) and the recommendation params. Pure, so it is tested. */
-export function termsOf(cf: Row, pkg: Record<string, string>, today: Date, school: string) {
+export function termsOf(cf: Row, pkg: Record<string, string>, today: Date, school: string, later = "") {
   const q = new URLSearchParams(s(cf[JF.params]));
   const key = s(cf[JF.combo]).split(",").map((x) => x.trim().toUpperCase()).filter(Boolean).sort().join(",");
   if (/existing family member:\s*yes/i.test(s(cf[JF.summary]))) return { ok: false as const, why: "existing family: the office sets up payment" };
@@ -41,11 +46,44 @@ export function termsOf(cf: Row, pkg: Record<string, string>, today: Date, schoo
   const fee = [money(cf[JF.dueToday]), money(q.get("u"))].find((n) => Number.isFinite(n) && n >= 0);
   if (weekly === undefined) return { ok: false as const, why: "no weekly amount" };
   if (fee === undefined) return { ok: false as const, why: "no amount due today" };
-  const promo = s(cf[JF.promotion]);
+  const promo = /^(none|no promotion)?$/i.test(s(cf[JF.promotion])) ? "" : s(cf[JF.promotion]); // the page saves "None" when there is none
+  const weekToday = !promo || PROMO_STILL_CHARGES_FIRST_WEEK.includes(key);
   const r2 = (n: number) => Math.round(n * 100) / 100;
-  const body: Row = { packageId, signUpFee: r2(fee), firstPaymentAmount: r2(weekly), followingPaymentAmount: r2(weekly) };
-  if (promo) body.firstPaymentDate = sydDate(new Date(today.getTime() + 7 * 864e5)); // first week free
-  return { ok: true as const, key, promo, body };
+  const signUp = r2(fee - (weekToday ? weekly : 0)); // the first week is its own payment, not part of the sign-up fee
+  if (signUp < 0) return { ok: false as const, why: "due today is less than the first week" };
+  // a later start ("Start at a later date" in the recommendation): the first debit falls on that day (a week after it with a promotion)
+  const start = /^\d{4}-\d{2}-\d{2}$/.test(later) && later > sydDate(today) ? new Date(later + "T02:00:00Z") : today;
+  const body: Row = { packageId, signUpFee: signUp, firstPaymentDate: sydDate(weekToday ? start : new Date(start.getTime() + 7 * 864e5)), firstPaymentAmount: r2(weekly), followingPaymentAmount: r2(weekly) };
+  return { ok: true as const, key, promo, weekToday, later: start === today ? "" : later, body };
+}
+
+const $ = (n: number) => "$" + n.toFixed(2);
+/** The note on the family's EFC profile: what each student pays and why (discounts, special rate, promotion) and the link's terms. Pure. */
+export function noteOf(cf: Row, t: { promo: string; weekToday: boolean; later?: string; body: Row }, names: string[], school: string, today: Date) {
+  const sum = s(cf[JF.summary]), line = (k: string) => (sum.split("\n").find((l) => l.toLowerCase().startsWith(k.toLowerCase())) ?? "").slice(k.length).trim();
+  const rows = JF.pkg.map((id, i) => ({ name: s(names[i]) || "Student " + (i + 1), pkg: s(cf[id]), rate: money(cf[JF.rate[i]]) })).filter((r) => r.pkg);
+  const disc = Math.max(0, rows.length - 2); // 25% off from the third member, on the cheapest (the page's rule)
+  const off = new Set(rows.map((r, i) => i).sort((a, b) => (rows[a].rate || 0) - (rows[b].rate || 0)).slice(0, disc));
+  const special = (s(sum).match(/SPECIAL RATE approved by[^\n]*/) ?? [""])[0].replace(/\s*(MANUAL BILLING - do not use the standard EFC package\.|Payment: the family gets their own EFC link[^\n]*)$/, "").trim();
+  const b = t.body, fee = Number(b.signUpFee), wk = Number(b.followingPaymentAmount), due = money(cf[JF.dueToday]);
+  const out = ["AMA OS: membership breakdown (" + school + ", joining form " + sydDate(today) + ")", ""];
+  out.push("Students:");
+  for (const [i, r] of rows.entries()) out.push("- " + r.name + ": " + r.pkg + (Number.isFinite(r.rate) ? ", " + $(r.rate) + "/week" : "") + (off.has(i) && Number.isFinite(r.rate) ? " (25% family discount, normally " + $(r.rate / 0.75) + ")" : "") + (/special rate/i.test(r.pkg) ? " (special rate)" : ""));
+  if (!rows.length && line("Members:")) out.push("- " + line("Members:"));
+  out.push("", "Family weekly: " + $(wk) + (disc ? " (family discount applied)" : ""));
+  out.push("Due today: " + (Number.isFinite(due) ? $(due) : "?") + " = uniform and joining " + $(fee) + (t.weekToday ? " + first week " + $(wk) + (t.later ? " (the first week is debited on the start day, " + t.later + ")" : "") : " (first week free)"));
+  if (t.later) out.push("Starts later: " + t.later + ". First debit " + s(b.firstPaymentDate) + ".");
+  if (t.promo) out.push("Promotion: " + t.promo + " (free uniform, first week free; debits start " + s(b.firstPaymentDate) + ")");
+  if (special) out.push("Special rate: " + special.replace(/^SPECIAL RATE /, ""));
+  const by = line("Recommended by:"); if (by) out.push("Recommended by: " + by);
+  out.push("", "Payment link terms (made by AMA OS): sign-up " + $(fee) + ", first debit " + $(Number(b.firstPaymentAmount)) + " on " + s(b.firstPaymentDate) + ", then " + $(wk) + " a week.");
+  return out.join("\n");
+}
+async function addNote(school: string, loc: string, memberId: string, text: string) {
+  const path = "/version/1/locations/" + loc + "/members/" + memberId + "/notes";
+  let r = await efcWrite(school, "POST", path, { content: text }, { "Idempotency-Key": crypto.randomUUID() });
+  if (r.code === 400 || r.code === 422) r = await efcWrite(school, "POST", path, { text }, { "Idempotency-Key": crypto.randomUUID() }); // field name not in EFC's page
+  return r.code >= 200 && r.code < 300 ? "ok" : "failed " + r.code + " " + s(r.text).slice(0, 120);
 }
 
 /** EFC member for the family's first student, with the parent as the contact: found by mobile and name, else created. */
@@ -64,14 +102,15 @@ async function memberFor(school: string, loc: string, fam: { first: string; last
 }
 
 /** Called by the joining form on submit. Never throws: { link } on success, { skip } when the old way stays, { fail } on an error. */
-export async function joinLink(cid: string, cf: Row, fam: { first: string; last: string; phone: string; email: string; student: string; dob: string; location: string }, preview = false) {
+export async function joinLink(cid: string, cf: Row, fam: { first: string; last: string; phone: string; email: string; student: string; dob: string; location: string; names?: string[] }, preview = false) {
   const mode = await joinMode();
   const isTest = /test/i.test(fam.first + " " + fam.last);
   if (mode === "off" || (mode === "test" && !isTest)) return { skip: "switched " + mode };
   const school = SCHOOLS.includes(fam.location) ? fam.location : SCHOOLS.find((x) => x === s(cf[JF.recLocation])) ?? "";
-  const t = termsOf(cf, await packages(), new Date(), school);
+  const later = s(((await sql`select data from ama_os.cache where key = ${"later_start:" + cid}`.catch(() => []))[0]?.data as Row | undefined)?.day);
+  const t = termsOf(cf, await packages(), new Date(), school, later);
   if (!t.ok) return { skip: t.why };
-  if (preview) return { skip: "preview", terms: t.body };
+  if (preview) return { skip: "preview", terms: t.body, note: noteOf(cf, t, fam.names ?? [fam.student], school, new Date()) };
   const log = async (result: string, extra: Row) => { await sql`insert into ama_os.audit (actor, action, detail) values ('AMA OS (joining form)', 'joinefclink', ${sql.json({ cid, school, mode, result, terms: t.body, ...extra } as never)})`.catch(() => {}); };
   try {
     const loc = await efcLoc(school);
@@ -79,7 +118,8 @@ export async function joinLink(cid: string, cf: Row, fam: { first: string; last:
     const r = await efcWrite(school, "POST", "/version/1/locations/" + loc + "/members/" + m.id + "/sign-up", t.body, { "Idempotency-Key": crypto.randomUUID() });
     const url = s((r.body ?? {}).url);
     if (r.code < 200 || r.code >= 300 || !/^https:\/\//.test(url)) throw new Error("EFC sign-up " + r.code + " " + s(r.text).slice(0, 160));
-    await log("ok", { member: m.id, created: m.created, expires: s((r.body ?? {}).expiresAt) });
+    let note = ""; try { note = await addNote(school, loc, m.id, noteOf(cf, t, fam.names ?? [fam.student], school, new Date())); } catch (e) { note = "failed " + String(e).slice(0, 120); }
+    await log("ok", { member: m.id, created: m.created, expires: s((r.body ?? {}).expiresAt), note });
     return { link: url, terms: t.body };
   } catch (e) { const msg = String((e as Error).message ?? e).slice(0, 240); await log("failed", { error: msg }); return { fail: msg }; }
 }
