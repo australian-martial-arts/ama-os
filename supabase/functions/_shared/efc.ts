@@ -50,6 +50,19 @@ export async function efcGet(school: string, path: string): Promise<{ code: numb
   }
   return { code: last, body: null };
 }
+/** 29 Dec 2026: like efcGet, but keeps EFC's answer on an error too (a 403 names the missing access, e.g. insufficientScope). */
+export async function efcGetFull(school: string, path: string): Promise<{ code: number; body: unknown }> {
+  const k = await key(school); if (!k) return { code: 0, body: null };
+  const order = BASE ? [BASE, ...BASES.filter((b) => b !== BASE)] : BASES;
+  let out = { code: 0, body: null as unknown };
+  for (const b of order) {
+    const r = await fetch(b + path, { headers: { "X-API-KEY": k, Accept: "application/json" }, signal: AbortSignal.timeout(20000) });
+    const body = await r.json().catch(() => null); out = { code: r.status, body };
+    if (r.ok) { BASE = b; return out; }
+    if (r.status !== 401 && r.status !== 404) break; // a 403 from the right address is the real answer
+  }
+  return out;
+}
 export async function efcLoc(school: string) {
   return (await cached("efc_loc_" + school, 86400, async () => {
     const r = await efcGet(school, "/version/1/identity"); const l = (r.body as { locations?: { id?: string; locationId?: string }[] })?.locations?.[0];

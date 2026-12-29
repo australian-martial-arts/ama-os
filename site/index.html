@@ -1367,6 +1367,24 @@
           var b = $('ggGo'); if (b) b.onclick = function () { b.disabled = true; api('amaos-conn', { act: 'googleconnect' }).then(function (x) { if (x && x.ok && x.url) location.href = x.url; else { b.disabled = false; $('ggErr').textContent = (x && x.error) || 'Couldn\u2019t start.'; } }); };
         };
         api('amaos-conn', { act: 'google' }).then(ggDraw);
+        /* 29 Dec 2026 (Tate): read only, what each school's EFC sells, for exact payment links on the joining form */
+        if (/^(mark|tate)/.test(String((ME && ME.first) || (DJ && DJ.me && DJ.me.first) || '').toLowerCase())) {
+          el.insertAdjacentHTML('beforeend', '<div class="box" id="efcPk"><h3>EFC packages (read only)</h3><p class="note">What each school\u2019s EFC sells, whether AMA OS\u2019s EFC keys may read it, and whether the packages the recommendation page links to are real. Creates and sends nothing.</p><button class="btn" type="button" id="efcPkGo" style="width:auto;padding:9px 18px">Check packages</button><div id="efcPkOut" style="margin-top:10px"></div></div>');
+          $('efcPkGo').onclick = function () {
+            var b = $('efcPkGo'), o = $('efcPkOut'); b.disabled = true; o.innerHTML = '<p class="note">Asking EFC\u2026</p>';
+            api('amaos-conn', { act: 'efcpkgs' }).then(function (r) {
+              b.disabled = false; if (!r || !r.ok) { o.innerHTML = '<p class="msg err">' + esc((r && r.error) || 'Couldn\u2019t check.') + '</p>'; return; }
+              var money = function (v) { return v === null || v === undefined || v === '' ? '' : (typeof v === 'number' ? '$' + v.toFixed(2) : esc(String(v))); };
+              o.innerHTML = '<p class="note">The recommendation page has ' + r.pageCombos + ' package links outside Marrickville.</p>' + r.schools.map(function (x) {
+                if (!x.ok) return '<h4 style="margin:12px 0 4px">' + esc(x.school) + '</h4><p class="note"><span style="color:var(--err)">Can\u2019t read packages</span> (' + esc(String(x.code)) + '): ' + esc(x.error) + '</p>';
+                return '<details style="margin:10px 0"><summary><b>' + esc(x.school) + '</b>: ' + x.count + ' packages' + (x.school === 'Marrickville' ? '' : ', page links found ' + x.pageFound + ' of ' + r.pageCombos + (x.pageMissing.length ? ' (missing: ' + esc(x.pageMissing.slice(0, 12).join('  ')) + (x.pageMissing.length > 12 ? ' \u2026' : '') + ')' : '')) + '</summary>' +
+                  '<table class="tbl" style="margin-top:6px;font-size:13px"><tr><th>Package</th><th>Type</th><th>Sign-up fee</th><th>Billing</th></tr>' + x.packages.map(function (p) {
+                    var sb = p.sub ? Object.keys(p.sub).map(function (k) { return esc(k) + ' ' + (/amount/i.test(k) ? money(p.sub[k]) : esc(String(p.sub[k]))); }).join(', ') : 'none';
+                    return '<tr><td>' + esc(p.name || p.id) + '<div class="note" style="font-size:11px">' + esc(p.id) + '</div></td><td>' + esc(p.type) + '</td><td>' + (p.fee === null ? 'none' : money(p.fee)) + '</td><td>' + sb + '</td></tr>'; }).join('') + '</table></details>';
+              }).join('');
+            });
+          };
+        }
         /* 18 Dec 2026 (Tate): the "is an admin clocked in at Marrickville?" link for GHL workflows (Deputy and Matside) */
         el.insertAdjacentHTML('beforeend', '<div class="box" id="admOn"><h3>Is an admin clocked in? (link for GHL)</h3><p class="note">Loading…</p></div>');
         var ad = $('admOn'), adDraw = function (r) { if (!r || !r.ok) { ad.querySelector('.note').textContent = (r && r.error) || 'Only owners can see this.'; return; }

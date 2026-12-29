@@ -127,6 +127,9 @@ Deno.serve(async (req) => {
       if (act === "google") return json(await GG.googleStatus());
       if (!["mark", "tate"].includes(g.staff.first)) return json({ ok: false, error: "Mark or Tate connects Google." }, 403);
       return json(await GG.googleConnectUrl(g.staff.name)); }
+    if (act === "efcpkgs") { // 29 Dec 2026 (Tate): read only, the packages each school's EFC sells (step one of exact payment links)
+      if (!["mark", "tate"].includes(g.staff.first)) return json({ ok: false, error: "Mark or Tate." }, 403);
+      return json(await (await import("../_shared/efcpkg.ts")).efcPackages()); }
     if (act === "hubcode") { // 27 Dec 2026 (Tate): copy the hub's live code into ama_os.hub_backup (read only; the Hub backup workflow commits it)
       if (!["mark", "tate"].includes(g.staff.first)) return json({ ok: false, error: "Mark or Tate copies the hub's code." }, 403);
       const GG = await import("../_shared/google.ts"); return json(await GG.hubCodeCopy(g.staff.name, body as Record<string, unknown>)); }
