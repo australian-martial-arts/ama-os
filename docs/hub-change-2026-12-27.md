@@ -1,4 +1,4 @@
-# Hub change and switch-over steps (27 Dec 2026; hub v593 deployed 27 Dec with these edits)
+# Hub change and switch-over steps (27 Dec 2026; hub v593 deployed 27 Dec; v594 deployed 29 Dec = the prepared copy below, sections 2 and 2b included)
 
 **Next hub deploy (prepared 27 Dec, commit after 41dc2dc):** `apps-script/Code.gs` is live v593 plus the edits that were never deployed:
 - camp: `campedit` and `campcomp` (and in `AMAOS_ROUTE`), the camp page for Bianca (`campCanSee_`), Tate as a camp roster admin,
@@ -37,7 +37,7 @@ The edits are in `apps-script/Code.gs`, each marked `27 Dec 2026 (Tate)` or usin
 Compare the live editor with this copy first, in case the hub changed since. Check the Toolkit markers in CLAUDE.md are still there.
 AMA OS asks the hub before it takes any of these, and refuses if this change isn't deployed, so both can't send.
 
-## 2b. A second hub change (not deployed: v593 went live before it)
+## 2b. A second hub change (deployed in v594, 29 Dec)
 Needed before any of the ten timers at the end of this page can be switched. Add these to the **live** code by hand; don't paste the
 repo's whole copy. Until then AMA OS refuses to switch them, so nothing can send twice.
 
