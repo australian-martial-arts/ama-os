@@ -84,6 +84,7 @@ pre{white-space:pre-wrap;font-size:12.5px;background:#f2f5f3;border-radius:10px;
   const money = (x) => { const n = Number(x); return isFinite(n) ? '$' + n.toFixed(2) : ''; };
   const STEPS = ['Your details', 'Students', 'Training', 'Agree and sign'];
   let D, S, step = 0, saveT = null, sigDrawn = 0, intro = true; // 11 Dec 2026: the new design shows on Mark's preview link first; families keep the current form until he says go
+  let FP = null; const PW = Q.get('pw') === '1'; // 29 Dec 2026 (Tate): preview of waiting for EFC on this page; on for everyone once Mark OKs it
   const NEW = true; // 11 Dec 2026 5:32pm (Mark): "love it! go live"
   const CLASSES = (t) => /unlimited/i.test(t) ? 'Unlimited classes' : /gold\s*\+/i.test(t) ? '4 classes a week' : /gold/i.test(t) ? '3 classes a week' : /kickstart/i.test(t) ? '2 classes a week' : /1 per week/i.test(t) ? '1 class a week' : '';
 
@@ -191,8 +192,8 @@ pre{white-space:pre-wrap;font-size:12.5px;background:#f2f5f3;border-radius:10px;
     const out = document.createElement('canvas'); out.width = 600; out.height = 200; const o = out.getContext('2d'); o.fillStyle = '#fff'; o.fillRect(0, 0, 600, 200); o.drawImage(cv, 0, 0, 600, 200);
     const go = document.getElementById('next'); go.disabled = true; go.textContent = 'Sending...';
     const r = await call({ act: 'submit', data: S, sig: out.toDataURL('image/png'), preview: PREVIEW });
-    if (r && r.ok && r.preview) { done(S.first_name, false, r.pay); app.insertAdjacentHTML('afterbegin', '<div class="pv">Preview: nothing was saved or sent. This is the screen the family would see.</div>'); app.insertAdjacentHTML('beforeend', '<details class="card"><summary style="cursor:pointer;font-weight:600">What would be saved on the GHL contact</summary><pre>' + esc(JSON.stringify(r.saved, null, 2)) + '</pre></details>'); return; }
-    if (r && r.ok) { lsDel(); done(r.first || S.first_name, r.already, r.pay); return; }
+    if (r && r.ok && r.preview) { const tm = r.efcLink && r.efcLink.terms; FP = tm ? { amount: tm.firstPaymentAmount, date: tm.firstPaymentDate } : null; done(S.first_name, false, r.pay); app.insertAdjacentHTML('afterbegin', '<div class="pv">Preview: nothing was saved or sent. This is the screen the family would see.</div>'); app.insertAdjacentHTML('beforeend', '<details class="card"><summary style="cursor:pointer;font-weight:600">What would be saved on the GHL contact</summary><pre>' + esc(JSON.stringify(r.saved, null, 2)) + '</pre></details>'); return; }
+    if (r && r.ok) { lsDel(); FP = r.firstPay || null; done(r.first || S.first_name, r.already, r.pay); return; }
     go.disabled = false; go.textContent = 'Enrol now'; err.textContent = (r && r.error) || 'Something went wrong. Please try again.';
   }
   // 11 Dec 2026 (Mark's design): straight on to payment setup, explaining whose page it is (the workflow still texts and emails the link)
@@ -206,15 +207,41 @@ pre{white-space:pre-wrap;font-size:12.5px;background:#f2f5f3;border-radius:10px;
   function done(first, already, pay) {
     if (!NEW) { doneOld(first, already); return; }
     const r = (D && D.rec) || {}, up = Number(r.upfront);
-    const amounts = r.weekly ? '<div class="mny"><div class="b"><span>Today</span><strong style="color:var(--g)">' + (isFinite(up) ? (up ? money(up) : 'Nothing') : '') + '</strong></div><div class="b"><span>Each week</span><strong style="color:var(--g)">' + money(r.weekly) + '</strong></div></div>' : '';
+    const fpd = FP && FP.date ? new Date(FP.date + 'T00:00:00').toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' }) : '';
+    const amounts = PW && FP && FP.amount ? '<div class="mny"><div class="b"><span>First payment, ' + esc(fpd) + '</span><strong style="color:var(--g)">' + money(FP.amount) + '</strong></div><div class="b"><span>Then each week</span><strong style="color:var(--g)">' + money(r.weekly) + '</strong></div></div><p class="muted" style="margin-top:-4px">Nothing is taken today. Your first payment includes the uniform and joining fees.</p>' : r.weekly ? '<div class="mny"><div class="b"><span>Today</span><strong style="color:var(--g)">' + (isFinite(up) ? (up ? money(up) : 'Nothing') : '') + '</strong></div><div class="b"><span>Each week</span><strong style="color:var(--g)">' + money(r.weekly) + '</strong></div></div>' : '';
     msg('<div class="done"><div class="tick">&#10003;</div><h1>' + (already ? 'We have your joining form' : 'Form done') + (first ? ', ' + esc(first) : '') + '</h1>' +
       '<p class="sub">' + (pay ? 'One step left: set up your payments.' : 'Your joining form is in.') + '</p></div>' +
       (pay ? '<div style="text-align:left;margin-top:14px"><div class="stp"><i style="background:var(--g2);color:#fff">&#10003;</i><span style="color:var(--mut)"><s>Joining form</s></span></div><div class="stp"><i class="y">2</i><span><b>Payment setup, now</b></span></div><div class="stp"><i>3</i><span>First class</span></div>' +
         '<div class="terms" style="margin:14px 0"><b>Who you\u2019ll see</b><br>Our billing partner, Educational Funding Company (EFC), runs AMA\u2019s direct debits, so their page shows their name, not ours. Have your bank or card details ready.</div>' + amounts +
-        '<a class="btn" href="' + esc(pay) + '" rel="noopener">Set up payments now</a><p class="muted" style="text-align:center">We\u2019ve also texted and emailed you this link, so you can do it later.</p></div>'
+        (PW ? '<div id="pwBox"><a class="btn" id="pwGo" href="' + esc(pay) + '" target="efcpay" rel="noopener">Set up payments now</a></div>' : '<a class="btn" href="' + esc(pay) + '" rel="noopener">Set up payments now</a>') + '<p class="muted" style="text-align:center">We\u2019ve also texted and emailed you this link, so you can do it later.</p></div>'
       : '<p class="muted">Next: we\u2019ll set up your payments with our billing partner, Educational Funding Company, and be in touch. Your enrolment is confirmed once that\u2019s done.</p>') +
       '<p class="muted">We\u2019ve emailed you a copy of your signed form, with the membership terms. Questions? Call us on 02 9569 1943.</p>');
+    if (pay && PW) payWatch(pay, first);
     window.scrollTo(0, 0);
+  }
+
+  /* 29 Dec 2026 (Tate, preview with &pw=1): EFC's page can't sit inside this one (EFC blocks embedding), so it opens in its own window
+     or tab and this page waits, asking AMA OS every few seconds whether EFC says the sign-up is complete. */
+  function payWatch(pay, first) {
+    const box = document.getElementById('pwBox'), go = document.getElementById('pwGo'); if (!box || !go) return;
+    let timer = 0, tries = 0, win = null;
+    const doneBox = function () { clearInterval(timer);
+      box.parentNode.innerHTML = '<div class="done" style="margin-top:6px"><div class="tick">&#10003;</div><h2 style="margin:4px 0">Payments set up' + (first ? ', ' + esc(first) : '') + '</h2>' +
+        '<p class="sub">You\u2019re all done. We\u2019ll see you at your first class.</p></div><div class="stp"><i style="background:var(--g2);color:#fff">&#10003;</i><span style="color:var(--mut)"><s>Joining form</s></span></div><div class="stp"><i style="background:var(--g2);color:#fff">&#10003;</i><span style="color:var(--mut)"><s>Payment setup</s></span></div><div class="stp"><i class="y">3</i><span><b>First class</b></span></div>' +
+        '<p class="muted">You can close the Educational Funding Company page if it\u2019s still open.</p>';
+      try { if (win && !win.closed) win.close(); } catch (e) {} window.scrollTo(0, 0); };
+    const waiting = function (closed) { box.innerHTML = '<div class="terms" style="text-align:center"><b>' + (closed ? 'Not finished yet' : 'Waiting for your payment setup\u2026') + '</b><br>' +
+      (closed ? 'It looks like the payment page was closed before it was finished.' : 'Finish the steps on the Educational Funding Company page. This page will update by itself when it\u2019s done.') + '</div>' +
+      '<a class="btn" id="pwGo" href="' + esc(pay) + '" target="efcpay" rel="noopener" style="margin-top:10px">' + (closed ? 'Open the payment page again' : 'Open the payment page') + '</a>';
+      document.getElementById('pwGo').onclick = open; };
+    const check = function () { tries++;
+      if (PREVIEW) { if (tries >= 3) doneBox(); return; } // a preview pretends EFC finished after a few seconds
+      call({ act: 'paystate' }).then(function (r) { if (r && r.state === 'complete') doneBox(); else if (win && win.closed && tries > 2) waiting(true); }).catch(function () {});
+      if (tries > 300) clearInterval(timer); };
+    const open = function (ev) { try { win = window.open(pay, 'efcpay'); } catch (e) { win = null; } if (win) { ev.preventDefault(); }
+      waiting(false); clearInterval(timer); tries = 0; timer = setInterval(check, 5000); };
+    go.onclick = open;
+    if (!PREVIEW) call({ act: 'paystate' }).then(function (r) { if (r && r.state === 'complete') doneBox(); }).catch(function () {});
   }
 
   // An older long link (loc=...&w=..., no contact id): open it on the old GHL join page, which still handles those.

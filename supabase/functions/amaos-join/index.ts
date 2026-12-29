@@ -134,6 +134,7 @@ async function longLink(path: string) { // the signature image GHL shows in its 
 }
 const b64 = (d: string) => Uint8Array.from(atob(d.replace(/^data:image\/png;base64,/, "")), (ch) => ch.charCodeAt(0));
 
+const PAYC = new Map<string, { at: number; state: string }>();
 Deno.serve(async (req) => {
   const c = cors(req.headers.get("origin"));
   if (req.method === "OPTIONS") return new Response("ok", { headers: c.headers });
@@ -148,6 +149,17 @@ Deno.serve(async (req) => {
       await sql`insert into ama_os.join_drafts (cid, data, step, at) values (${cid}, ${sql.json(data as never)}, ${Number(b.step) || 0}, now())
         on conflict (cid) do update set data = excluded.data, step = excluded.step, at = now()`;
       return json({ ok: true });
+    }
+    if (act === "paystate") { // 29 Dec 2026 (Tate, preview): the done screen waits while EFC's page is open and shows "Payments set up" once EFC says the sign-up is complete
+      const j = await sql`select school, head from ama_os.join_enrol where cid = ${cid} order by at desc limit 1`;
+      if (!j.length) return json({ ok: true, state: "none" });
+      const hit = PAYC.get(cid); if (hit && Date.now() - hit.at < 4000) return json({ ok: true, state: hit.state });
+      try {
+        const E = await import("../_shared/efc.ts"), school = String(j[0].school), loc = await E.efcLoc(school);
+        const r = await E.efcGetFull(school, "/version/1/locations/" + loc + "/members/" + String(j[0].head) + "/sign-up");
+        const state = r.code === 200 ? s((r.body as Row)?.state) || "unknown" : "unknown"; PAYC.set(cid, { at: Date.now(), state });
+        return json({ ok: true, state });
+      } catch (e) { console.log("join paystate " + cid + " " + e); return json({ ok: true, state: "unknown" }); }
     }
     if (act !== "submit") return json({ ok: false, error: "Unknown request" });
     const { v, missing } = check((b.data ?? {}) as Row), sig = s(b.sig), preview = !!b.preview;
@@ -185,7 +197,7 @@ Deno.serve(async (req) => {
     } catch (e) { console.log("join pdf " + e); }
     const ins = await sql`insert into ama_os.joins (cid, data, sig_path, pdf_path, result, ip, ua) values (${cid}, ${sql.json({ ...v, summary, terms_version: T.version } as never)}, ${sigOk ? sigPath : ""}, ${pdfPath}, 'saving', ${ip}, ${ua}) returning id`;
     const id = ins[0].id as number;
-    let result = "ok", warn = "";
+    let result = "ok", warn = "", firstPay: { amount: number; date: string } | null = null;
     try {
       try { await ghl("/contacts/" + cid, "PUT", { ...top, customFields }); }
       catch (e) { // GHL keeps one contact per mobile and per email: save everything else, keep the contact's own mobile and email
@@ -196,6 +208,7 @@ Deno.serve(async (req) => {
       try {
         const cf = (await contact(cid)).cf;
         const L = await joinLink(cid, cf, { first: v.first_name, last: v.last_name, phone: mobile(v.phone), email: v.email, student: v.names[0] ?? "", dob: v.dobs[0] ?? "", location: v.location, names: v.names.slice(0, v.count), dobs: v.dobs.slice(0, v.count) });
+        if ("link" in L && L.link && "terms" in L && L.terms) firstPay = { amount: Number((L.terms as Row).firstPaymentAmount), date: s((L.terms as Row).firstPaymentDate) };
         if ("link" in L && L.link) await ghl("/contacts/" + cid, "PUT", { customFields: [{ id: F.efc, field_value: L.link }, { id: F.manual, field_value: "No" }] });
         else if ("fail" in L && L.fail) warn = (warn ? warn + "; " : "") + "own EFC link failed, kept the usual link (" + String(L.fail).slice(0, 100) + ")";
       } catch (e) { console.log("join efc link " + cid + " " + e); }
@@ -206,6 +219,6 @@ Deno.serve(async (req) => {
     await sql`delete from ama_os.join_drafts where cid = ${cid}`;
     await sql`insert into ama_os.audit (actor, action, detail) values (${v.first_name + " " + v.last_name + " (family, joining form)"}, 'joinform', ${sql.json({ cid, location: v.location, students: v.count, warn } as never)})`;
     const pay = await contact(cid).then((x) => payOf(x.cf)).catch(() => "");
-    return json({ ok: true, first: v.first_name, pay });
+    return json({ ok: true, first: v.first_name, pay, firstPay });
   } catch (e) { console.log("amaos-join " + e); return json({ ok: false, error: "Something went wrong. Please try again, or call us on " + PHONE + "." }); }
 });

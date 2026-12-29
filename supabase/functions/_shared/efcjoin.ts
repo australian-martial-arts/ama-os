@@ -57,7 +57,9 @@ export function termsOf(cf: Row, pkg: Record<string, string>, today: Date, schoo
   // a later start ("Start at a later date" in the recommendation): the first debit falls on that day (a week after it with a promotion)
   if (!later) later = s(q.get("ls")); // saved with the recommendation itself (the hub's later-start log may not reach AMA OS)
   const start = /^\d{4}-\d{2}-\d{2}$/.test(later) && later > sydDate(today) ? new Date(later + "T02:00:00Z") : today;
-  const body: Row = { packageId, signUpFee: signUp, firstPaymentDate: sydDate(weekToday ? start : new Date(start.getTime() + 7 * 864e5)), firstPaymentAmount: r2(weekly), followingPaymentAmount: r2(weekly) };
+  // 29 Dec 2026 (Tate): "put the joining fee in the first payment": nothing is taken at sign-up; the first debit is the uniform and joining
+  // fees plus a week (on a promotion the free week is skipped by the date, as before), then the weekly amount
+  const body: Row = { packageId, signUpFee: 0, firstPaymentDate: sydDate(weekToday ? start : new Date(start.getTime() + 7 * 864e5)), firstPaymentAmount: r2(signUp + weekly), followingPaymentAmount: r2(weekly) };
   return { ok: true as const, key, promo, weekToday, later: start === today ? "" : later, body };
 }
 
@@ -69,18 +71,18 @@ export function noteOf(cf: Row, t: { promo: string; weekToday: boolean; later?: 
   const disc = Math.max(0, rows.length - 2); // 25% off from the third member, on the cheapest (the page's rule)
   const off = new Set(rows.map((r, i) => i).filter((i) => !/special rate/i.test(rows[i].pkg)).sort((a, b) => (rows[a].rate || 0) - (rows[b].rate || 0)).slice(0, disc));
   const special = (s(sum).match(/SPECIAL RATE approved by[^\n]*/) ?? [""])[0].replace(/\s*(MANUAL BILLING - do not use the standard EFC package\.|Payment: the family gets their own EFC link[^\n]*)$/, "").trim();
-  const b = t.body, fee = Number(b.signUpFee), wk = Number(b.followingPaymentAmount);
+  const b = t.body, wk = Number(b.followingPaymentAmount), fee = Math.round((Number(b.firstPaymentAmount) - wk + Number(b.signUpFee || 0)) * 100) / 100; // the fees ride in the first debit
   const out = ["AMA OS: membership breakdown (" + school + ", joining form " + sydDate(today) + ")", ""];
   out.push("Students:");
   for (const [i, r] of rows.entries()) out.push("- " + r.name + ": " + r.pkg + (Number.isFinite(r.rate) ? ", " + $(r.rate) + "/week" : "") + (off.has(i) && Number.isFinite(r.rate) ? " (25% family discount, normally " + $(r.rate / 0.75) + ")" : "") + (/special rate/i.test(r.pkg) ? " (special rate)" : ""));
   if (!rows.length && line("Members:")) out.push("- " + line("Members:"));
   out.push("", "Family weekly: " + $(wk) + (disc ? " (family discount applied)" : ""));
-  out.push("Due today: " + $(fee + (t.weekToday ? wk : 0)) + " = uniform and joining " + $(fee) + (t.weekToday ? " + first week " + $(wk) + (t.later ? " (the first week is debited on the start day, " + t.later + ")" : "") : " (first week free)"));
+  out.push("First debit: " + $(Number(b.firstPaymentAmount)) + " on " + s(b.firstPaymentDate) + " = uniform and joining " + $(fee) + " + " + (t.weekToday ? "first week " : "second week (first week free) ") + $(wk) + ". Nothing is taken at sign-up.");
   if (t.later) out.push("Starts later: " + t.later + ". First debit " + s(b.firstPaymentDate) + ".");
   if (t.promo) out.push("Promotion: " + t.promo + " (free uniform, first week free; debits start " + s(b.firstPaymentDate) + ")");
   if (special) out.push("Special rate: " + special.replace(/^SPECIAL RATE /, ""));
   const by = line("Recommended by:"); if (by) out.push("Recommended by: " + by);
-  out.push("", "Payment link terms (made by AMA OS): sign-up " + $(fee) + ", first debit " + $(Number(b.firstPaymentAmount)) + " on " + s(b.firstPaymentDate) + ", then " + $(wk) + " a week.");
+  out.push("", "Payment link terms (made by AMA OS): sign-up " + $(Number(b.signUpFee || 0)) + ", first debit " + $(Number(b.firstPaymentAmount)) + " on " + s(b.firstPaymentDate) + ", then " + $(wk) + " a week.");
   return out.join("\n");
 }
 async function addNote(school: string, loc: string, memberId: string, text: string) {
