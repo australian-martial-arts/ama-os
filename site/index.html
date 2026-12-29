@@ -1347,6 +1347,19 @@
             });
           };
         
+          /* 29 Dec 2026 (Tate): the joining form's own EFC links (switch) */
+          el.insertAdjacentHTML('beforeend', '<div class="box"><h3>Joining form: the family\u2019s own EFC link</h3><p class="note">When a family submits the joining form, AMA OS makes their own EFC payment link with the agreed fee, weekly amount and (with a promotion) a first payment a week later, and puts it in the link the payment workflow already texts and emails. Existing families still go to the office. <b>Test</b> does it only for contacts whose name contains \u201ctest\u201d. If anything fails, the family gets the usual link.</p><div id="jlOut" class="note">Loading\u2026</div></div>');
+          var jlShow = function (r) {
+            if (!r || !r.ok) { $('jlOut').innerHTML = '<span style="color:var(--err)">' + esc((r && r.error) || 'Couldn\u2019t load.') + '</span>'; return; }
+            $('jlOut').innerHTML = '<div style="display:flex;gap:6px;margin:6px 0">' + ['off', 'test', 'on'].map(function (m) { return '<button type="button" class="chip' + (r.mode === m ? ' on' : '') + '" data-jl="' + m + '" style="' + (r.mode === m ? 'font-weight:600;border-color:var(--ink)' : '') + '">' + (m === 'off' ? 'Off' : m === 'test' ? 'Test only' : 'On for everyone') + '</button>'; }).join('') + '</div>' +
+              '<div>Now: <b>' + esc(r.mode) + '</b>' + (r.by ? ' (set by ' + esc(r.by) + ')' : '') + '</div>' +
+              (r.recent && r.recent.length ? '<table class="tbl" style="margin-top:8px;font-size:13px"><tr><th>When</th><th>School</th><th>Result</th><th>Terms</th></tr>' + r.recent.map(function (x) { var d = x.detail || {}, tm = d.terms || {};
+                return '<tr><td>' + esc(new Date(x.at).toLocaleString('en-AU')) + '</td><td>' + esc(d.school || '') + '</td><td>' + esc(d.result || '') + (d.error ? '<div class="note" style="font-size:11px">' + esc(d.error) + '</div>' : '') + '</td><td>fee $' + esc(String(tm.signUpFee)) + ', $' + esc(String(tm.followingPaymentAmount)) + '/wk' + (tm.firstPaymentDate ? ', first ' + esc(tm.firstPaymentDate) : '') + '</td></tr>'; }).join('') + '</table>' : '<div class="note" style="margin-top:6px">None made yet.</div>');
+            Array.prototype.forEach.call($('jlOut').querySelectorAll('[data-jl]'), function (b) { b.onclick = function () {
+              var m = b.getAttribute('data-jl'); if (m === 'on' && !confirm('Turn on for every family? Mark should have seen a full test first.')) return;
+              api('amaos-conn', { act: 'joinlinks', mode: m }).then(jlShow); }; });
+          };
+          api('amaos-conn', { act: 'joinlinks' }).then(jlShow);
           /* 29 Dec 2026 (Tate): TEST ONLY, one EFC sign-up link with agreed terms, for an EFC record whose name contains "test". EFC never sends it. */
           el.insertAdjacentHTML('beforeend', '<div class="box"><h3>Test sign-up link</h3><p class="note">Makes one EFC payment sign-up link with the terms below, for the EFC record with this mobile. It only works if that record\u2019s name contains \u201ctest\u201d, and EFC sends nothing: the link shows here. Open it to check the price; don\u2019t pay. Press Check packages first to fill the package list.</p>' +
             '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin:8px 0">' +
