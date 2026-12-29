@@ -25,7 +25,7 @@ SP_NEW && !function () {
   }
   function m2(n) { return "$" + Number(n).toFixed(2); }
   function msg(t) { var q = $("spMsg"); if (q) q.textContent = t || ""; }
-  function rows() { return Object.keys(TIERS).filter(function (c) { return weekly(c) !== null || num("spJoin_" + c) !== null || num("spUni_" + c) !== null; }); }
+  function rows() { var ch = chosen(); return Object.keys(TIERS).filter(function (c) { return ch[c]; }).filter(function (c) { return weekly(c) !== null || num("spJoin_" + c) !== null || num("spUni_" + c) !== null; }); }
   function chosen() { var s = {}; [].forEach.call(document.querySelectorAll(".mem"), function (x) { if (x.value) s[x.value] = 1; }); return s; }
 
   var css = document.createElement("style");
@@ -45,8 +45,9 @@ SP_NEW && !function () {
     Object.keys(TIERS).forEach(function (c) {
       var w = weekly(c), out = $("spNow_" + c), tr = $("spRow_" + c); if (!out) return;
       out.textContent = w === null ? "" : isNaN(w) || w <= 0 ? "check the price" : m2(w) + "/wk";
-      if (tr) tr.classList.toggle("dim", !chosen()[c] && w === null);
+      if (tr) tr.style.display = chosen()[c] ? "" : "none"; // only the programs this family is getting
     });
+    var none = !Object.keys(chosen()).length, e = $("spNone"); if (e) e.style.display = none ? "" : "none"; if ($("spTbl")) $("spTbl").style.display = none ? "none" : "";
   }
 
   function build() {
@@ -63,7 +64,7 @@ SP_NEW && !function () {
           '<td><input id="spUni_' + c + '" type="text" inputmode="decimal" placeholder="$' + o.uniform + '"></td>' +
           '<td class="now" id="spNow_' + c + '"></td></tr>';
       }).join("") + '</tbody></table>' +
-      '<label class="why">Reason (office only, not shown to the family)<input id="spWhy" type="text" placeholder="Why this family gets special rates"></label>' +
+      '<p id="spNone" class="sp-note" style="display:none">Choose a membership for each member above, then their programs show here.</p>' + '<label class="why">Reason (office only, not shown to the family)<input id="spWhy" type="text" placeholder="Why this family gets special rates"></label>' +
       '<div class="sp-note">Leave a box blank to keep the normal price. A rate applies to every member on that program. Approved by ' + me + '.</div>' +
       '<div id="spMsg" role="status"></div></div>';
     calc.parentNode.insertBefore(box, calc);
