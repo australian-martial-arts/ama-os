@@ -144,12 +144,13 @@
       '<div class="tx-bh"><b>' + esc(S.q ? 'Search results' : bx[1]) + '</b>' + (S.q ? '' : S.box === 'waiting' ? 'the family texted last' : S.box === 'snoozed' ? 'they come back on their own' : S.box === 'spam' ? 'marked spam, or caught by the spam filter; press Not spam to put one back' : S.box === 'done' ? 'recently done first' : S.box === 'fb' ? 'Messenger messages from GHL, newest first' : S.box === 'ig' ? 'Instagram messages from GHL, newest first' : S.box === 'problems' ? 'calls the AI thinks need a look, newest first' + alertLine() : S.box === 'calls' ? 'GHL calls, newest first' + (S.callMissed ? ' · ' + S.callMissed + ' missed today' : '') : 'newest first') + '</div>' +
       '<div class="tx-list" id="txList">' + (S.rows.length ? S.rows.map((S.box === 'calls' || S.box === 'problems') && !S.q ? callRow : row).join('') + (S.more ? '<div class="tx-empty"><button type="button" class="tx-ib" id="txMore">Show more</button></div>' : '') :
         '<div class="tx-empty">' + (S.busy ? 'Loading…' : S.q ? 'No texts match “' + esc(S.q) + '”.' : S.box === 'waiting' ? 'Nothing waiting for a reply.' : S.box === 'snoozed' ? 'Nothing snoozed. Press Snooze on a conversation to hide it till later.' : S.box === 'spam' ? 'No spam. Press Spam on a conversation to move it here.' : S.box === 'unread' ? 'All read.' : S.box === 'problems' ? 'No problem calls. Each answered call gets an AI summary once GHL has its transcript, and any that sound like a problem show here.' : S.box === 'calls' ? 'No calls yet. Calls show here as GHL logs them (new calls from 16 December).' : S.box === 'fb' || S.box === 'ig' ? (S.sync && S.sync.socialLeft ? 'Bringing in ' + CH[S.box] + ' messages from GHL. They show here as each conversation is read.' : 'No ' + CH[S.box] + ' messages.') : 'Nothing here.') + '</div>') + '</div></section>';
-    var th = '<section class="tx-th" id="txTh">' + (S.open ? thread() : '<div class="tx-blank"><div>Pick a conversation<div class="tx-kbd"><kbd>j</kbd> <kbd>k</kbd> move · <kbd>Enter</kbd> open · <kbd>e</kbd> done · <kbd>u</kbd> unread · <kbd>/</kbd> search</div></div></div>') + '</section>';
+    var th = '<section class="tx-th" id="txTh">' + (S.open ? thread() : S.to ? '<div class="tx-blank"><div role="status">' + (S.to.err ? esc(S.to.err) + '<div style="margin-top:12px"><button type="button" class="tx-ib" id="txToX">See all texts</button></div>' : 'Opening the conversation' + (S.to.name ? ' with ' + esc(S.to.name) : '') + '…') + '</div></div>' : '<div class="tx-blank"><div>Pick a conversation<div class="tx-kbd"><kbd>j</kbd> <kbd>k</kbd> move · <kbd>Enter</kbd> open · <kbd>e</kbd> done · <kbd>u</kbd> unread · <kbd>/</kbd> search</div></div></div>') + '</section>';
     var sd = '<aside class="tx-side" id="txSide">' + (S.open ? side() : '') + '</aside>';
     var scroll = el.querySelector('#txList') ? el.querySelector('#txList').scrollTop : 0; var mOld = el.querySelector('#txMsgs'), mTop = mOld ? mOld.scrollTop : null, mOpen = !!(mOld && mOld.querySelector('details[data-tr][open]'));
-    el.innerHTML = '<div class="tx-wrap"><div class="tx' + (S.open ? ' op' : '') + (S.side ? ' sideon' : ' noside') + (S.drawer && S.open ? ' drawer' : '') + '">' + nav + lc + th + sd + '</div></div>';
+    var ta = document.activeElement, keep = ta && ta.id === 'txText' && S.drawn === S.open ? [ta.selectionStart, ta.selectionEnd] : null; S.drawn = S.open; // 29 Dec 2026: messages arriving don't take the cursor out of the typing box
+    el.innerHTML = '<div class="tx-wrap"><div class="tx' + (S.open || S.to ? ' op' : '') + (S.side ? ' sideon' : ' noside') + (S.drawer && S.open ? ' drawer' : '') + '">' + nav + lc + th + sd + '</div></div>';
     var L = el.querySelector('#txList'); if (L) L.scrollTop = scroll;
-    wire(); var mNew = el.querySelector('#txMsgs'); if (mOpen && mNew && mTop != null) mNew.scrollTop = mTop; else bottom(); trKeep(el); // keep your place while a transcript is open
+    wire(); var mNew = el.querySelector('#txMsgs'); if (mOpen && mNew && mTop != null) mNew.scrollTop = mTop; else bottom(); if (keep) { var tn = el.querySelector('#txText'); if (tn) { tn.focus(); try { tn.setSelectionRange(keep[0], keep[1]); } catch (e) {} } } trKeep(el); // keep your place while a transcript is open
   }
   function bottom() { var m = S.el && S.el.querySelector('#txMsgs'); if (m) m.scrollTop = m.scrollHeight; }
   function syncLine() { var y = S.sync || {}, t = (S.counts && S.counts.total) || 0;
@@ -245,6 +246,7 @@
     Array.prototype.forEach.call(el.querySelectorAll('.tx-row'), function (r) { r.onclick = function () { S.cur = Number(r.dataset.i); openThread(r.dataset.id); }; r.onmouseenter = function () { prefetch(r.dataset.id); }; r.ontouchstart = function () { prefetch(r.dataset.id); }; });
     wireAlert(el);
     var mo = el.querySelector('#txMore'); if (mo) mo.onclick = function () { load(true); };
+    var tox = el.querySelector('#txToX'); if (tox) tox.onclick = function () { S.to = null; draw(); };
     var bk = el.querySelector('#txBack'); if (bk) bk.onclick = function () { S.open = null; S.th = null; draw(); };
     var st = el.querySelector('#txSideT'); if (st) st.onclick = function () { var w = S.el.querySelector('.tx-wrap'); if (w && w.clientWidth < 1300) { S.drawer = !S.drawer; draw(); return; } S.side = !S.side; try { localStorage.setItem('amaosTxSide', S.side ? '1' : '0'); } catch (e) {} draw(); };
     Array.prototype.forEach.call(el.querySelectorAll('[data-op]'), function (b) { b.onclick = function () { act(b.dataset.op); }; });
@@ -366,7 +368,7 @@
   function prefetch(id) { if (!id || S.tc[id] || S.tcBusy[id]) return; S.tcBusy[id] = 1;
     API({ op: 'thread', id: id, peek: true }).then(function (j) { delete S.tcBusy[id]; if (j && j.ok) { S.tc[id] = j; if (S.open === id && (!S.th || S.th.stub)) { S.th = j; draw(); } } }, function () { delete S.tcBusy[id]; }); }
   function openThread(id, peek) {
-    S.drawer = false; S.open = id; var row = S.rows.filter(function (r) { return r.id === id; })[0];
+    S.to = null; S.drawer = false; S.open = id; var row = S.rows.filter(function (r) { return r.id === id; })[0];
     S.th = S.tc[id] ? Object.assign({}, S.tc[id], { thread: Object.assign({}, S.tc[id].thread, row ? { status: row.status, handler: row.handler } : {}) }) : row ? { stub: true, thread: row, msgs: [], notes: [] } : null; draw();
     API({ op: 'thread', id: id, peek: !!peek }).then(function (j) { if (j && j.ok) S.tc[id] = j; if (S.open !== id) return; S.th = j && j.ok ? j : (S.th && !S.th.stub ? S.th : { thread: { id: id, name: 'Could not load' }, msgs: [] }); S.canSend = !!(j && j.canSend);
       if (!peek) S.rows.forEach(function (r) { if (r.id === id) r.unread = false; }); draw(); if (!peek) { counts(); autoSug(id, j); } });
@@ -392,9 +394,14 @@
   });
   var poll = null;
   window.AMA_TEXTS_OPEN_CONV = function (id) { S.want = id; };
+  // 29 Dec 2026 (Tate: "make text opens up a convo in texts"): the Text button on a family opens their conversation, ready to type
+  window.AMA_TEXTS_TO = function (phone, name) { S.wantTo = { phone: String(phone || ''), name: String(name || '') }; };
+  function openTo(w) { S.box = 'all'; S.q = ''; S.open = null; S.th = null; S.cur = -1; S.to = w; load();
+    API({ op: 'to', phone: w.phone }).then(function (j) { if (S.to !== w) return; if (j && j.ok) { S.replyFocus = true; openThread(j.id); } else { w.err = (j && j.error) || 'The conversation could not be opened.'; draw(); } },
+      function () { if (S.to === w) { w.err = 'The conversation could not be opened. Check the internet and try again.'; draw(); } }); }
   window.AMA_TEXTS_SEARCH = function (q, one) { S.wantQ = String(q || ''); S.wantOne = !!one; }; // 17 Dec 2026: from the Ctrl+K search (one: open it if there's just one)
   window.AMA_TEXTS_BOX = function (b) { S.wantBox = String(b || ''); }; // 17 Dec 2026: the bell opens a box (calls, missed, problems)
-  window.AMA_TEXTS = { open: function (el) { S.el = el; try { S.side = localStorage.getItem('amaosTxSide') !== '0'; } catch (e) {} if (S.wantBox) { S.box = S.wantBox; S.wantBox = ''; S.q = ''; S.open = null; S.th = null; S.cur = -1; } if (S.wantQ) { S.q = S.wantQ; S.wantQ = ''; S.open = null; S.th = null; S.cur = -1; S.autoOne = S.wantOne; S.wantOne = false; } if (S.want) { var w = S.want; S.want = null; S.box = 'calls'; S.q = ''; load().then(function () { openThread(w); }); } else load(); clearInterval(poll);
+  window.AMA_TEXTS = { open: function (el) { S.el = el; try { S.side = localStorage.getItem('amaosTxSide') !== '0'; } catch (e) {} S.to = null; if (S.wantBox) { S.box = S.wantBox; S.wantBox = ''; S.q = ''; S.open = null; S.th = null; S.cur = -1; } if (S.wantQ) { S.q = S.wantQ; S.wantQ = ''; S.open = null; S.th = null; S.cur = -1; S.autoOne = S.wantOne; S.wantOne = false; } if (S.want) { var w = S.want; S.want = null; S.box = 'calls'; S.q = ''; load().then(function () { openThread(w); }); } else if (S.wantTo) { var wt = S.wantTo; S.wantTo = null; openTo(wt); } else load(); clearInterval(poll);
     poll = setInterval(function () { if (S.el && S.el.isConnected && !S.el.closest('[hidden]') && !document.hidden && !S.pending) { var a = document.activeElement; if (!(a && (a.id === 'txText' || a.id === 'txNoteT' || a.id === 'txQ'))) refresh(); } }, 15000); } };
   var t0 = document.getElementById('tabTexts'); if (t0 && !t0.hidden) window.AMA_TEXTS.open(t0);
 })();

@@ -3,7 +3,7 @@
 // then new texts every 2 minutes), plus AMA OS's own working state (done, handler, team notes). GHL still sends every text and
 // still owns its automatic ones (one owner); a reply typed here is sent through GHL as the staff member, never automatically.
 import { sql } from "./amaos.ts";
-import { ghl } from "./ghl.ts";
+import { ghl, ghlPost } from "./ghl.ts";
 import { key as secretKey } from "./keys.ts";
 import { claudeFetch } from "./claude.ts";
 
@@ -52,6 +52,25 @@ export async function saveConvs(list: Row[]) {
 async function convPage(after?: number) {
   const q: Record<string, string | number> = { locationId: LOC, limit: 100, sort: "desc", sortBy: "last_message_date" }; if (after) q.startAfterDate = after;
   const j = await ghl("/conversations/search", q); return ((j.conversations ?? []) as Row[]);
+}
+
+/** 29 Dec 2026 (Tate: "make text opens up a convo in texts"): the conversation for a mobile. The one already here; if there's none, GHL's own,
+ *  and if they've never been messaged, an empty one is started in GHL. Nothing is sent. */
+async function convFor(phone: string, seeStaff: boolean): Promise<{ id: string } | { error: string }> {
+  const m9 = phone.replace(/\D/g, "").slice(-9); if (m9.length < 9) return { error: "That mobile number doesn't look right." };
+  const here = (await sql`select id, ${STAFF} as is_staff from ama_os.sms_threads where right(regexp_replace(phone, '\\D', '', 'g'), 9) = ${m9} order by (n > 0) desc, (status <> 'spam') desc, last_at desc nulls last limit 1`)[0];
+  if (here) return here.is_staff && !seeStaff ? { error: "That's a staff number, so its texts aren't shown here." } : { id: s(here.id) };
+  try {
+    const c = (await ghl("/contacts/search/duplicate", { locationId: LOC, number: "+61" + m9 })).contact as Row | null, cid = s(c?.id);
+    if (!cid) return { error: "There's no GHL contact with this mobile yet, so AMA OS can't text them. Add them in GHL first." };
+    let v = ((await ghl("/conversations/search", { locationId: LOC, contactId: cid })).conversations as Row[] ?? [])[0];
+    if (!v) { const b = ((await ghlPost("/conversations/", { locationId: LOC, contactId: cid })).body ?? {}) as Row; v = (b.conversation as Row) ?? b; }
+    const id = s(v?.id); if (!id) return { error: "GHL couldn't open a conversation for this mobile. Try again in a minute." };
+    await saveConvs([{ ...v, id, contactId: cid, phone: s(v.phone || c?.phone) || "+61" + m9, fullName: s(v.fullName || v.contactName) || [c?.firstName, c?.lastName].map(s).filter(Boolean).join(" ") }]);
+    const t = (await sql`select ${STAFF} as is_staff from ama_os.sms_threads where id = ${id}`)[0]; if (t?.is_staff && !seeStaff) return { error: "That's a staff number, so its texts aren't shown here." };
+    await readConv(id, true, await users()).catch((e) => console.log("texts convFor read " + s(e).slice(0, 200)));
+    return { id };
+  } catch (e) { console.log("texts convFor " + s(e).slice(0, 200)); return { error: "GHL didn't answer, so the conversation couldn't be opened. Try again in a minute." }; }
 }
 
 /** Read one conversation's texts from GHL. All of them the first time; after that, only until a text already here. */
@@ -294,6 +313,7 @@ export async function textsApi(me: { name: string; first: string }, b: Row) {
     if (!why) why = all ? "GHL gave this reason: " + all.slice(0, 300) : "GHL marked it " + (s(msg.status) || s(m.status) || "failed") + " but didn't say why.";
     return { ok: true, why, code, status: s(msg.status) || s(m.status), detail: all.slice(0, 600), overseas };
   }
+  if (op === "to") { const r = await convFor(s(b.phone), seeStaff); return "error" in r ? { ok: false, error: r.error } : { ok: true, id: r.id }; }
   const id = s(b.id); if (!id) return { ok: false, error: "Which conversation?" };
   if (op === "thread") {
     const t = (await sql`select ${SEL}, ${STAFF} as is_staff from ama_os.sms_threads where id = ${id}`)[0]; if (!t || (t.is_staff && !seeStaff)) return { ok: false, error: "Not found." };
