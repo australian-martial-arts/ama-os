@@ -40,7 +40,9 @@ async function claudeSend(url: string, init: RequestInit): Promise<Response> {
   let swap = RETRY.has(r.status) || (r.status === 404 && /\/batches\//.test(url));
   // 23 Dec 2026 (Tate: calls stuck on "Being read"): the main key ran out of credit and nothing moved to the backup, so call reading stopped.
   // Empty credit moves to the backup key again; AMA OS's own daily AI limits (costguard.ts) count both keys, so spend stays capped.
-  if (!swap && r.status === 400) { try { swap = /credit balance|billing/i.test(await r.clone().text()); } catch (_) { /* keep the first answer */ } }
+  // 29 Dec 2026 (Tate: "the backup key has space"): the main account's monthly spend limit ("You have reached your specified API usage limits")
+  // moves to the backup key too, until the main one is back. A plain rate limit (too many at once) still doesn't.
+  if (!swap && (r.status === 400 || r.status === 429)) { try { swap = /credit balance|billing|specified (workspace )?API usage limits/i.test(await r.clone().text()); } catch (_) { /* keep the first answer */ } }
   if (!swap) return r;
   const backup = await key("ANTHROPIC_API_KEY_BACKUP");
   const h = new Headers(init.headers ?? {});
