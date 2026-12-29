@@ -121,7 +121,7 @@ export async function endTest(by: string, b: Row) {
   const m = pick, id = s(m.id ?? m.memberId), M = L + "/members/" + id;
   const look = async () => {
     const [sub, en, su] = await Promise.all([efcGetFull(school, M + "/subscriptions"), efcGetFull(school, M + "/enrolment"), efcGetFull(school, M + "/sign-up")]);
-    const subs = listOf(sub.body).map((x) => ({ id: s(x.id), status: s(x.status ?? x.state), startDate: s(x.startDate), endDate: s(x.endDate), cancelledOn: s(x.cancelledOn ?? x.cancelledAt), amount: x.amount ?? x.paymentAmount ?? x.followingPaymentAmount ?? null, next: s(x.nextPaymentDate ?? x.nextInvoiceDate), raw: x }));
+    const subs = listOf(sub.body).map((x) => ({ id: s(x.id), status: s(x.status ?? x.state), startDate: s(x.startDate), endDate: s(x.endDate), cancelledOn: s(x.cancelledOn ?? x.cancelledAt), cancelled: x.cancelled === true, amount: x.amount ?? x.paymentAmount ?? x.followingPaymentAmount ?? null, next: s(x.nextPaymentDate ?? x.nextInvoiceDate), raw: x }));
     return { subs, subsCode: sub.code, enrolment: en.code === 200 ? en.body : en.code, signUp: su.code === 200 ? su.body : su.code };
   };
   const before = await look();
@@ -136,6 +136,6 @@ export async function endTest(by: string, b: Row) {
     await sql`insert into ama_os.audit (actor, action, detail) values (${by}, 'efc end test', ${sql.json({ school, member: nm(m), memberId: id, expire: out.expire } as never)})`.catch(() => {});
   }
   await sql`insert into ama_os.cache (key, data, at) values ('efc_end_test', ${sql.json(out as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`.catch(() => {});
-  const live = (x: { subs: { endDate: string; cancelledOn: string; status: string }[] }) => x.subs.filter((s0) => !s0.endDate && !s0.cancelledOn && !/cancel|ended|expired/i.test(s0.status)).length;
-  return { ok: true, member: nm(m), subscriptions: before.subs.length, liveBefore: live(before), ...(b.go ? { expire: out.expire, liveAfter: live(out.after8s as never), after: (out.after8s as { subs: unknown[] }).subs } : { subs: before.subs.map((x) => ({ status: x.status, startDate: x.startDate, endDate: x.endDate, amount: x.amount, next: x.next })) }) };
+  const live = (x: { subs: { endDate: string; cancelledOn: string; cancelled: boolean; status: string; next: string }[] }) => x.subs.filter((s0) => !s0.cancelled && !s0.endDate && !s0.cancelledOn && !/cancel|ended|expired/i.test(s0.status)).length;
+  return { ok: true, member: nm(m), subscriptions: before.subs.length, liveBefore: live(before), ...(b.go ? { expire: out.expire, liveAfter: live(out.after8s as never), after: (out.after8s as { subs: Row[] }).subs.map((x) => ({ status: x.cancelled ? "cancelled" : x.status, endDate: x.endDate, cancelledOn: x.cancelledOn, next: x.next })) } : { subs: before.subs.map((x) => ({ status: x.status, startDate: x.startDate, endDate: x.endDate, amount: x.amount, next: x.next })) }) };
 }
