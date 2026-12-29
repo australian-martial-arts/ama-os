@@ -7511,10 +7511,12 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     /* 17 Dec 2026 (Tate): actions on a family. On a family press the right arrow (or the arrow button) for what to do with them. */
     /* 18 Dec 2026 (Tate: "make it so I can start a new rec"): the recommendation tool, filled in with the family's details */
     function recStart(f) { f = f || {}; var nm = String(f.title || '').replace(/['\u2019]s family$/i, '').trim().split(/\s+/).filter(Boolean); if (window.AMA_OPEN_REC) window.AMA_OPEN_REC({ first: nm[0] || '', last: nm.slice(1).join(' '), phone: f.mobile || '', email: f.email || '', loc: f.school || '', kid1: (f.kids || [])[0] || '', kid2: (f.kids || [])[1] || '', cid: f.cid || '' }); else location.href = '/recommend/'; }
+    /* 29 Dec 2026 (Tate): text a family from AMA OS: their conversation opens in Texts */
+    function famText(f) { if (window.AMA_TEXTS_TO) window.AMA_TEXTS_TO(f.mobile, f.title || ''); navOpen('texts'); }
     function qsFamActs(f) { var nm = String(f.title || '').trim().split(/\s+/), kids = (f.kids || []).join(', '), out = [];
       var A = function (t, s, run, ok) { if (ok !== false) out.push({ grp: f.title || 'Family', t: t, s: s, ic: '\u203a', run: run }); };
       A('Open the family card', [f.mobile, kids].filter(Boolean).join(' \u00b7 '), function () { famPick(String(f.key)); });
-      A('Text them', f.mobile || '', function () { if (window.AMA_TEXTS_SEARCH) window.AMA_TEXTS_SEARCH(String(f.mobile || '').replace(/\D/g, '').slice(-9), true); navOpen('texts'); }, roleSees('texts') && !!f.mobile);
+      A('Text them', f.mobile || '', function () { famText(f); }, roleSees('texts') && !!f.mobile);
       A('Email them', f.email || 'no email on file', function () { if (window.AMAOS_EMAIL_TO) window.AMAOS_EMAIL_TO(f.email, f.title || ''); }, roleSees('email') && !!f.email);
       var form = function (scr, box, fn, pre) { navOpen(scr); var n = 0, t = setInterval(function () { if ($(box)) { clearInterval(t); fn(pre); var b = $(box); if (b) b.scrollIntoView({ block: 'start', behavior: 'smooth' }); } else if (++n > 50) clearInterval(t); }, 100); };
       A('New hold request', 'the form filled in for them', function () { form('holds', 'hfBox', holdForm, { hfFirst: nm[0] || '', hfLast: nm.slice(1).join(' '), hfMobile: f.mobile || '', hfEmail: f.email || '', hfKids: kids, hfLoc: f.school || '' }); }, roleSees('holds'));
@@ -7785,6 +7787,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
           '<nav class="fv-tabs" role="tablist"></nav><div class="fv-p" data-p="ov"></div><div class="fv-p" data-p="hist" hidden></div><div class="fv-p" data-p="msg" hidden></div><div class="fv-p" data-p="att" hidden></div><div class="fv-p" data-p="docs" hidden></div>';
         var ct = fv.querySelector('.fv-contact'), ac = fv.querySelector('.fv-acts');
         ['call', 'text', 'ghl'].forEach(function (k) { if (A[k]) { A[k].className = 'fv-btn' + (k === 'call' ? ' go' : ''); A[k].removeAttribute('style'); ct.appendChild(A[k]); } });
+        if (A.text && f.mobile && roleSees('texts')) A.text.onclick = function (e) { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); famText(f); }; // others keep the phone's own texts
         if (f.email) { var eb = document.createElement('button'); eb.type = 'button'; eb.className = 'fv-btn'; eb.textContent = 'Email'; eb.onclick = function () { if (window.AMAOS_EMAIL_TO) window.AMAOS_EMAIL_TO(f.email, f.title || ''); else location.href = 'mailto:' + f.email; }; ct.appendChild(eb); }
         [['hold', 'Hold request form'], ['cx', 'Start cancellation form']].forEach(function (k) { var x = A[k[0]]; if (!x) return; var hid = x.style.display === 'none'; x.removeAttribute('style'); x.className = 'fv-act'; if (hid) x.hidden = true; ac.appendChild(x); });
         var mc = document.createElement('button'); mc.type = 'button'; mc.className = 'fv-act'; mc.textContent = 'Change membership'; mc.hidden = !S.member || !f.mobile;
@@ -8158,7 +8161,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
   <script src="/review.js" defer></script>
   <script src="/smsfeat.js" defer></script>
   <script src="/email.js?v=20261221f" defer></script>
-  <script src="/texts.js?v=20261221a" defer></script>
+  <script src="/texts.js?v=20261229a" defer></script>
   <script src="/team.js?v=20261222d" defer></script>
   <script src="/incidents.js?v=20261216c" defer></script><script src="/improve.js?v=20261220c" defer></script>
   <script src="/xmasroster.js?v=20261223a" defer></script>
