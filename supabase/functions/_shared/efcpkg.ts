@@ -22,7 +22,8 @@ export function tidyPkg(p: Row) {
     trialWeeks: p.trialDurationWeeks ?? null, programmes: ((p.programmes ?? []) as Row[]).map((x) => s(x.name ?? x.title ?? x.id)).filter(Boolean),
     sub: sub ? Object.fromEntries(Object.entries(sub).filter(([, v]) => v !== null && typeof v !== "object")) : null };
 }
-const listOf = (b: unknown): Row[] => Array.isArray(b) ? b as Row[] : Array.isArray((b as Row)?.items) ? (b as Row).items as Row[] : Array.isArray((b as Row)?.packages) ? (b as Row).packages as Row[] : [];
+export const listOf = (b: unknown): Row[] => { if (Array.isArray(b)) return b as Row[]; const o = (b ?? {}) as Row; // EFC pages its lists under "records"
+  for (const k of ["records", "items", "packages", "members", "data"]) if (Array.isArray(o[k])) return o[k] as Row[]; return []; };
 
 export async function efcPackages() {
   const page = await fetch("https://ama-os.australianmartialarts.com.au/recommend/", { signal: AbortSignal.timeout(15000) }).then((r) => r.ok ? r.text() : "").catch(() => "");
@@ -63,7 +64,9 @@ export async function signupTest(by: string, b: Row) {
   const loc = await efcLoc(school);
   const q = await efcGetFull(school, "/version/1/locations/" + loc + "/members/query?telephone=" + encodeURIComponent(tel) + "&pageSize=10");
   if (q.code !== 200) return { ok: false, error: "EFC member search said " + q.code };
-  const all = listOf(q.body).concat(Array.isArray((q.body as Row)?.members) ? (q.body as Row).members as Row[] : []);
+  const all = listOf(q.body);
+  const nm0 = (m: Row) => s(m.name ?? [m.firstName, m.lastName].filter(Boolean).join(" "));
+  await sql`insert into ama_os.cache (key, data, at) values ('efc_signup_search', ${sql.json({ school, found: all.length, names: all.map(nm0), keys: Object.keys((q.body ?? {}) as Row) } as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`.catch(() => {});
   const nm = (m: Row) => s(m.name ?? [m.firstName, m.lastName].filter(Boolean).join(" "));
   const tests = all.filter((m) => /test/i.test(nm(m)));
   if (!tests.length) return { ok: false, error: all.length ? "That mobile belongs to " + all.length + " EFC record(s) and none has \"test\" in its name, so nothing was made." : "No EFC member at " + school + " has that mobile." };

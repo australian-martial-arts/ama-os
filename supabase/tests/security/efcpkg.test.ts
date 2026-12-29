@@ -23,3 +23,9 @@ Deno.test("bad terms are refused before EFC is asked", () => {
     let threw = false; try { signupBody(x); } catch { threw = true; } assertEquals(threw, true);
   }
 });
+
+import { listOf } from "../../functions/_shared/efcpkg.ts";
+Deno.test("EFC's paged lists (records) are read", () => {
+  assertEquals(listOf({ records: [{ id: "a" }], nextCursor: "" }).length, 1);
+  assertEquals(listOf([{ id: "a" }, { id: "b" }]).length, 2);
+});
