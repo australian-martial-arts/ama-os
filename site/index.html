@@ -7429,6 +7429,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
           '.cl-c .b button,.cl-c .b a{font:inherit;font-size:13px;border:1px solid var(--line,#ddd);background:var(--bg,#fff);color:var(--ink,#111);border-radius:999px;padding:5px 11px;cursor:pointer;text-decoration:none}' +
           '.cl-c .b .pri{background:#0B6A35;border-color:#0B6A35;color:#fff}.cl-x{float:right;border:0;background:none;font-size:18px;line-height:1;color:var(--ink-3,#888);cursor:pointer}';
         document.head.appendChild(st); }
+      function linkTo(c) { window.AMA_LINKS.open({ name: c.name, phone: ph(c.phone), use: function (t) { if (window.AMA_TEXTS_OPEN_CONV) window.AMA_TEXTS_OPEN_CONV(c.conv_id, t); go('texts'); } }); }
       function show(c) {
         css(); var box = document.getElementById('clBox'); if (!box) { box = document.createElement('div'); box.id = 'clBox'; document.body.appendChild(box); }
         var live = /ringing|in-progress|initiated|queued/.test(c.status || '') && !c.duration && Date.now() - new Date(c.at).getTime() < (/in-progress/.test(c.status || '') ? 2 * 3600e3 : 180e3) /* 22 Dec 2026: still ringing after 3 minutes = GHL never said it ended */ /* 18 Dec 2026: as long as GHL says it's still going */, miss = !live && (!c.duration || /no-answer|missed|busy|cancel|voicemail|fail/.test(c.status || '')), out = c.dir === 'out'; // 17 Dec 2026 (Tate): outbound calls too
@@ -7447,11 +7448,11 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         d.innerHTML = '<button type="button" class="cl-x" aria-label="Dismiss">&times;</button><div class="h">' + (out ? (live ? 'Calling out now' : c.duration ? 'Just called out' : 'Called out, no answer') : live ? 'Calling now' : miss ? 'Missed call' : 'Just called') + '</div>' +
           '<div class="n">' + esc2(c.name || ph(c.phone) || (out ? 'Unknown number' : 'Unknown caller')) + '</div><div class="p">' + esc2(ph(c.phone)) + '</div><div class="b">' +
           (c.fam_key && String(c.fam_key).length === 9 ? '<button type="button" class="pri" data-a="fam">Family card</button>' : '') +
-          '<button type="button" data-a="tx">Texts and calls</button>' +
+          '<button type="button" data-a="tx">Texts and calls</button>' + (c.conv_id && window.AMA_LINKS && window.AMA_LINKS.on() ? '<button type="button" data-a="lk">Send a link</button>' : '') + // 29 Dec 2026 (Tate): calllinks.js
           '<a href="https://app.gohighlevel.com/v2/location/mJHWOMMUzCTf7U6UVESA/conversations/conversations/' + encodeURIComponent(c.conv_id) + '" target="_blank" rel="noopener" data-a="ghl">' + (out ? 'Open in GHL' : 'Call back in GHL') + '</a></div>';
         var bye = function () { seen[c.id] = Date.now(); try { localStorage.setItem('amaosCallSeen', JSON.stringify(seen)); } catch (e) {} d.remove(); };
         d.querySelector('.cl-x').onclick = function () { if (c.conv_id) seen['cv:' + c.conv_id] = Date.now(); bye(); };
-        d.querySelectorAll('[data-a]').forEach(function (b) { b.addEventListener('click', function () { var a = b.dataset.a;
+        d.querySelectorAll('[data-a]').forEach(function (b) { b.addEventListener('click', function () { var a = b.dataset.a; if (a === 'lk') { linkTo(c); return; } // the card stays up: the call is still going
           if (a === 'fam') famPick(String(c.fam_key));
           if (a === 'tx') { if (window.AMA_TEXTS_OPEN_CONV) window.AMA_TEXTS_OPEN_CONV(c.conv_id); go('texts'); }
           bye(); }); });
@@ -7476,8 +7477,9 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         if (box.dataset.k !== key) { box.dataset.k = key; box.innerHTML = '<section class="hm-c" style="border:2px solid #0B6A35;margin-bottom:14px"><h2 class="hm-h" style="color:#0B6A35">On the phone now (' + L.length + ')</h2>' + L.map(function (c) { var out = c.dir === 'out', ring = /ringing|initiated|queued/.test(c.status || '');
             return '<div class="oph" data-id="' + esc2(c.id) + '" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line)"><div><b>' + esc2(c.name || ph(c.phone) || (out ? 'Unknown number' : 'Unknown caller')) + '</b> <span class="tsum">' + (c.name ? esc2(ph(c.phone)) : '') + '</span><div class="tsum">' +
               (c.with && !out ? esc2(c.with) : (out ? (ring ? 'Ringing out' : 'Outgoing call') : (ring ? 'Ringing in' : 'Incoming call')) + (c.by_name ? ' \u00b7 ' + esc2(c.by_name) : '')) /* 20 Dec 2026 (Tate): with Kate or staff */ + ' \u00b7 <span class="oph-t" data-at="' + esc2(c.since || c.at) + '">' + el(c.since || c.at) + '</span></div></div><div class="chips">' +
-              (c.fam_key && String(c.fam_key).length === 9 ? '<button type="button" class="chip" data-ophf="' + esc2(c.fam_key) + '">Family card</button>' : '') + '<button type="button" class="chip" data-opht="' + esc2(c.conv_id) + '">Texts and calls</button></div></div>'; }).join('') + '</section>';
+              (c.fam_key && String(c.fam_key).length === 9 ? '<button type="button" class="chip" data-ophf="' + esc2(c.fam_key) + '">Family card</button>' : '') + '<button type="button" class="chip" data-opht="' + esc2(c.conv_id) + '">Texts and calls</button>' + (c.conv_id && window.AMA_LINKS && window.AMA_LINKS.on() ? '<button type="button" class="chip" data-ophl="' + esc2(c.id) + '">Send a link</button>' : '') + '</div></div>'; }).join('') + '</section>';
           Array.prototype.forEach.call(box.querySelectorAll('[data-ophf]'), function (b) { b.onclick = function () { famPick(b.dataset.ophf); }; });
+          Array.prototype.forEach.call(box.querySelectorAll('[data-ophl]'), function (b) { b.onclick = function () { var c = L.filter(function (x) { return String(x.id) === b.dataset.ophl; })[0]; if (c) linkTo(c); }; });
           Array.prototype.forEach.call(box.querySelectorAll('[data-opht]'), function (b) { b.onclick = function () { if (window.AMA_TEXTS_OPEN_CONV) window.AMA_TEXTS_OPEN_CONV(b.dataset.opht); go('texts'); }; }); }
         else Array.prototype.forEach.call(box.querySelectorAll('.oph-t'), function (s) { s.textContent = el(s.dataset.at); }); }
       window.AMAOS_ONPHONE = onPhonePaint; setInterval(onPhonePaint, 1000);
@@ -7546,6 +7548,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       var A = function (t, s, run, ok) { if (ok !== false) out.push({ grp: f.title || 'Family', t: t, s: s, ic: '\u203a', run: run }); };
       A('Open the family card', [f.mobile, kids].filter(Boolean).join(' \u00b7 '), function () { famPick(String(f.key)); });
       A('Text them', f.mobile || '', function () { famText(f); }, roleSees('texts') && !!f.mobile);
+      A('Send them a link', 'holiday camp, trial, birthday party, events', function () { window.AMA_LINKS.open({ name: f.title, phone: f.mobile, use: function (t) { if (window.AMA_TEXTS_TO) window.AMA_TEXTS_TO(f.mobile, f.title || '', t); navOpen('texts'); } }); }, roleSees('texts') && !!f.mobile && !!(window.AMA_LINKS && window.AMA_LINKS.on()));
       A('Email them', f.email || 'no email on file', function () { if (window.AMAOS_EMAIL_TO) window.AMAOS_EMAIL_TO(f.email, f.title || ''); }, roleSees('email') && !!f.email);
       var form = function (scr, box, fn, pre) { navOpen(scr); var n = 0, t = setInterval(function () { if ($(box)) { clearInterval(t); fn(pre); var b = $(box); if (b) b.scrollIntoView({ block: 'start', behavior: 'smooth' }); } else if (++n > 50) clearInterval(t); }, 100); };
       A('New hold request', 'the form filled in for them', function () { form('holds', 'hfBox', holdForm, { hfFirst: nm[0] || '', hfLast: nm.slice(1).join(' '), hfMobile: f.mobile || '', hfEmail: f.email || '', hfKids: kids, hfLoc: f.school || '' }); }, roleSees('holds'));
@@ -8196,7 +8199,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
   <script src="/review.js" defer></script>
   <script src="/smsfeat.js" defer></script>
   <script src="/email.js?v=20261229b" defer></script>
-  <script src="/texts.js?v=20261229a" defer></script>
+  <script src="/calllinks.js?v=20261229a" defer></script><script src="/texts.js?v=20261229b" defer></script>
   <script src="/team.js?v=20261222d" defer></script>
   <script src="/incidents.js?v=20261216c" defer></script><script src="/improve.js?v=20261220c" defer></script>
   <script src="/xmasroster.js?v=20261223a" defer></script>
@@ -8204,6 +8207,6 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
   <script src="/emailtpl.js" defer></script>
   <script src="/onboarding.js?v=20261218a" defer></script><script src="/roleplay.js?v=20261214b" defer></script><script src="/daytools.js?v=20261215a" defer></script><script src="/mhnews.js?v=20261215a" defer></script><script src="/watch.js?v=20261218a" defer></script><!-- 9 Dec 2026 (Mark): Staff Onboarding --><!-- 9 Dec 2026 (Mark): instructor courses -->
   <script src="/hubscreens.js" defer></script>
-  <script src="/mgmt.js" defer></script><script src="/exec.js" defer></script><script src="/fammail.js" defer></script><script src="/kpi.js?v=20261214a" defer></script><script src="/holdstats.js?v=20261217a" defer></script><script src="/meeting.js" defer></script><script src="/room.js" defer></script><script src="/stucard.js?v=20261227b" defer></script><script src="/fampage.js?v=20261229a" defer></script><script src="/refrw.js?v=20261218a" defer></script><!-- 12 Dec 2026: referral gift card thank-yous --><!-- 12 Dec 2026: tap a student for their record --><!-- 12 Dec 2026: executive meeting and Start meeting --><!-- 12 Dec 2026: AMA OS's own management dashboard --><!-- 7 Dec 2026: the hub screens AMA OS hasn't rebuilt yet (generated by scripts/hubscreens.py) -->
+  <script src="/mgmt.js" defer></script><script src="/exec.js" defer></script><script src="/fammail.js" defer></script><script src="/kpi.js?v=20261214a" defer></script><script src="/holdstats.js?v=20261217a" defer></script><script src="/meeting.js" defer></script><script src="/room.js" defer></script><script src="/stucard.js?v=20261227b" defer></script><script src="/fampage.js?v=20261229b" defer></script><script src="/refrw.js?v=20261218a" defer></script><!-- 12 Dec 2026: referral gift card thank-yous --><!-- 12 Dec 2026: tap a student for their record --><!-- 12 Dec 2026: executive meeting and Start meeting --><!-- 12 Dec 2026: AMA OS's own management dashboard --><!-- 7 Dec 2026: the hub screens AMA OS hasn't rebuilt yet (generated by scripts/hubscreens.py) -->
 </body>
 </html>

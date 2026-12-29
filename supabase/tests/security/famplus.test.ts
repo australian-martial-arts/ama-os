@@ -1,10 +1,10 @@
 // 29 Dec 2026: the new family page's sums (payments, memberships, classes a week)
 import { assertEquals } from "jsr:@std/assert@1";
-import { aWeek, dayOf, famMobiles, moneyOf, payState, tidyPays, tidySubs, trainingOf } from "../../functions/_shared/famplus.ts";
+import { allPays, aWeek, dayOf, famMobiles, moneyOf, payState, tidyPays, tidySubs, trainingOf } from "../../functions/_shared/famplus.ts";
 const T = "2026-12-29"; // a Tuesday
 
 Deno.test("EFC payment statuses: unpaid is not paid, a cancelled one never counted", () => {
-  assertEquals(["success", "failed", "unpaid", "refunded", "cancelled", "pending", ""].map(payState), ["paid", "failed", "due", "refunded", null, "due", "due"]);
+  assertEquals(["success", "charged", "failed", "unpaid", "refunded", "cancelled", "pending", ""].map(payState), ["paid", "paid", "failed", "due", "refunded", null, "due", "due"]);
 });
 Deno.test("dates are Sydney days", () => {
   assertEquals(dayOf("2026-12-28T14:00:00Z"), "2026-12-29"); assertEquals(dayOf("2026-12-28"), "2026-12-28"); assertEquals(dayOf({ $day: "2026-12-01" }), "2026-12-01"); assertEquals(dayOf("n/a"), "");
@@ -27,4 +27,21 @@ Deno.test("training: 12 weeks ending this week; booked ahead is separate", () =>
 });
 Deno.test("a family's mobiles: two numbers, and never digits out of a GHL contact id", () => {
   assertEquals(famMobiles("0412345678|0498765432", "0412 345 678"), ["412345678", "498765432"]); assertEquals(famMobiles("c:123456789012", ""), []);
+});
+// EFC gives the oldest payments first, 100 at a time: a long-standing member's last 12 months were on a later page
+const N = (a: number, n: number) => Array.from({ length: n }, (_, i) => ({ id: "p" + (a + i) }));
+Deno.test("payments: every page is followed to the newest", async () => {
+  const seen: string[] = [], r = await allPays((p) => { seen.push(p); const c = Number(/cursor=(\d+)/.exec(p)?.[1] ?? 0); return Promise.resolve({ code: 200, body: { records: N(c, c === 200 ? 7 : 100), nextCursor: c === 200 ? null : String(c + 100) } }); }, "/x");
+  assertEquals([r.rows.length, r.cut, seen.length], [207, false, 3]);
+});
+Deno.test("payments: no cursor means one bigger ask; if EFC still holds back or a page fails, it says so", async () => {
+  const big = (n: number) => (p: string) => Promise.resolve({ code: 200, body: N(0, /limit=1000/.test(p) ? n : 100) });
+  assertEquals((await allPays(big(230), "/x")).cut, false); assertEquals((await allPays(big(230), "/x")).rows.length, 230);
+  assertEquals((await allPays(big(100), "/x")).cut, true);
+  const fail = await allPays((p) => Promise.resolve(/cursor/.test(p) ? { code: 500, body: null } : { code: 200, body: { records: N(0, 100), nextCursor: "a" } }), "/x"); assertEquals([fail.rows.length, fail.cut], [100, true]);
+  assertEquals((await allPays(() => Promise.resolve({ code: 200, body: N(0, 5) }), "/x")).cut, false); assertEquals((await allPays(() => Promise.resolve({ code: -1, body: null }), "/x")).code, -1);
+});
+Deno.test("a membership that hasn't started yet isn't in the weekly cost", () => {
+  const subs = tidySubs([{ id: "a", frequency: "week", followingPaymentAmount: 45, startDate: "2026-01-01" }, { id: "b", frequency: "week", followingPaymentAmount: 15, startDate: "2027-01-18" }], T);
+  assertEquals(moneyOf([{ mid: "1", name: "Ava Test", overdue: 0, subs, pays: [] }], T).weekly, 45);
 });

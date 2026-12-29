@@ -30,7 +30,7 @@ export function payState(v: unknown): Pay["st"] | null {
   const t = s(v).toLowerCase();
   if (/refund|revers|chargeback/.test(t)) return "refunded"; if (/fail|declin|dishon|reject/.test(t)) return "failed";
   if (/cancel|void/.test(t)) return null; if (/unpaid|pending|schedul|await|processing/.test(t)) return "due";
-  return /success|processed|paid|settled|complete/.test(t) ? "paid" : "due";
+  return /success|processed|paid|settled|complete|charged/.test(t) ? "paid" : "due";
 }
 export function tidyPays(body: unknown): Pay[] {
   const out: Pay[] = [], seen = new Set<string>();
@@ -54,7 +54,7 @@ export function moneyOf(kids: { mid: string; name: string; overdue: number; subs
   kids.forEach((k) => k.pays.forEach((p, i) => { const key = p.id || k.mid + i, have = by.get(key), first = k.name.split(" ")[0];
     if (have) { if (!s(have.who).split(", ").includes(first)) have.who += ", " + first; } else by.set(key, { ...p, mid: k.mid, who: first }); }));
   const pays = [...by.values()].sort((a, b) => b.d.localeCompare(a.d)), from = shift(today, -365), yr = pays.filter((p) => p.d >= from && p.d <= today);
-  const live = kids.flatMap((k) => k.subs.filter((x) => x.live)), wk = live.map(aWeek), sum = (L: Pay[]) => r2(L.reduce((a, p) => a + p.amt, 0));
+  const live = kids.flatMap((k) => k.subs.filter((x) => x.live && x.start <= today)), wk = live.map(aWeek), sum = (L: Pay[]) => r2(L.reduce((a, p) => a + p.amt, 0));
   const nexts = kids.flatMap((k) => k.subs.filter((x) => x.live && x.next && x.next >= today).map((x) => ({ d: x.next, amt: x.nextAmt || x.amt, who: k.name.split(" ")[0], what: x.name }))).sort((a, b) => a.d.localeCompare(b.d));
   const months: { m: string; paid: number; failed: number }[] = [];
   for (let i = 11; i >= 0; i--) { const t = new Date(today.slice(0, 7) + "-15T12:00:00Z"); t.setUTCMonth(t.getUTCMonth() - i); const m = t.toISOString().slice(0, 7), M = pays.filter((p) => p.d.slice(0, 7) === m);
@@ -92,13 +92,25 @@ async function pastMembers(m9s: string[], fresh: boolean): Promise<{ rows: Row[]
   if (!missed.length) await sql`insert into ama_os.cache (key, data, at) values (${ck}, ${sql.json({ rows } as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
   return { rows, missed };
 }
-type Efc = { subs: Row[]; pays: Row[]; books: Row[]; bad: string[]; at: string };
+/** Every payment. EFC lists them OLDEST first, 100 at a time (seen 29 Dec 2026: a member's first 100 stopped at Jan 2022), so the pages are
+ *  followed to the newest. cut = EFC wouldn't give the rest, so the newest are missing and the months can't be added up. */
+export async function allPays(get: (path: string) => Promise<{ code: number; body: unknown }>, path: string, ms = 20000): Promise<{ code: number; rows: Row[]; cut: boolean; how: string }> {
+  const by = new Map<string, Row>(), end = Date.now() + ms, next = (b: unknown) => s((b as Row)?.nextCursor);
+  const add = (L: Row[]) => { const n = by.size; L.forEach((p, i) => by.set(s(p.id) || by.size + "_" + i, p)); return by.size - n; };
+  const r = await get(path + "?limit=100"); if (r.code !== 200) return { code: r.code, rows: [], cut: false, how: "" };
+  const L = listOf(r.body); add(L); let cur = next(r.body), pages = 1;
+  if (!cur && L.length >= 100) { const big = await get(path + "?limit=1000"), B = listOf(big.body), more = big.code === 200 && add(B) > 0; return { code: 200, rows: [...by.values()], cut: !more || B.length >= 1000 || !!next(big.body), how: "limit " + B.length }; }
+  while (cur && pages < 20 && Date.now() < end) { const p = await get(path + "?limit=100&cursor=" + encodeURIComponent(cur)); if (p.code !== 200) break; pages++; const n = add(listOf(p.body)), c = next(p.body); if (c && (c === cur || !n)) break; cur = c; }
+  return { code: 200, rows: [...by.values()], cut: !!cur, how: "cursor " + pages };
+}
+type Efc = { subs: Row[]; pays: Row[]; books: Row[]; bad: string[]; at: string; how?: string };
 async function efcOne(id: string, school: string, today: string, fresh: boolean): Promise<Efc> {
-  const ck = "famplus1_" + id;
+  const ck = "famplus2_" + id;
   if (!fresh) { const hit = await sql`select data from ama_os.cache where key = ${ck} and at > now() - interval '20 minutes'`; if (hit.length) return hit[0].data as Efc; }
   const base = "/version/1/locations/" + await efcLoc(school) + "/members/" + encodeURIComponent(id);
-  const [sub, pay, bk] = await Promise.all([cap(efcGet(school, base + "/subscriptions")), cap(efcGet(school, base + "/payments?limit=100")), cap(efcGet(school, base + "/bookings?startDate=" + shift(today, -84) + "&endDate=" + shift(today, 21)))]);
-  const out: Efc = { subs: listOf(sub.body), pays: listOf(pay.body), books: listOf(bk.body), bad: [["memberships", sub], ["payments", pay], ["classes", bk]].filter((x) => (x[1] as { code: number }).code !== 200).map((x) => x[0] as string), at: new Date().toISOString() };
+  const [sub, pay, bk] = await Promise.all([cap(efcGet(school, base + "/subscriptions")), allPays((p) => cap(efcGet(school, p)), base + "/payments").then((r) => ({ code: r.code, body: r.rows as unknown, cut: r.cut, how: r.how })), cap(efcGet(school, base + "/bookings?startDate=" + shift(today, -84) + "&endDate=" + shift(today, 21)))]);
+  const out: Efc = { subs: listOf(sub.body), pays: listOf(pay.body), books: listOf(bk.body), bad: [["memberships", sub], ["payments", pay], ["classes", bk]].filter((x) => (x[1] as { code: number }).code !== 200).map((x) => x[0] as string), at: new Date().toISOString(), how: pay.how };
+  if (pay.cut) out.bad.push("newer payments");
   // only the fields used are kept
   const keep = (L: Row[], f: string[]) => L.map((r) => Object.fromEntries(f.filter((k) => r[k] !== undefined).map((k) => [k, r[k]])));
   out.subs = keep(out.subs, ["id", "description", "frequency", "followingPaymentAmount", "startDate", "endDate", "cancelled", "cancelledOn", "nextInvoiceDate", "nextInvoiceAmount"]);
@@ -150,8 +162,8 @@ export async function famPlus(b: Row, me: { name: string; money: boolean }) {
       : g ? { name: s(g["Belt"]).replace(/ Belt$/i, ""), next: s(g["Next belt"]).replace(/ Belt$/i, ""), done: Number(g["Classes since belt"]) || 0, need: Number(g["Classes needed"]) || 0, unit: "classes", ready: Number(g["Classes needed"]) > 0 && Number(g["Classes since belt"]) >= Number(g["Classes needed"]), since: prom } : null;
     return { mid: id, ref: s(m["Reference"]), name, age: s(m["Age"]), school: s(m["School"]), groups: s(m["Groups"]), joined: dayOf(m["Enrolled on"]), last: dayOf(m["Last attended"]), month: Number(m["Classes this month"]) || 0, total: Number(m["Total classes"]) || 0,
       overdue: Number(m["Overdue"]) || 0, belt, history: hist, subs: tidySubs(E.subs, today), pays: tidyPays(E.pays), subsOk: !E.bad.includes("memberships"), training: E.bad.includes("classes") ? null : trainingOf(E.books, today), bad: E.bad }; });
-  for (const k of full) for (const x of k.bad) { if (!me.money && x === "payments") continue; const t = k.name.split(" ")[0] + "\u2019s " + x; if (!bad.includes(t)) bad.push(t); }
-  const money = me.money ? moneyOf(full, today) : null;
+  for (const k of full) for (const x of k.bad) { if (!me.money && x.endsWith("payments")) continue; const t = k.name.split(" ")[0] + "\u2019s " + x; if (!bad.includes(t)) bad.push(t); }
+  const money = me.money ? { ...moneyOf(full, today), cut: full.some((k) => k.bad.includes("newer payments")) } : null;
   const kids = full.map(({ pays: _p, overdue, bad: _b, subs, ...k }) => ({ ...k, ...(me.money ? { overdue } : {}), subs: subs.slice(0, 8).map((x) => me.money ? x : { id: x.id, name: x.name, start: x.start, end: x.end, live: x.live }) }));
   const payOk = !(past && bad.some((x) => x.startsWith("EFC at "))) && !full.some((k) => k.bad.includes("payments"));
   return { ok: true, money: me.money, today, past: past && kids.length > 0, payOk, at: efc.map((e) => e.at).filter(Boolean).sort()[0] ?? "", kids, pay: money, extras: ext, stars, bad };
