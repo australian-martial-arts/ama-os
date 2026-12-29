@@ -45,7 +45,7 @@ head = '''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name=
 <style>body{margin:0;background:#f4f6f8}#amaOsBar{max-width:760px;margin:0 auto;padding:12px 16px 0;font:14px -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;display:flex;justify-content:space-between;align-items:center;color:#5b6670}
 #amaOsBar a{color:#1B7A3D;font-weight:600;text-decoration:none}#amaOsWait{max-width:520px;margin:80px auto;padding:0 16px;font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;text-align:center;color:#333}</style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&family=Public+Sans:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&family=Public+Sans:wght@400;500;600;700&display=swap"></noscript>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script><script src="/config.js"></script>
 <style>''' + theme + '''</style></head><body>'''
 
@@ -101,11 +101,12 @@ FF_SNIP = '<script>/* 11 Dec 2026 (Mark: "it\'s not prefilling"): the fact findi
 REF_SNIP = '<script>' + (ROOT / 'scripts/rec_ref.js').read_text() + '</script>'  # 11 Dec 2026: referral prefill and member lookup (per student)
 MGMT_SNIP = '<script>' + (ROOT / 'scripts/rec_mgmt.js').read_text() + '</script>'  # 11 Dec 2026: management fee boxes in one folded panel
 SMART_SNIP = '<script>' + (ROOT / 'scripts/rec_smart.js').read_text() + '</script>'  # 11 Dec 2026: smart recommendations (Gold / Kickstarter; 1 Per Week last, with a reason)
-DESIGN_SNIP = '<script>' + (ROOT / 'scripts/rec_design.js').read_text() + '</script>'  # 11 Dec 2026: the new design (cards, running offer, Show the family)
+DESIGN_SNIP = '<script>' + (ROOT / 'scripts/rec_design.js').read_text() + '</script>'
+PAYNOTE_SNIP = '<script>' + (ROOT / 'scripts/rec_paynote.js').read_text() + '</script>'  # 29 Dec 2026: special rate note, the family's own payment link  # 11 Dec 2026: the new design (cards, running offer, Show the family)
 # 11 Dec 2026 (Mark): every manager and owner can adjust fees (was Mark, Sarah and Busra by name)
 _m = "var MGMT = /^(mark|sarah|busra)\\\\b/i.test(me);"
 assert _m in run, "MGMT line not found"
 run = run.replace(_m, "var MGMT = /^(mark|sarah|busra)\\\\b/i.test(me) || !!(ss && ss.mgmt);")
-out = head + boot + run + FF_SNIP + REF_SNIP + SMART_SNIP + MGMT_SNIP + DESIGN_SNIP + '</body></html>'
+out = head + boot + run + FF_SNIP + REF_SNIP + SMART_SNIP + MGMT_SNIP + DESIGN_SNIP + PAYNOTE_SNIP + '</body></html>'
 (ROOT / 'site/recommend/index.html').write_text(out)
 print('site/recommend/index.html', len(out), 'bytes,', len(blocks), 'page blocks')
