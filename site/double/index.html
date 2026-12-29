@@ -105,6 +105,12 @@
   .bsheet h2{margin:0 0 4px;font-size:19px}.bsheet label{display:block;font-size:13px;color:var(--ink3);margin:12px 0 4px}.bsheet select,.bsheet input{width:100%;border:1px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:10px;padding:10px;font:16px Inter,sans-serif}
   .bsheet .row2{display:flex;gap:8px;margin-top:14px}.bsheet .row2 button{flex:1 1 0;border-radius:10px;padding:11px;font:700 15px Inter,sans-serif;cursor:pointer;border:1px solid var(--line);background:var(--panel2);color:var(--ink)}.bsheet .row2 .pri{background:var(--green);border-color:var(--green);color:#fff}
   .blog{margin:12px 0 0;padding:0;list-style:none;font-size:13px;color:var(--ink2)}.blog li{padding:4px 0;border-top:1px solid var(--line)}
+  /* 29 Dec 2026 (Tate): Check belts, on this screen for the last 10 minutes of every Little Dragons class */
+  .chk{background:var(--panel);border:1px solid var(--gold);border-radius:24px;overflow:hidden;box-shadow:0 0 0 3px var(--gold),0 8px 30px rgba(0,0,0,.08);margin:0 0 16px} .hero + .chk{margin:16px 0 0}
+  .chk .ch1{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding:18px 24px 14px;border-bottom:1px solid var(--line)} .chk h2{margin:0;font-size:32px;font-weight:800;line-height:1.1;letter-spacing:-.01em} .chk .ch1 p{margin:4px 0 0;color:var(--ink3);font-size:15px}
+  .chk .left{flex:none;text-align:right;font-size:13px;font-weight:700;color:var(--ink3)} .chk .left b{display:block;font-size:32px;font-weight:800;line-height:1.1;color:var(--ink);font-variant-numeric:tabular-nums}
+  .chk .cg{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr))} .chk .bk{grid-template-columns:44px minmax(0,1fr) auto;padding:12px 24px;border-top:0;border-bottom:1px solid var(--line)} .chk .bk b{font-size:19px;font-weight:700} .chk .bk small{font-size:14px} .chk .belt{width:44px;height:18px}
+  .chk .strp i{width:9px;height:9px} .chk .foot{margin:0;padding:12px 24px} @media(max-width:640px){.chk .ch1{padding:16px} .chk h2,.chk .left b{font-size:24px} .chk .bk{padding:11px 16px} .chk .cg{grid-template-columns:minmax(0,1fr)}}
   .foot{color:var(--ink3);font-size:13px;text-align:center;margin:14px 0 0} .err{color:var(--err);font-size:14px;margin:0 0 10px}
   .hclock{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;margin-right:4px;white-space:nowrap} @media(max-width:520px){.hclock{display:none}}
   @media(max-width:640px){.hh{gap:14px;padding:20px 16px 14px}.ring{width:96px;height:96px}.ring .ctr b{font-size:28px}.hh h2{font-size:23px}.col{padding:16px}.kid{font-size:17px}.kids{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.extra{padding:12px 16px}}
@@ -192,6 +198,7 @@
   const ini = (n) => String(n || '?').trim().split(/\s+/).slice(0, 2).map((x) => x[0] || '').join('').toUpperCase();
   const short = (n) => { const p = String(n || '').trim().split(/\s+/); return p.length > 1 ? p[0] + ' ' + p[p.length - 1][0] + '.' : p[0]; };
   let TAB = 'dbl', BL = null, BLq = '', BLat = 0, BLbusy = 0; // 22 Dec 2026: the Belts tab
+  const CHKM = 10; // 29 Dec 2026 (Tate): Check belts comes up this many minutes before a Little Dragons class ends
   let VIEW = false, device = localStorage.getItem(KEY) || '', school = localStorage.getItem(SK) || '', mode = 'pin', timer = 0, D = null, at = 0;
   const session = () => { try { const ref = new URL(CFG.supabaseUrl).hostname.split('.')[0], j = JSON.parse(localStorage.getItem('sb-' + ref + '-auth-token') || 'null');
     return j && j.access_token && j.expires_at * 1000 > Date.now() + 30000 ? { token: j.access_token, name: (j.user && j.user.user_metadata && j.user.user_metadata.name) || (j.user && j.user.email) || '' } : null; } catch (e) { return null; } };
@@ -428,7 +435,7 @@
       if (r.ok) { LV.next = 0; await lvRead(); return; } } catch (e) {} } }
   /* 19 Dec 2026 (Tate: "free kiosk still isn't showing up"): the tablet kept the old page. Every 10 minutes the page checks for a newer version of
      itself and reloads: at once if no music is playing, otherwise when the song ends. AMA OS can also send Reload (Check-in tablets > Tablets). */
-  const DBL_VER = '20261227a';
+  const DBL_VER = '20261229a';
   function dbReload(now) { if (now || !LM.on || AU.paused) { location.reload(); return; } DBV.wait = true; }
   const DBV = { wait: false };
   AU.addEventListener('ended', () => { if (DBV.wait) location.reload(); });
@@ -593,15 +600,16 @@
   /* 22 Dec 2026 (Tate): Little Dragons belts. Today's Little Dragons classes at this school with each child's belt and stripes (one per class
      attended, from EFC). A child with all their stripes shows Ready; staff with the permission promote them, or tap a child to fix a belt or count. */
   async function beltsLoad() { if (BLbusy) return; BLbusy = 1;
-    try { const r = await call({ act: 'ldbelts', school, q: BLq }); if (r.ok) { BL = r; BLat = Date.now(); } else BL = Object.assign({}, BL || {}, { error: r.error || 'Could not load.' }); }
+    try { const sc = school, r = await call({ act: 'ldbelts', school, q: TAB === 'belts' ? BLq : '' }); if (sc !== school) { BLbusy = 0; return beltsLoad(); } if (r.ok) { BL = r; BLat = Date.now(); } else BL = Object.assign({}, BL || {}, { error: r.error || 'Could not load.' }); }
     catch (e) { BL = Object.assign({}, BL || {}, { error: e.message || 'No internet just now.' }); }
-    BLbusy = 0; if (TAB === 'belts') drawBelts(); }
+    if (BL && BL.error) BLat = Date.now() - 15000; // didn't load: try again in 15 seconds, not straight away
+    BLbusy = 0; if (TAB === 'belts') drawBelts(); else if (chkNow().length) draw(); }
   const stripes = (k) => { const n = Math.min(k.stripes, k.need || 0); let h = ''; for (let i = 0; i < (k.need || 0); i++) h += '<i class="' + (i < n ? 'on' : '') + '"></i>'; return h ? '<span class="strp">' + h + '</span>' : ''; };
   const beltChip = (k) => '<span class="belt' + (k.beltName === 'Red & Black' ? ' rb' : '') + '" style="background:' + esc(k.col) + '"></span>';
   function kidRow(k, edit) {
     const sub = k.need ? k.stripes + ' of ' + k.need + ' stripes' + (k.stripes > k.need ? ' (+' + (k.stripes - k.need) + ')' : '') : 'Master Belt';
-    return '<div class="bk' + (k.here === false ? ' away' : '') + '" data-kid="' + esc(k.id) + '">' + beltChip(k) + '<span><b>' + esc(k.name || 'Someone (in EFC)') + '</b><small>' + esc(k.beltName) + ' · ' + esc(sub) + (k.here === false ? ' · not checked in' : '') + '</small>' + stripes(k) + '</span>' +
-      (k.ready ? (edit ? '<button class="rdy" data-promo="' + esc(k.id) + '">Ready: ' + esc(k.next) + '</button>' : '<span class="rdy">Ready</span>') : '<span></span>') + '</div>'; }
+    return '<div class="bk' + (k.here === false ? ' away' : '') + '" data-kid="' + esc(k.id) + '">' + beltChip(k) + '<span><b>' + esc(k.name || 'Someone (in EFC)') + '</b><small>' + (k.need ? esc(k.beltName) + ' · ' : '') + esc(sub) + (k.here === false ? ' · not checked in' : '') + '</small>' + stripes(k) + '</span>' +
+      (k.ready ? (edit ? '<button class="rdy" data-promo="' + esc(k.id) + '">Ready: ' + esc(k.next.replace('Little Dragon ', '')) + '</button>' : '<span class="rdy">Ready</span>') : '<span></span>') + '</div>'; }
   function drawBelts() {
     const d = BL || {}, edit = !!d.canEdit, foc = document.activeElement && document.activeElement.id === 'bq';
     let h = '<div class="mainc">' + tabsBar() + '<input class="bfind" id="bq" placeholder="Find a Little Dragon (any school)" value="' + esc(BLq) + '" autocomplete="off">';
@@ -613,9 +621,22 @@
     h += '<p class="foot">One stripe for each Little Dragons class attended (from EFC, every 10 minutes).' + (edit ? ' Tap a child to fix their belt or stripes.' : ' Promoting and fixing belts needs “Promote and correct Little Dragons belts” in Staff access.') + '</p></div>';
     $('main').innerHTML = h; tabsWire();
     const q = $('bq'); let qt = 0; q.oninput = () => { BLq = q.value; clearTimeout(qt); qt = setTimeout(beltsLoad, 350); }; if (foc) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
+    beltsWire(edit);
+  }
+  function beltsWire(edit) {
     document.querySelectorAll('[data-promo]').forEach((b) => { b.onclick = (e) => { e.stopPropagation(); promote(b.dataset.promo); }; });
     document.querySelectorAll('[data-kid]').forEach((r) => { r.onclick = () => { if (edit) beltSheet(r.dataset.kid); }; });
   }
+  /* 29 Dec 2026 (Tate: "have the double class screen have 10 min before end of class show check belts with everyone in it"): for the last 10
+     minutes of every Little Dragons class (back to back or not), everyone in that class with their belt and stripes, the ones who are Ready first.
+     It sits at the top until 5 minutes to go, then under the changeover (who is staying, who is going home) until the class ends. */
+  function chkNow() { const d = D || {}, now = nowF(), seen = {}; if (!d.belts) return [];
+    return (d.pairs || []).flatMap((p) => [p.first, p.next]).concat(d.singles || []).filter((c) => { const k = c.start + '|' + c.end + '|' + c.name; if (!c.end || seen[k]) return false; seen[k] = 1; return now >= mm(c.end) - CHKM && now < mm(c.end); }); }
+  function chkCard(c) {
+    const b = BL || {}, k0 = (b.classes || []).find((x) => x.start === c.start && x.end === c.end && x.name === c.name), kids = k0 ? k0.kids.filter((k) => k.here) : [], away = k0 ? k0.kids.length - kids.length : 0, rd = kids.filter((k) => k.ready).length, m = Math.max(1, Math.ceil(mm(c.end) - nowF()));
+    return '<section class="chk"><div class="ch1"><div><h2>Check belts</h2><p>' + esc(c.name) + ' ' + t12(c.start) + (k0 ? ' · ' + kids.length + ' in class' + (rd ? ' · ' + rd + ' ready for the next belt' : '') : '') + '</p></div><div class="left"><b>' + m + ' min</b>left</div></div>' +
+      (kids.length ? '<div class="cg">' + kids.map((k) => kidRow(k, !!b.canEdit)).join('') + '</div>' : '<p class="foot">' + (k0 ? 'No one is checked in to this class yet.' : b.error ? esc(b.error) : 'Loading belts…') + '</p>') +
+      (kids.length && (b.canEdit || away) ? '<p class="foot">' + (b.canEdit ? 'Tap a child to fix their belt or stripes. ' : '') + (away ? away + ' booked but not checked in.' : '') + '</p>' : '') + '</section>'; }
   const findKid = (id) => { const d = BL || {}; for (const c of d.classes || []) for (const k of c.kids) if (k.id === id) return k; return (d.search || []).find((k) => k.id === id); };
   async function promote(id) { const k = findKid(id); if (!k) return;
     if (!confirm('Promote ' + (k.name || 'this child') + ' to ' + k.next + '? Their stripes start again from 0.')) return;
@@ -644,16 +665,20 @@
     if (d.offline) h += '<p class="err">No internet just now. Showing the last list.</p>';
     if (d.error) h += '<p class="err">' + esc(d.error) + '</p>';
     const all = d.pairs || [], live = all.filter((p) => mm(p.first.end || p.next.start) + 10 > now) /* 19 Dec 2026 (Tate: stuck on the 8:30 changeover): moves on 10 min after each changeover, so back-to-back pairs (8:30, then 9:00) each get their turn */;
+    const chk = chkNow(), chkH = chk.map(chkCard).join(''), low = live.length && now >= mm(live[0].first.end) - 5 && now <= mm(live[0].first.end); // the changeover goes first once it's 5 minutes away
+    if (chk.length && Date.now() - BLat > 30000) beltsLoad();
+    if (!low) h += chkH;
     if (!all.length) h += '<div class="empty"><b>No double classes today</b>There are no back-to-back Little Dragons classes at ' + esc(d.school || school) + ' today. Try another school at the top.</div>';
     else if (!live.length) h += '<div class="empty"><b>No more changeovers today</b>The Little Dragons changeovers at ' + esc(d.school || school) + ' are done for today.</div>';
     TK.p = live[0] || null; TK.ph = TK.p ? phaseOf(TK.p, now).ph : '';
     if (live.length) h += hero(live[0], now);
+    if (low) h += chkH;
     muHot(live.length ? (now >= mm(live[0].first.end) - 5 && now <= mm(live[0].first.end) + 5) : false);
     h += alertRow() + '<p class="foot">From EFC. Staying: checked in to the first class and booked or checked in for the second. Updates every 30 seconds.</p></div>';
     if (all.length) h += '<aside class="side"><p class="sec">Today\u2019s changeovers</p><div class="sched">' + all.map((p) => { const cur = p === live[0], done = !live.includes(p);
       return '<div class="row' + (cur ? ' cur' : done ? ' done' : '') + '"><span class="st"></span><span class="tm">' + t12(p.first.start) + ' \u2192 ' + t12(p.next.start) + '</span><span class="n">' + esc(p.first.name) + (cur ? ' · now' : '') + '</span>' +
         '<span class="pills"><span class="pill s">' + p.staying.length + (done ? ' stayed' : ' staying') + '</span>' + (done ? '' : '<span class="pill g">' + p.going.length + ' home</span>') + '</span></div>'; }).join('') + '</div></aside>';
-    $('main').innerHTML = h; tabsWire(); if ($('asTab')) $('asTab').onclick = (e) => { e.preventDefault(); VIEW = false; clearInterval(timer); signView(); };
+    $('main').innerHTML = h; tabsWire(); if (chk.length) beltsWire(!!(BL && BL.canEdit)); if ($('asTab')) $('asTab').onclick = (e) => { e.preventDefault(); VIEW = false; clearInterval(timer); signView(); };
     tick();
   }
 
