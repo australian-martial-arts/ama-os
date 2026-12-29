@@ -130,6 +130,7 @@ Deno.serve(async (req) => {
     if (act === "joinenrol") { // 29 Dec 2026 (Tate): the families waiting to be enrolled, and "check now" (runs the timer's step)
       if (!["mark", "tate"].includes(g.staff.first)) return json({ ok: false, error: "Mark or Tate." }, 403);
       const E = await import("../_shared/efcenrol.ts");
+      if ((body as Record<string, unknown>).test) return json(await E.enrolTest());
       const run = (body as Record<string, unknown>).run ? await E.enrolTick() : null;
       const rows = await sql`select id, school, status, data->'students' students, log, at, done_at from ama_os.join_enrol order by id desc limit 10`;
       return json({ ok: true, run, rows }); }

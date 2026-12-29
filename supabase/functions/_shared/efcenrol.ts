@@ -145,3 +145,23 @@ export async function enrolTick() {
   await sql`update ama_os.join_enrol set status = 'expired' where status = 'waiting' and at <= now() - interval '14 days'`.catch(() => {});
   return { ok: true, checked: jobs.length, res };
 }
+
+/** 29 Dec 2026 (Tate: "do it for my test record on Sydenham"): run the enrolment now, without waiting for a paid sign-up, on the
+ *  member AMA OS last made a joining form link for. Only when that member's EFC name contains "test". One child: Kickstarter (2 a
+ *  week), Kung Fu, with their EFC date of birth (or one that makes them 10, so the group is Tigers, when EFC has none). */
+export async function enrolTest() {
+  const a = (await sql`select detail from ama_os.audit where action = 'joinefclink' and detail->>'result' = 'ok' order by at desc limit 1`)[0]?.detail as Row | undefined;
+  if (!a) return { ok: false, error: "No joining form link made yet." };
+  const school = s(a.school), head = s(a.member), loc = await efcLoc(school);
+  const g = await efcGetFull(school, "/version/1/locations/" + loc + "/members/" + head);
+  if (g.code !== 200) return { ok: false, error: "EFC member " + g.code };
+  const m = g.body as Row, name = (s(m.firstName) + " " + s(m.lastName)).trim();
+  if (!/test/i.test(name + " " + s(m.contactFirstName) + " " + s(m.contactLastName))) return { ok: false, error: "Not a test record: " + name };
+  const y = Number(new Date().toLocaleDateString("en-CA", { timeZone: "Australia/Sydney" }).slice(0, 4)) - 10;
+  const dob = s(m.dob).slice(0, 10) || y + "-01-01";
+  const job = { school, head, data: { fam: { first: s(m.contactFirstName), last: s(m.contactLastName), phone: s(m.telephoneMobile), email: s(m.email) }, students: [{ name, dob, code: "K", art: "Kung Fu" }], start: "" } };
+  const r = await enrolFamily(job as Row, true);
+  await sql`insert into ama_os.join_enrol (cid, school, head, data, status, log, done_at) values (${s(a.cid)}, ${school}, ${head}, ${sql.json(job.data as never)}, ${(r as Row).students && ((r as Row).students as Row[]).some((x) => x.error) ? "partial" : "done"}, ${sql.json(r as never)}, now())`;
+  await sql`insert into ama_os.audit (actor, action, detail) values ('AMA OS (enrolment test)', 'joinenrol', ${sql.json({ cid: a.cid, school, test: true, ...r } as never)})`.catch(() => {});
+  return { ok: true, school, member: head, name, ...r };
+}
