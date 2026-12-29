@@ -7833,7 +7833,8 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         var mc = document.createElement('button'); mc.type = 'button'; mc.className = 'fv-act'; mc.textContent = 'Change membership'; mc.hidden = !S.member || !f.mobile;
         mc.onclick = function () { fvTab(fv, 'ov'); var c = b.querySelector('.fx-mc'); if (c) { c.scrollIntoView({ block: 'start', behavior: 'smooth' }); var nb = c.querySelector('[data-mcnew]'); if (nb && !nb.hidden) nb.click(); } }; ac.appendChild(mc);
         if (!ac.querySelector('.fv-act:not([hidden])')) ac.hidden = true;
-        head.remove(); b.insertBefore(fv, b.firstChild); famBelts(f, fv);
+        var f3 = !!(window.AMA_FAM3 && window.AMA_FAM3.on(ME.first) && f.mobile); // 29 Dec 2026 (Tate): the new family page (fampage.js)
+        head.remove(); b.insertBefore(fv, b.firstChild); if (!f3) famBelts(f, fv);
         // students, drawn again as cards (belt colour, programme, last class)
         var st = document.createElement('div'); st.className = 'fv-card fv-kids';
         st.innerHTML = '<h3>Students</h3>' + (kids.length ? '<div class="fv-kgrid">' + kids.map(function (s) { var l = fvDt(s.last), cold = l && Date.now() - l > 21 * 864e5;
@@ -7848,6 +7849,11 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
             (s.last ? '<p class="' + (cold ? 'fv-cold' : 'fv-dim') + '">Last class ' + esc(s.last) + (l ? ' (' + fvAgo(l) + ')' : '') + (s.lastMonth !== undefined && s.lastMonth !== '' ? ' · ' + esc(s.lastMonth) + ' last month' : '') + '</p>' : '') +
             (s.joined ? '<p class="fv-dim">Joined ' + esc(s.joined) + '</p>' : '') + '</div></div>'; }).join('') + '</div>' : '<p class="fv-dim">No students found in EFC or the enrolments.</p>');
         fv.querySelector('[data-p="ov"]').appendChild(st); fv.__kids = st;
+        if (f3) { var sv = document.createElement('div'), sp = document.createElement('div'), pp = document.createElement('div'), ti = fv.querySelector('.fv-tiles'), k3 = FAM.key;
+          if (ti) ti.remove(); fv.insertBefore(sp, ac); st.parentNode.insertBefore(sv, st); st.hidden = true; pp.className = 'fv-p'; pp.dataset.p = 'pay'; pp.hidden = true; fv.appendChild(pp); fv.__kids = sv;
+          window.AMA_FAM3.mount(f, { strip: sp, view: sv, pay: pp, get: function (fresh) { return window.AMA_FAM3.get(api, k3, f.mobile, fresh); }, openPay: function () { fvTab(fv, 'pay'); },
+            drawn: function (has) { if (!!fv.__pay !== has) { fv.__pay = has; famLayout(f, b); } },
+            student: function (n) { var c = Array.prototype.filter.call(st.querySelectorAll('.fv-kid'), function (x) { return x.dataset.stuname === n; })[0] || Array.prototype.filter.call(st.querySelectorAll('.fv-kid'), function (x) { return x.dataset.stuname.split(' ')[0] === n.split(' ')[0]; })[0]; if (c) c.click(); } }); }
         if (!b.__fvObs) { b.__fvObs = 1; try { new MutationObserver(function () { var c = FAMCUR; if (c && c.b === b && b.querySelector(':scope > .fv')) famLayout(c.f, b); }).observe(b, { childList: true }); } catch (e) {} }
         fv.querySelector('.fv-tabs').onclick = function (e) { var t = e.target.closest('[data-tab]'); if (t) fvTab(fv, t.dataset.tab); };
       }
@@ -7874,7 +7880,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       var form = b.querySelector(':scope > .fam-form'); if (form) fv.insertBefore(form, fv.querySelector('.fv-tabs'));
       // tab labels with counts
       var n = { hist: (f.events || []).length, msg: (f.msgs || []).length, docs: (f.docs || []).length };
-      var tabs = [['ov', 'Overview'], ['hist', 'History', n.hist], ['msg', 'Messages', n.msg], ['att', 'Attendance'], ['docs', 'Documents', n.docs]].filter(function (t) { return t[0] === 'ov' || P(t[0]).children.length; });
+      var tabs = [['ov', 'Overview'], ['pay', 'Payments'], ['hist', 'History', n.hist], ['msg', 'Messages', n.msg], ['att', 'Attendance'], ['docs', 'Documents', n.docs]].filter(function (t) { return t[0] === 'ov' || (P(t[0]) && P(t[0]).children.length); });
       var cur = fv.__tab || 'ov'; if (!tabs.some(function (t) { return t[0] === cur; })) cur = 'ov';
       fv.querySelector('.fv-tabs').innerHTML = tabs.map(function (t) { return '<button type="button" role="tab" data-tab="' + t[0] + '" aria-selected="' + (t[0] === cur) + '">' + t[1] + (t[2] ? ' <em>' + t[2] + '</em>' : '') + '</button>'; }).join('');
       fvTab(fv, cur);
@@ -8209,6 +8215,6 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
   <script src="/emailtpl.js" defer></script>
   <script src="/onboarding.js?v=20261218a" defer></script><script src="/roleplay.js?v=20261214b" defer></script><script src="/daytools.js?v=20261215a" defer></script><script src="/mhnews.js?v=20261215a" defer></script><script src="/watch.js?v=20261218a" defer></script><!-- 9 Dec 2026 (Mark): Staff Onboarding --><!-- 9 Dec 2026 (Mark): instructor courses -->
   <script src="/hubscreens.js" defer></script>
-  <script src="/mgmt.js" defer></script><script src="/exec.js" defer></script><script src="/fammail.js" defer></script><script src="/kpi.js?v=20261214a" defer></script><script src="/holdstats.js?v=20261217a" defer></script><script src="/meeting.js" defer></script><script src="/room.js" defer></script><script src="/stucard.js?v=20261227b" defer></script><script src="/refrw.js?v=20261218a" defer></script><!-- 12 Dec 2026: referral gift card thank-yous --><!-- 12 Dec 2026: tap a student for their record --><!-- 12 Dec 2026: executive meeting and Start meeting --><!-- 12 Dec 2026: AMA OS's own management dashboard --><!-- 7 Dec 2026: the hub screens AMA OS hasn't rebuilt yet (generated by scripts/hubscreens.py) -->
+  <script src="/mgmt.js" defer></script><script src="/exec.js" defer></script><script src="/fammail.js" defer></script><script src="/kpi.js?v=20261214a" defer></script><script src="/holdstats.js?v=20261217a" defer></script><script src="/meeting.js" defer></script><script src="/room.js" defer></script><script src="/stucard.js?v=20261227b" defer></script><script src="/fampage.js?v=20261229a" defer></script><script src="/refrw.js?v=20261218a" defer></script><!-- 12 Dec 2026: referral gift card thank-yous --><!-- 12 Dec 2026: tap a student for their record --><!-- 12 Dec 2026: executive meeting and Start meeting --><!-- 12 Dec 2026: AMA OS's own management dashboard --><!-- 7 Dec 2026: the hub screens AMA OS hasn't rebuilt yet (generated by scripts/hubscreens.py) -->
 </body>
 </html>

@@ -1,0 +1,30 @@
+// 29 Dec 2026: the new family page's sums (payments, memberships, classes a week)
+import { assertEquals } from "jsr:@std/assert@1";
+import { aWeek, dayOf, famMobiles, moneyOf, payState, tidyPays, tidySubs, trainingOf } from "../../functions/_shared/famplus.ts";
+const T = "2026-12-29"; // a Tuesday
+
+Deno.test("EFC payment statuses: unpaid is not paid, a cancelled one never counted", () => {
+  assertEquals(["success", "failed", "unpaid", "refunded", "cancelled", "pending", ""].map(payState), ["paid", "failed", "due", "refunded", null, "due", "due"]);
+});
+Deno.test("dates are Sydney days", () => {
+  assertEquals(dayOf("2026-12-28T14:00:00Z"), "2026-12-29"); assertEquals(dayOf("2026-12-28"), "2026-12-28"); assertEquals(dayOf({ $day: "2026-12-01" }), "2026-12-01"); assertEquals(dayOf("n/a"), "");
+});
+Deno.test("memberships: live ones first, ended and cancelled are not live", () => {
+  const L = tidySubs({ records: [{ id: "a", cancelled: true, cancelledOn: "2026-05-01", startDate: "2025-01-01" }, { id: "b", endDate: "2026-12-28", startDate: "2026-01-01" }, { id: "c", frequency: "week", followingPaymentAmount: "45", startDate: "2026-06-01" }] }, T);
+  assertEquals(L.map((x) => [x.id, x.live]), [["c", true], ["b", false], ["a", false]]);
+});
+Deno.test("a price a week from each EFC frequency; an unknown one is not guessed", () => {
+  assertEquals(aWeek({ amt: 90, freq: "twoWeeks" }), 45); assertEquals(aWeek({ amt: 195, freq: "month" }), 45); assertEquals(aWeek({ amt: 10, freq: "quarter" }), null);
+});
+Deno.test("the family's money: one payment under two children counts once, a failed one is not paid", () => {
+  const p = (id: string, d: string, amount: number, status: string) => ({ id, dateProcessed: d, amount, status }), sub = tidySubs([{ id: "s", description: "Dragons", frequency: "week", followingPaymentAmount: 45, nextInvoiceDate: "2027-01-04", startDate: "2026-01-01" }], T);
+  const m = moneyOf([{ mid: "1", name: "Ava Test", overdue: 45, subs: sub, pays: tidyPays([p("x", "2026-12-21", 90, "success"), p("y", "2026-12-14", 45, "failed"), p("z", "2025-01-01", 45, "success")]) }, { mid: "2", name: "Leo Test", overdue: 0, subs: [], pays: tidyPays([p("x", "2026-12-21", 90, "success")]) }], T);
+  assertEquals([m.weekly, m.overdue, m.paid12, m.failed12, m.next[0].d, m.pays[0].who, m.months.length, m.months[11].paid], [45, 45, 90, 1, "2027-01-04", "Ava, Leo", 12, 90]);
+});
+Deno.test("training: 12 weeks ending this week; booked ahead is separate", () => {
+  const r = trainingOf([{ date: "2026-12-28", attended: true, bookable: { name: "Dragons" } }, { date: "2026-12-22", checkIn: { status: "present" } }, { date: "2026-12-31", startTime: "16:00:00", bookable: { name: "Dragons" } }, { date: "2026-12-30", status: "cancelled" }, { date: "2026-12-21" }], T);
+  assertEquals([r.weeks.length, r.weeks[11], r.weeks[10].n, r.next.length, r.next[0].t], [12, { w: "2026-12-28", n: 1 }, 1, 1, "16:00"]);
+});
+Deno.test("a family's mobiles: two numbers, and never digits out of a GHL contact id", () => {
+  assertEquals(famMobiles("0412345678|0498765432", "0412 345 678"), ["412345678", "498765432"]); assertEquals(famMobiles("c:123456789012", ""), []);
+});
