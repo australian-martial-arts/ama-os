@@ -79,3 +79,26 @@ export async function signupTest(by: string, b: Row) {
   const st = await efcGetFull(school, "/version/1/locations/" + loc + "/members/" + id + "/sign-up");
   return { ok: true, member: nm(m), url: s(got.url), expiresAt: s(got.expiresAt), sentTo: got.sentTo ?? null, sent: body, state: st.code === 200 ? st.body : null };
 }
+
+/** 29 Dec 2026 (Tate): read only. What enrolling each child needs: EFC's programmes and groups at each school, and the programmes
+ *  (with classes per week) of the four single packages the recommendation tool uses (1 Per Week, Kickstarter, Gold, Unlimited).
+ *  Kept in cache efc_catalog. */
+export async function efcCatalog() {
+  const page = await fetch("https://ama-os.australianmartialarts.com.au/recommend/", { signal: AbortSignal.timeout(15000) }).then((r) => r.ok ? r.text() : "").catch(() => "");
+  const want = pageIds(page), singles: Record<string, string> = {};
+  for (const k of ["W", "K", "G", "U"]) if (want[k]) singles[k] = want[k];
+  const schools = await Promise.all(SCHOOLS.map(async (school) => {
+    try {
+      const loc = await efcLoc(school), base = "/version/1/locations/" + loc;
+      const [pr, gr] = await Promise.all([efcGetFull(school, base + "/programmes"), efcGetFull(school, base + "/groups")]);
+      const programmes = listOf(pr.body).map((p) => ({ id: s(p.id), name: s(p.name) }));
+      const groups = listOf(gr.body).map((g) => ({ ...g }));
+      const pk: Record<string, unknown> = {};
+      for (const [k, id] of Object.entries(singles)) { const r = await efcGetFull(school, base + "/packages/" + id); pk[k] = r.code === 200 ? { name: s((r.body as Row)?.name), programmes: (r.body as Row)?.programmes } : { code: r.code }; }
+      return { school, ok: pr.code === 200, codes: { programmes: pr.code, groups: gr.code }, programmes, groups, singles: pk };
+    } catch (e) { return { school, ok: false, error: s((e as Error).message).slice(0, 160) }; }
+  }));
+  const out = { ok: true, at: new Date().toISOString(), schools };
+  await sql`insert into ama_os.cache (key, data, at) values ('efc_catalog', ${sql.json(out as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`.catch(() => {});
+  return out;
+}
