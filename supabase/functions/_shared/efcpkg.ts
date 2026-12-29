@@ -2,6 +2,7 @@
 // whether AMA OS's EFC keys may read it, and whether the package IDs the recommendation page links to are real.
 // Step one of making each family's sign-up link with the agreed terms (POST …/members/{id}/sign-up). Creates and sends nothing.
 import { efcGetFull, efcLoc, SCHOOLS } from "./efc.ts";
+import { sql } from "./amaos.ts";
 
 type Row = Record<string, unknown>;
 const s = (v: unknown) => String(v ?? "").trim();
@@ -35,5 +36,8 @@ export async function efcPackages() {
       return { school, ok: true, count: pk.length, packages: pk, pageFound: [...wantIds].filter((x) => have.has(x)).length, pageMissing: Object.entries(want).filter(([, id]) => !have.has(id)).map(([k]) => k) };
     } catch (e) { return { school, ok: false, code: 0, error: s((e as Error).message).slice(0, 160) }; }
   }));
-  return { ok: true, at: new Date().toISOString(), pageCombos: Object.keys(want).length, schools };
+  const out = { ok: true, at: new Date().toISOString(), pageCombos: Object.keys(want).length, schools };
+  // the last result is kept, so Tate (and Claude) can read what EFC answered without a screenshot
+  await sql`insert into ama_os.cache (key, data, at) values ('efc_pkg_check', ${sql.json(out as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`.catch(() => {});
+  return out;
 }
