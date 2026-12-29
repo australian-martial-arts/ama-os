@@ -112,6 +112,7 @@ section{padding:84px 0}
 .c.sel .t{color:#d6efe1}.c.sel .n{color:var(--y)}
 .c.sel:after{content:"✓";position:absolute;top:6px;right:8px;color:var(--y);font-weight:900}
 .c.full{background:#f5f5f5;color:#bbb;cursor:not-allowed}
+.c.past{background:#f3f4f3;color:#b3bab6;border-color:#e6e9e7;box-shadow:none;cursor:default;pointer-events:none}.c.past .ic2{filter:grayscale(1);opacity:.35}.c.past .t{color:#b9c0bc}
 .c.closed .t{color:#c0c8c3}
 .tip{position:absolute;z-index:20;left:50%;bottom:calc(100% + 10px);transform:translateX(-50%) translateY(6px);opacity:0;pointer-events:none;background:var(--g3);color:#fff;border-radius:12px;padding:10px 12px;width:210px;font-size:12.5px;line-height:1.4;box-shadow:0 12px 30px rgba(0,0,0,.25);transition:all .15s}
 .tip b{color:var(--y);display:block;font-size:13px}
@@ -438,6 +439,9 @@ footer b{color:#fff}
   function per(n) { var p = (S.info && S.info.price) || { day: 80, threePlus: 80, fivePlus: 70 }; return n >= 5 ? p.fivePlus : n >= 3 ? p.threePlus : p.day; }
   function kidTotal(k) { return k.days.length * per(k.days.length); }
   function total() { return S.kids.reduce(function (a, k) { return a + kidTotal(k); }, 0); }
+  /* 29 Dec 2026 (Laurie): days before today (Sydney time) are greyed out, can't be picked and show no "Filling up" badge */
+  function today() { return new Date().toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' }); }
+  function isPast(ymd) { return ymd < today(); }
   function uClass(d) { return d.full ? 'full' : d.urgency === 'Only a few spots left' ? 'few' : d.urgency === 'Filling up' ? 'fill' : 'ok'; }
   function uText(d) { return d.full ? 'Full' : d.urgency || 'Book now'; }
   function uShort(d) { var t = uText(d); return t === 'Book now' ? 'Book' : t === 'Filling up' ? 'Filling' : /few/i.test(t) ? 'Few left' : t; } // 28 Nov 2026: short badge on phones so it never runs past the day box
@@ -463,6 +467,7 @@ footer b{color:#fff}
       }
       var ymd = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0'), d = byDate[ymd], inRange = ymd >= a && ymd <= z;
       if (!d) { cells += '<div class="c' + (inRange ? ' closed' : '') + '"><span class="n">' + dt.getDate() + '</span>' + (inRange ? '<span class="t">Closed</span>' : '') + '</div>'; continue; }
+      if (isPast(ymd)) { cells += '<div class="c past" aria-disabled="true"><span class="n">' + dt.getDate() + '</span><span class="ic2">' + (ICON[wd] || '⭐') + '</span><span class="t">' + esc(d.theme) + '</span></div>'; continue; }
       cells += '<div class="c ' + (d.full ? 'full' : 'open') + (k.days.indexOf(ymd) > -1 ? ' sel' : '') + '" tabindex="0" data-d="' + ymd + '"><span class="n">' + dt.getDate() + '</span><span class="ic2">' + (ICON[wd] || '⭐') + '</span>' + (S.friend && S.friend.days.indexOf(ymd) > -1 ? '<span class="fr"></span>' : '') + '<span class="t">' + esc(d.theme) + '</span><span class="u ' + uClass(d) + '"><i class="ul">' + esc(uText(d)) + '</i><i class="us">' + esc(uShort(d)) + '</i></span><div class="tip"><b>' + esc(d.label) + ' · ' + esc(d.theme) + '</b>' + esc((d.heroes || []).join(' · ')) + '<br><span style="color:#ffe98a;font-weight:700">' + esc(uText(d)) + '</span>' + (S.friend && S.friend.days.indexOf(ymd) > -1 ? '<br><span style="color:#ffb703;font-weight:700">● ' + esc(S.friend.who) + (S.friend.kids.length > 1 ? ' are' : ' is') + ' booked this day</span>' : '') + '</div></div>';
     }
     flush();
@@ -521,7 +526,7 @@ footer b{color:#fff}
      first child. Days that are full, closed or over are left out and named, so nobody thinks they are booked. They can still change anything. */
   function preDays() {
     var want = (Q.get('days') || '').split(',').map(function (x) { return x.trim(); }).filter(function (x, i, a) { return /^\d{4}-\d{2}-\d{2}$/.test(x) && a.indexOf(x) === i; }).slice(0, 30);
-    if (!want.length) return; var by = byDateOf(), k = S.kids[0], ok = want.filter(function (d) { return by[d] && !by[d].full; });
+    if (!want.length) return; var by = byDateOf(), k = S.kids[0], ok = want.filter(function (d) { return by[d] && !by[d].full && !isPast(d); });
     ok.forEach(function (d) { if (k.days.indexOf(d) < 0) k.days.push(d); }); k.days.sort();
     S.pre = { ok: ok.length, out: want.filter(function (d) { return ok.indexOf(d) < 0; }) };
   }
@@ -547,7 +552,7 @@ footer b{color:#fff}
   /* the hub's answer: days picked in the meantime stay, unless they are full or not running, and those are named */
   function fresh(j) {
     var shown = S.wait && !$('pickMsg').hidden && !S.picking, gone = []; S.wait = false; S.info = j; var by = byDateOf();
-    S.kids.forEach(function (k) { k.days = k.days.filter(function (d) { var ok = by[d] && !by[d].full; if (!ok && gone.indexOf(d) < 0) gone.push(d); return ok; }); });
+    S.kids.forEach(function (k) { k.days = k.days.filter(function (d) { var ok = by[d] && !by[d].full && !isPast(d); if (!ok && gone.indexOf(d) < 0) gone.push(d); return ok; }); });
     drawWeek(); drawRun(); drawTabs(); drawCal(); drawSum(); if (gone.length) drawKids(); drawPick(); loadFriend();
     if (gone.length) S.pre = { ok: S.kids[0].days.length, out: ((S.pre && S.pre.out) || []).concat(gone).sort() };
     if (S.pre && (shown || gone.length) && !S.picking) showPre(true);
@@ -563,7 +568,7 @@ footer b{color:#fff}
       var L2 = L.map(function (x) { return String(x).replace(/^[A-Za-z]{3} /, ''); }), when = L.length <= 3 ? 'on ' + andList(L2) : 'for ' + L.length + ' days';
       var fb = $('friendBox'); fb.hidden = false;
       fb.innerHTML = '<span><span style="color:#ffb703">●</span> ' + esc(who) + (many ? ' are' : ' is') + ' booked ' + esc(when) + '</span><button type="button" id="friendSame">Same days</button>';
-      $('friendSame').onclick = function () { var k = S.kids[S.cur]; days.forEach(function (d) { var x = (S.info.days || []).filter(function (y) { return y.date === d; })[0]; if (x && !x.full && k.days.indexOf(d) < 0) k.days.push(d); }); k.days.sort(); drawAll(); this.textContent = '✓ Added'; this.disabled = true; };
+      $('friendSame').onclick = function () { var k = S.kids[S.cur]; days.forEach(function (d) { var x = (S.info.days || []).filter(function (y) { return y.date === d; })[0]; if (x && !x.full && !isPast(d) && k.days.indexOf(d) < 0) k.days.push(d); }); k.days.sort(); drawAll(); this.textContent = '✓ Added'; this.disabled = true; };
       drawAll();
     }).catch(function () { });
   }
