@@ -12,8 +12,8 @@
         if (typeof state === 'undefined' || !state || !state.special) return;
         var ex = document.getElementById('exist'); if (ex && ex.value === 'Yes') return; // existing family: the office message stays
         var box = document.getElementById('manual'); if (!box) return;
-        var t = TIERS[state.specialTier] || {}, rate = Number(t.rate || 0);
-        box.innerHTML = '<strong>Special rate: ' + String(t.name || '').replace(/</g, '&lt;') + ' at $' + rate.toFixed(2) + '/week.</strong> ' +
+        var list = (state.specialTiers || [state.specialTier]).map(function (c) { var t = TIERS[c] || {}; return String(t.name || '').replace(/</g, '&lt;') + ' $' + Number(t.rate || 0).toFixed(2) + '/week'; });
+        box.innerHTML = '<strong>Special rate' + (list.length > 1 ? 's' : '') + ': ' + list.join(', ') + '.</strong> ' +
           'The joining form goes out as normal. When the family submits it, they get their own payment link at these figures, ' +
           'by text and email as usual. Nothing for the office to set up.' +
           '<div style="margin-top:6px;font-size:12px;opacity:.75">Preview for Mark and Tate. True for every family once the joining form\u2019s own EFC links are switched on (Testing \u203a Checks).</div>';
@@ -32,7 +32,7 @@
         if (typeof state === 'undefined' || !state || !state.special) return;
         var ex = document.getElementById('exist'); if (ex && ex.value === 'Yes') return;
         var n = document.getElementById('notes'); if (!n) return;
-        n.value = n.value.replace('MANUAL BILLING - do not use the standard EFC package.', 'Payment: the family gets their own EFC link at this rate when they submit the joining form (AMA OS). Nothing to set up by hand.');
+        n.value = n.value.replace('MANUAL BILLING - do not use the standard EFC package.', 'Payment: the family gets their own EFC link at these rates when they submit the joining form (AMA OS). Nothing to set up by hand.');
       } catch (err) {}
     }, true);
   }, 1500); }).catch(function () {});
