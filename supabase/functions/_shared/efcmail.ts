@@ -1,6 +1,6 @@
 // 19 Dec 2026 (Tate: "I need a way for the EFC inbox to show up in our email thing and we can send all that"): each school's EFC mailbox
 // (Messages in EFC) inside AMA OS: the conversations, their messages, and replies sent from the school's EFC address (email) or its SMS number.
-// Reading never marks anything read in EFC (EFC's API can't). Every send is a person pressing Send; each is in the audit log.
+// Reading never marks anything read in EFC (EFC's API can't); AMA OS keeps its own read marks (ama_os.efc_mail_seen, 29 Dec 2026). Every send is a person pressing Send; each is in the audit log.
 // EFC needs the mailBoxRead role to read and mailBoxWrite to send; the school's read key is tried first, then its write key.
 import { sql } from "./amaos.ts";
 import { efcGet, efcLoc, efcWrite, SCHOOLS } from "./efc.ts";
@@ -20,6 +20,42 @@ async function get(school: string, path: string): Promise<{ code: number; body: 
 const why = (code: number) => code === 403 || code === 401 ? "EFC hasn't given AMA OS's key access to Messages for this school (it needs the mailbox roles)." : code === 0 ? "No EFC key for this school." : "EFC said " + code + ".";
 const conv = (school: string, c: Row) => ({ school, id: s(c.id), channel: s(c.channel), memberId: s(c.memberId), name: s((c.counterparty as Row)?.name), address: s((c.counterparty as Row)?.address),
   subject: s(c.subject), preview: s(c.preview), at: s(c.lastActivity), n: Number(c.messageCount) || 0, unread: Number(c.unreadCount) || 0 });
+
+// 29 Dec 2026 (Tate: "some of the emails have been replied to but are in unread ... make it work like gmail"): what has been opened or answered.
+// EFC and GHL keep their own unread counts, which AMA OS can't clear in EFC, so a conversation is unread here only when EFC/GHL says so AND
+// something came in after it was last opened or answered. One shared mark for everyone, as in the info@ inbox.
+type Conv = ReturnType<typeof conv>;
+const seenKey = (school: string, id: string) => school + "|" + id;
+export const outbound = (m: Row) => !["inbound", "received"].includes(s(m.direction)) && s(m.status) !== "received";
+const chainOf = (c: Conv) => [c.school, (c.address || c.name).trim().toLowerCase(), c.subject.toLowerCase().replace(/^((re|fw|fwd)\s*:\s*)+/g, "").replace(/\s+/g, " ").trim()].join("|");
+export async function markSeen(school: string, ids: string[], read: boolean, by: string) {
+  for (const id of ids) await sql`insert into ama_os.efc_mail_seen (key, seen_at, forced, by) values (${seenKey(school, id)}, ${read ? new Date() : null}, ${!read}, ${by})
+    on conflict (key) do update set seen_at = coalesce(excluded.seen_at, ama_os.efc_mail_seen.seen_at), forced = excluded.forced, by = excluded.by`;
+}
+/** Puts AMA OS's read marks on the conversations. newest(c) reads a conversation's messages, to spot a reply sent from EFC itself (only when given). */
+export async function applySeen(items: Conv[], newest?: (c: Conv) => Promise<Row | null>): Promise<Conv[]> {
+  if (!items.length) return items;
+  const at = (v: unknown) => v ? new Date(v as string).getTime() || 0 : 0;
+  const rows = new Map((await sql`select key, seen_at, checked_at, forced from ama_os.efc_mail_seen where key = any(${items.map((c) => seenKey(c.school, c.id))})`).map((r) => [s(r.key), r as Row]));
+  const forced = (c: Conv) => !!rows.get(seenKey(c.school, c.id))?.forced;
+  for (const c of items) { const r = rows.get(seenKey(c.school, c.id)); if (!r) continue; if (r.forced) c.unread = Math.max(1, c.unread); else if (c.unread && at(r.seen_at) >= at(c.at)) c.unread = 0; }
+  // EFC starts a new conversation for each reply: a newer read or sent one in the same email chain means the older ones are dealt with
+  const chains = new Map<string, Conv[]>(); for (const c of items) if (c.channel === "email" && c.subject && (c.address || c.name)) { const k = chainOf(c); chains.set(k, [...(chains.get(k) ?? []), c]); }
+  if (newest) await Promise.all(items.filter((c) => c.unread && !forced(c) && c.channel === "email" && c.school !== GHL && at(rows.get(seenKey(c.school, c.id))?.checked_at) < at(c.at)).slice(0, 15).map(async (c) => {
+    const m = await newest(c).catch(() => null); if (!m) return;
+    if (outbound(m)) { c.unread = 0; await markSeen(c.school, [c.id], true, "replied in EFC"); }
+    else await sql`insert into ama_os.efc_mail_seen (key, checked_at) values (${seenKey(c.school, c.id)}, now()) on conflict (key) do update set checked_at = now()`; }));
+  for (const L of chains.values()) { const read = Math.max(0, ...L.filter((c) => !c.unread).map((c) => at(c.at)));
+    for (const c of L) if (c.unread && !forced(c) && at(c.at) < read) { c.unread = 0; await markSeen(c.school, [c.id], true, "answered"); } }
+  return items;
+}
+/** A conversation's newest message in EFC. */
+async function newestMsg(c: Conv): Promise<Row | null> {
+  const r = await get(c.school, "/version/1/locations/" + await efcLoc(c.school) + "/conversations/" + c.id + "/messages?limit=60");
+  if (r.code !== 200 || !Array.isArray(r.body)) return null;
+  const t = (m: Row) => Date.parse(s(m.occurredOn) || s(m.createdOn)) || 0;
+  return (r.body as Row[]).reduce<Row | null>((a, m) => !a || t(m) > t(a) ? m : a, null);
+}
 
 // 20 Dec 2026 (Tate: "include ghl emails and efc all schools"): GHL's email conversations sit beside the schools as one more mailbox, "GHL",
 // so they show in the Team inbox with the rest. Reading doesn't mark anything read in GHL; a reply is a person pressing Send (audit logged).
@@ -50,7 +86,12 @@ export async function efcMail(me: { name: string; login?: string; role?: string 
   const isG = s(b.school) === GHL;
   if (op === "thread" && isG) {
     const id = s(b.id); if (!/^[A-Za-z0-9]{10,40}$/.test(id)) return { ok: false, error: "Pick a conversation." };
-    try { return { ok: true, school: GHL, id, messages: await ghlThread(id) }; } catch (e) { return { ok: false, error: "GHL: " + String((e as Error).message ?? e).slice(0, 120) }; }
+    try { const messages = await ghlThread(id); if (!b.peek) await markSeen(GHL, [id], true, me.name).catch(() => {}); return { ok: true, school: GHL, id, messages }; } catch (e) { return { ok: false, error: "GHL: " + String((e as Error).message ?? e).slice(0, 120) }; }
+  }
+  if (op === "mark") { // read or unread, kept in AMA OS
+    const school = isG ? GHL : schoolOf(b.school), ids = ((b.ids ?? []) as unknown[]).map(s).filter((x) => /^[A-Za-z0-9-]{10,40}$/.test(x)).slice(0, 50);
+    if (!school || !ids.length) return { ok: false, error: "Pick a conversation." };
+    await markSeen(school, ids, !b.unread, me.name); return { ok: true };
   }
   if (op === "send" && isG) {
     const contactId = s(b.memberId), text = s(b.body).replace(/\r\n/g, "\n").trim(), subject = s(b.subject).trim().slice(0, 200);
@@ -61,18 +102,19 @@ export async function efcMail(me: { name: string; login?: string; role?: string 
     const r = await ghlPost("/conversations/messages", { type: "Email", contactId, subject, html, ...(s(b.replyTo) ? { replyMessageId: s(b.replyTo) } : {}) });
     const ok = r.code >= 200 && r.code < 300;
     await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${s(me.login)}, ${s(me.role)}, 'ghl email sent', ${sql.json({ to: s(b.to), contactId, conversation: s(b.conversationId), subject, ok, code: r.code } as never)})`.catch(() => {});
+    if (ok && /^[A-Za-z0-9]{10,40}$/.test(s(b.conversationId))) await markSeen(GHL, [s(b.conversationId)], true, me.name).catch(() => {});
     return ok ? { ok: true, id: s((r.body as Row)?.messageId), status: "sent" } : { ok: false, error: "GHL didn't take it (" + r.code + "): " + r.text.slice(0, 160) };
   }
   if (op === "summary") { // unread conversations at each school
-    const out = await Promise.all(SCHOOLS.map(async (school) => { try { const r = await get(school, "/version/1/locations/" + await efcLoc(school) + "/mailbox");
-      return r.code === 200 ? { school, unread: Number((r.body as Row)?.unreadConversations) || 0 } : { school, error: why(r.code) }; } catch (e) { return { school, error: String((e as Error).message ?? e).slice(0, 120) }; } }));
-    try { const d = await ghl("/conversations/search", { locationId: GHL_LOCATION, lastMessageType: "TYPE_EMAIL", status: "unread", limit: 1 }); out.push({ school: GHL, unread: Number(d.total) || 0 }); }
+    const out = await Promise.all(SCHOOLS.map(async (school) => { try { const r = await get(school, "/version/1/locations/" + await efcLoc(school) + "/conversations?limit=50&unread=true");
+      return r.code === 200 && Array.isArray(r.body) ? { school, unread: (await applySeen((r.body as Row[]).map((c) => conv(school, c)))).filter((c) => c.unread).length } : { school, error: why(r.code) }; } catch (e) { return { school, error: String((e as Error).message ?? e).slice(0, 120) }; } }));
+    try { out.push({ school: GHL, unread: (await applySeen(await ghlList(100, true))).filter((c) => c.unread).length }); }
     catch (e) { out.push({ school: GHL, error: String((e as Error).message ?? e).slice(0, 120) }); }
     return { ok: true, schools: out };
   }
   if (op === "list") { // one school (with paging) or every school (newest first, first page of each)
-    const unread0 = !!b.unread;
-    if (isG) { try { return { ok: true, items: await ghlList(40, unread0), errors: [], next: "" }; } catch (e) { return { ok: true, items: [], errors: [{ school: GHL, error: String((e as Error).message ?? e).slice(0, 120) }], next: "" }; } }
+    const unread0 = !!b.unread, only = (l: Conv[]) => unread0 ? l.filter((c) => c.unread) : l;
+    if (isG) { try { return { ok: true, items: only(await applySeen(await ghlList(40, unread0))), errors: [], next: "" }; } catch (e) { return { ok: true, items: [], errors: [{ school: GHL, error: String((e as Error).message ?? e).slice(0, 120) }], next: "" }; } }
     const ghlP = s(b.school) ? null : ghlList(20, unread0).then((items) => ({ school: GHL, items, error: "" })).catch((e) => ({ school: GHL, items: [] as ReturnType<typeof conv>[], error: String((e as Error).message ?? e).slice(0, 120) }));
     const one = schoolOf(b.school), list = one ? [one] : SCHOOLS, unread = !!b.unread, lim = one ? 40 : 15;
     const res = await Promise.all(list.map(async (school) => { try {
@@ -81,7 +123,8 @@ export async function efcMail(me: { name: string; login?: string; role?: string 
       return { school, items: (r.body as Row[]).map((c) => conv(school, c)) }; } catch (e) { return { school, items: [] as ReturnType<typeof conv>[], error: String((e as Error).message ?? e).slice(0, 120) }; } }));
     if (ghlP) res.push(await ghlP);
     const items = res.flatMap((x) => x.items).sort((p, q) => q.at.localeCompare(p.at));
-    return { ok: true, items, errors: res.filter((x) => x.error).map((x) => ({ school: x.school, error: x.error })), next: one && items.length === lim ? items[items.length - 1].id : "" };
+    const last = one && items.length === lim ? items[items.length - 1].id : "";
+    return { ok: true, items: only(await applySeen(items, newestMsg)), errors: res.filter((x) => x.error).map((x) => ({ school: x.school, error: x.error })), next: last };
   }
   if (op === "thread") {
     const school = schoolOf(b.school), id = s(b.id); if (!school || !/^[0-9a-f-]{36}$/i.test(id)) return { ok: false, error: "Pick a conversation." };
@@ -91,6 +134,7 @@ export async function efcMail(me: { name: string; login?: string; role?: string 
       from: { name: s((m.from as Row)?.name), address: s((m.from as Row)?.address) }, to: { name: s((m.to as Row)?.name), address: s((m.to as Row)?.address) },
       subject: s(m.subject), body: s(m.body), read: !!m.read, at: s(m.occurredOn) || s(m.createdOn),
       files: (Array.isArray(m.attachments) ? m.attachments as Row[] : []).map((a) => ({ name: s(a.fileName), size: Number(a.size) || 0, url: s(a.url) })) })).reverse();
+    if (!b.peek) await markSeen(school, [id], true, me.name).catch(() => {});
     return { ok: true, school, id, messages: msgs };
   }
   if (op === "send") {
@@ -112,6 +156,7 @@ export async function efcMail(me: { name: string; login?: string; role?: string 
     const ok = r.code >= 200 && r.code < 300;
     await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${s(me.login)}, ${s(me.role)}, ${"efc " + channel + " sent"}, ${sql.json({ school, to, memberId: memberId ?? "", conversation: s(b.conversationId), subject: s(b.subject).slice(0, 200), ok, code: r.code } as never)})`.catch(() => {});
     if (!ok) return { ok: false, error: r.code === 403 || r.code === 401 ? "EFC hasn't given AMA OS's key permission to send from Messages for " + school + "." : "EFC didn't take it (" + r.code + "): " + r.text.slice(0, 160) };
+    if (/^[0-9a-f-]{36}$/i.test(s(b.conversationId))) await markSeen(school, [s(b.conversationId)], true, me.name).catch(() => {});
     return { ok: true, id: s((r.body as Row)?.id), status: s((r.body as Row)?.status) || "pending" };
   }
   return { ok: false, error: "Unknown action." };

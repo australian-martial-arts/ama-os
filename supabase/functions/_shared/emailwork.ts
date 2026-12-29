@@ -47,11 +47,23 @@ async function ai(prompt: string, model = "claude-sonnet-5-5", max = 2500): Prom
 }
 const jsonIn = (t: string) => { const m = t.match(/[[{][\s\S]*[\]}]/); try { return m ? JSON.parse(m[0]) : null; } catch (_) { return null; } };
 
+const hasUnread = (ms: Row[]) => ms.some((m) => ((m.labelIds ?? []) as string[]).includes("UNREAD"));
+/** 29 Dec 2026 (Tate: "make it work like gmail works with reading emails"): read or unread in Gmail and in AMA OS's copy together, so the list is right
+ *  straight away. "Mark as unread" sticks on an answered email until it is next opened. */
+export async function setRead(ids: string[], read: boolean) {
+  const ok: string[] = [];
+  for (let i = 0; i < ids.length; i += 10) await Promise.all(ids.slice(i, i + 10).map((id) => g("/threads/" + encodeURIComponent(id) + "/modify", { method: "POST", body: JSON.stringify(read ? { removeLabelIds: ["UNREAD"] } : { addLabelIds: ["UNREAD"] }) }).then(() => { ok.push(id); }, () => {})));
+  if (ok.length) await sql`update ama_os.email_threads set unread = ${!read}, hand_unread = ${!read} where id = any(${ok})`;
+  return ok.length;
+}
+
 /** Save what a Gmail thread (metadata format) says into email_threads. */
 export async function upsertThread(th: Row) {
   const ms = (th.messages ?? []) as Row[]; if (!ms.length) return null;
   // 23 Dec 2026: answered (AMA's reply is newest) but Gmail still has the family's email unread: mark it read in Gmail too, so Gmail's count agrees
-  if (!threadUnread(ms) && ms.some((m) => ((m.labelIds ?? []) as string[]).includes("UNREAD"))) {
+  // (29 Dec 2026: unless someone pressed "Mark as unread" on it)
+  const hand = hasUnread(ms) && !threadUnread(ms) && !!(await sql`select 1 from ama_os.email_threads where id = ${s(th.id)} and hand_unread`).length;
+  if (!hand && !threadUnread(ms) && hasUnread(ms)) {
     try { await g("/threads/" + encodeURIComponent(s(th.id)) + "/modify", { method: "POST", body: JSON.stringify({ removeLabelIds: ["UNREAD"] }) }); for (const m of ms) m.labelIds = ((m.labelIds ?? []) as string[]).filter((x) => x !== "UNREAD"); } catch { /* the copy still says read */ }
   }
   const sent = ms.filter((m) => !((m.labelIds ?? []) as string[]).includes("DRAFT")); // 18 Dec 2026: a draft is not a reply
@@ -59,12 +71,12 @@ export async function upsertThread(th: Row) {
   const fromH = isUs(hdr(other, "From")) ? hdr(other, "To") : hdr(other, "From");
   const labels = new Set(ms.flatMap((m) => (m.labelIds ?? []) as string[]));
   const v = { id: s(th.id), subject: hdr(first, "Subject") || "(no subject)", from_addr: addrOf(fromH), from_name: nameOf(fromH), snippet: decodeEnt(s(last.snippet)).slice(0, 300), n: sent.length || ms.length,
-    last_at: new Date(Number(last.internalDate) || Date.now()), last_in: !isUs(hdr(last, "From")), unread: threadUnread(ms),
+    last_at: new Date(Number(last.internalDate) || Date.now()), last_in: !isUs(hdr(last, "From")), unread: hand || threadUnread(ms),
     in_inbox: labels.has("INBOX"), hist: s(th.historyId), starred: labels.has("STARRED") };
   await sql`insert into ama_os.email_threads (id, subject, from_addr, from_name, snippet, n, last_at, last_in, unread, in_inbox, hist, starred, updated_at)
     values (${v.id}, ${v.subject}, ${v.from_addr}, ${v.from_name}, ${v.snippet}, ${v.n}, ${v.last_at}, ${v.last_in}, ${v.unread}, ${v.in_inbox}, ${v.hist}, ${v.starred}, now())
     on conflict (id) do update set subject = excluded.subject, from_addr = excluded.from_addr, from_name = excluded.from_name, snippet = excluded.snippet, n = excluded.n, last_at = excluded.last_at,
-      last_in = excluded.last_in and coalesce(ama_os.email_threads.ext_reply_at, 'epoch') < excluded.last_at, unread = excluded.unread, in_inbox = excluded.in_inbox, hist = excluded.hist, starred = excluded.starred, updated_at = now(),
+      last_in = excluded.last_in and coalesce(ama_os.email_threads.ext_reply_at, 'epoch') < excluded.last_at, unread = excluded.unread, hand_unread = ama_os.email_threads.hand_unread and excluded.unread, in_inbox = excluded.in_inbox, hist = excluded.hist, starred = excluded.starred, updated_at = now(),
       fam_checked = case when excluded.from_addr <> ama_os.email_threads.from_addr then false else ama_os.email_threads.fam_checked end,
       status = case when ama_os.email_threads.status = 'done' and excluded.last_in and excluded.last_at > coalesce(ama_os.email_threads.done_at, 'epoch') then 'open' else ama_os.email_threads.status end,
       alerted_at = case when excluded.last_at > coalesce(ama_os.email_threads.last_at, 'epoch') then null else ama_os.email_threads.alerted_at end`;
@@ -177,7 +189,9 @@ export async function repliedElsewhere(deadline = Date.now() + 40000, ids?: stri
     checked++;
     if (at) { found++;
       await sql`update ama_os.email_threads set ext_checked_at = now(), ext_reply_at = ${new Date(at)}, ext_reply_via = ${via}, ext_reply_by = ${by},
-        last_in = case when last_at < ${new Date(at)} then false else last_in end where id = ${s(r.id)}`; }
+        last_in = case when last_at < ${new Date(at)} then false else last_in end where id = ${s(r.id)}`;
+      // 29 Dec 2026 (Tate: "replied to but are in unread"): answered in writing somewhere else, so it's read too. A call alone leaves it unread; so does "Mark as unread".
+      if (via !== "call" && (await sql`select 1 from ama_os.email_threads where id = ${s(r.id)} and unread and not hand_unread`).length) await setRead([s(r.id)], true); }
     else await sql`update ama_os.email_threads set ext_checked_at = now() where id = ${s(r.id)}`;
   }
   return { checked, found };
@@ -322,11 +336,11 @@ export async function emailWork(me: Me, b: Row): Promise<Row | null> {
   if (op === "sync") { const r = await emailSync(Number(b.max) || 50) as Row; return { ok: true, changed: Number(r.changed) || 0 }; }
   if (op === "bulk") { // several at once: archive, done or mark read
     const ids = ((b.ids ?? []) as string[]).map(s).filter(Boolean).slice(0, 100), a = s(b.action); if (!ids.length) return { ok: false, error: "Pick some emails first." };
-    const lab = a === "read" ? { removeLabelIds: ["UNREAD"] } : a === "unread" ? { addLabelIds: ["UNREAD"] } : { removeLabelIds: ["INBOX", ...(a === "done" ? ["UNREAD"] : [])] };
-    for (let i = 0; i < ids.length; i += 10) await Promise.all(ids.slice(i, i + 10).map((id) => g("/threads/" + encodeURIComponent(id) + "/modify", { method: "POST", body: JSON.stringify(lab) }).catch(() => null)));
-    if (a === "done") await sql`update ama_os.email_threads set status = 'done', done_by = ${me.name}, done_at = now(), in_inbox = false where id = any(${ids})`;
+    if (a === "read" || a === "unread") { const n = await setRead(ids, a === "read"); if (!n) return { ok: false, error: "Gmail didn't take it. Try again." }; }
+    const lab = { removeLabelIds: ["INBOX", ...(a === "done" ? ["UNREAD"] : [])] };
+    if (a !== "read" && a !== "unread") for (let i = 0; i < ids.length; i += 10) await Promise.all(ids.slice(i, i + 10).map((id) => g("/threads/" + encodeURIComponent(id) + "/modify", { method: "POST", body: JSON.stringify(lab) }).catch(() => null)));
+    if (a === "done") await sql`update ama_os.email_threads set status = 'done', done_by = ${me.name}, done_at = now(), in_inbox = false, unread = false, hand_unread = false where id = any(${ids})`;
     else if (a === "archive") await sql`update ama_os.email_threads set in_inbox = false where id = any(${ids})`;
-    else await sql`update ama_os.email_threads set unread = ${a === "unread"} where id = any(${ids})`;
     await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, '', ${me.role}, ${"email bulk " + a}, ${sql.json({ n: ids.length } as never)})`.catch(() => {});
     return { ok: true, n: ids.length };
   }
@@ -423,7 +437,7 @@ export async function emailWork(me: Me, b: Row): Promise<Row | null> {
     return { ok: true };
   }
   if (op === "done" || op === "reopen") {
-    if (op === "done") { await sql`update ama_os.email_threads set status = 'done', done_by = ${me.name}, done_at = now(), in_inbox = false where id = ${id}`;
+    if (op === "done") { await sql`update ama_os.email_threads set status = 'done', done_by = ${me.name}, done_at = now(), in_inbox = false, unread = false, hand_unread = false where id = ${id}`;
       await g("/threads/" + encodeURIComponent(id) + "/modify", { method: "POST", body: JSON.stringify({ removeLabelIds: ["INBOX", "UNREAD"] }) }).catch(() => {}); }
     else { await sql`update ama_os.email_threads set status = 'open', done_by = '', done_at = null, in_inbox = true where id = ${id}`;
       await g("/threads/" + encodeURIComponent(id) + "/modify", { method: "POST", body: JSON.stringify({ addLabelIds: ["INBOX"] }) }).catch(() => {}); }

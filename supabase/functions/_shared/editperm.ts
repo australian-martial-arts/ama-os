@@ -113,7 +113,7 @@ export function nativeWriteScreens(act: string, body: Record<string, unknown>): 
   if (act === "checksave") return ["check", "today"];
   const m = NATIVE[act]; if (!m) return null;
   const op = lc(body[m.field ?? "op"]);
-  if (act === "email" && op === "modify" && ["read", "unread"].includes(lc(body.a))) return null; // opening a message marks it read
+  if (act === "email" && op === "modify" && ["read", "unread"].includes(lc(body.action ?? body.a))) return null; // opening a message marks it read
   if (m.reads.includes(op) || (m.mine ?? []).includes(op)) return null;
   return m.screens;
 }

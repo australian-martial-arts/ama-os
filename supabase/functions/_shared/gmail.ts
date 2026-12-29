@@ -128,10 +128,12 @@ export async function gmail(me: { name: string; first: string; role: string }, b
       const items = await Promise.all(T.map(async (t) => {
         const th = await g("/threads/" + s(t.id) + "?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date&metadataHeaders=To");
         const ms = (th.messages ?? []) as Row[], last = ms[ms.length - 1] ?? {}, first = ms[0] ?? {};
-        const W = await import("./emailwork.ts"); await W.upsertThread(th).catch(() => null);
+        const W = await import("./emailwork.ts"); const v = await W.upsertThread(th).catch(() => null);
         return { id: s(t.id), subject: hdr(first, "Subject") || "(no subject)", from: hdr(last, "From"), to: hdr(last, "To"), at: Number(last.internalDate) || 0, snippet: W.decodeEnt(s(last.snippet)),
-          n: ms.length, unread: W.threadUnread(ms), starred: ms.some((m) => ((m.labelIds ?? []) as string[]).includes("STARRED")) };
+          n: ms.length, unread: v ? v.unread : W.threadUnread(ms), starred: ms.some((m) => ((m.labelIds ?? []) as string[]).includes("STARRED")) };
       }));
+      // 29 Dec 2026: Unread shows only what is still unread (an answered email Gmail had left unread was just marked read above)
+      if (s(b.box) === "unread") items.splice(0, items.length, ...items.filter((x) => x.unread));
       const W = await import("./emailwork.ts"), ids = items.map((x) => x.id);
       const need = ids.length ? await sql`select id from ama_os.email_threads where id in ${sql(ids)} and (tag = '' or tag_n <> n)` : [];
       let tagError = "";
@@ -143,18 +145,23 @@ export async function gmail(me: { name: string; first: string; role: string }, b
       const th = await g("/threads/" + encodeURIComponent(s(b.id)) + "?format=full"), ms = (th.messages ?? []) as Row[];
       const out = ms.map((m) => { const o = { text: "", html: "", files: [] as Row[] }; parts(m.payload as Row, o);
         return { id: s(m.id), from: hdr(m, "From"), to: hdr(m, "To"), cc: hdr(m, "Cc"), subject: hdr(m, "Subject"), at: Number(m.internalDate) || 0, msgId: hdr(m, "Message-ID"), refs: hdr(m, "References"), text: o.text, html: o.html, files: o.files, draft: ((m.labelIds ?? []) as string[]).includes("DRAFT") }; });
-      if (!b.peek && ms.some((m) => ((m.labelIds ?? []) as string[]).includes("UNREAD"))) await g("/threads/" + encodeURIComponent(s(b.id)) + "/modify", { method: "POST", body: JSON.stringify({ removeLabelIds: ["UNREAD"] }) });
-      const W = await import("./emailwork.ts"); await W.upsertThread(th).catch(() => null);
+      const W = await import("./emailwork.ts"), wasUnread = ms.some((m) => ((m.labelIds ?? []) as string[]).includes("UNREAD"));
+      // 29 Dec 2026: the labels read above are from before it was marked read; without taking UNREAD off them the copy below said unread again
+      if (!b.peek && wasUnread && await W.setRead([s(b.id)], true)) for (const m of ms) m.labelIds = ((m.labelIds ?? []) as string[]).filter((x) => x !== "UNREAD");
+      await W.upsertThread(th).catch(() => null);
       const other = out.find((m) => (m.from.match(/<([^>]+)>/)?.[1] ?? m.from).trim().toLowerCase() !== GMAIL_BOX);
       const em = other ? (other.from.match(/<([^>]+)>/)?.[1] ?? other.from).trim() : (out[0]?.to.match(/<([^>]+)>/)?.[1] ?? out[0]?.to ?? "").trim();
-      return { ok: true, id: s(b.id), messages: out, email: em.toLowerCase(), family: b.nofam ? null : await W.familyByEmail(em).catch(() => null) };
+      return { ok: true, id: s(b.id), unread: !!b.peek && wasUnread, messages: out, email: em.toLowerCase(), family: b.nofam ? null : await W.familyByEmail(em).catch(() => null) };
     }
     if (op === "attachment") { const a = await g("/messages/" + encodeURIComponent(s(b.msg)) + "/attachments/" + encodeURIComponent(s(b.att))); return { ok: true, data: s(a.data) }; }
     if (op === "modify") {
       const add: string[] = [], rm: string[] = [], a = s(b.action);
       if (a === "archive") rm.push("INBOX"); else if (a === "inbox") add.push("INBOX"); else if (a === "read") rm.push("UNREAD"); else if (a === "unread") add.push("UNREAD"); else if (a === "star") add.push("STARRED"); else if (a === "unstar") rm.push("STARRED");
       else return { ok: false, error: "Unknown action." };
+      const W = await import("./emailwork.ts"), id = s(b.id);
+      if (a === "read" || a === "unread") return await W.setRead([id], a === "read") ? { ok: true } : { ok: false, error: "Gmail didn't take it. Try again." };
       await g("/threads/" + encodeURIComponent(s(b.id)) + "/modify", { method: "POST", body: JSON.stringify({ addLabelIds: add, removeLabelIds: rm }) });
+      if (a === "archive" || a === "inbox") await sql`update ama_os.email_threads set in_inbox = ${a === "inbox"} where id = ${id}`; else await sql`update ama_os.email_threads set starred = ${a === "star"} where id = ${id}`;
       return { ok: true };
     }
     if (op === "send") {
@@ -163,6 +170,7 @@ export async function gmail(me: { name: string; first: string; role: string }, b
       const rr = buildRaw(b); if (typeof rr !== "string") return rr; const raw = rr;
       const r = await g("/messages/send", { method: "POST", body: JSON.stringify({ raw, ...(s(b.threadId) ? { threadId: s(b.threadId) } : {}) }) });
       if (s(b.threadId)) await sql`update ama_os.email_threads set last_in = false, last_at = now(), n = n + 1, handler = case when handler = '' then ${me.name} else handler end, handler_at = coalesce(handler_at, now()) where id = ${s(b.threadId)}`.catch(() => {});
+      if (s(b.threadId)) { const W = await import("./emailwork.ts"); await W.setRead([s(b.threadId)], true).catch(() => {}); } // 29 Dec 2026: answered = read, as in Gmail
       await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, '', ${me.role}, 'email sent', ${sql.json({ to, subject, thread: s(b.threadId) } as never)})`.catch(() => {});
       if (s(b.draftId)) { const W = await import("./emailwork.ts"); await W.draftDelete(s(b.draftId)).catch(() => {}); }
       return { ok: true, id: s(r.id) };
