@@ -154,6 +154,9 @@ Deno.serve(async (req) => {
     if (act === "efcsignuptest") { // 29 Dec 2026 (Tate): TEST ONLY, one sign-up link for an EFC record named "test"; never sent by EFC
       if (!["mark", "tate"].includes(g.staff.first)) return json({ ok: false, error: "Mark or Tate." }, 403);
       return json(await (await import("../_shared/efcpkg.ts")).signupTest(g.staff.name, body as unknown as Record<string, unknown>)); }
+    if (act === "efcendtest") { // 29 Dec 2026 (Tate): TEST ONLY, does ending a test member's membership stop its EFC payments
+      if (!["mark", "tate"].includes(g.staff.first)) return json({ ok: false, error: "Mark or Tate." }, 403);
+      return json(await (await import("../_shared/efcpkg.ts")).endTest(g.staff.name, body as unknown as Record<string, unknown>)); }
     if (act === "efcpkgs") { // 29 Dec 2026 (Tate): read only, the packages each school's EFC sells (step one of exact payment links)
       if (!["mark", "tate"].includes(g.staff.first)) return json({ ok: false, error: "Mark or Tate." }, 403);
       return json(await (await import("../_shared/efcpkg.ts")).efcPackages()); }

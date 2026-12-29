@@ -1397,6 +1397,16 @@
                 '<p><a href="' + esc(r.url) + '" target="_blank" rel="noopener">Open the test link</a></p><p class="note">Terms sent: ' + esc(JSON.stringify(r.sent)) + '</p>';
             });
           };
+          /* 29 Dec 2026 (Tate): does ending a test membership stop its EFC payments? (same school and mobile as the test link above) */
+          $('suOut').insertAdjacentHTML('afterend', '<div style="margin-top:12px"><b>Ending a membership</b><p class="note">For the same test record: check its payments, then end its membership in EFC and see if the payments stop.</p><button class="btn" type="button" id="etChk" style="width:auto;padding:7px 14px">Check its payments</button> <button class="btn ghost" type="button" id="etEnd" style="width:auto;padding:7px 14px">End test membership</button><div id="etOut" class="note" style="white-space:pre-wrap;margin-top:8px"></div></div>');
+          var etRun = function (go) { var o = $('etOut'); o.textContent = go ? 'Ending the membership in EFC, then checking again (about 10 seconds)\u2026' : 'Reading EFC\u2026';
+            api('amaos-conn', { act: 'efcendtest', school: $('suSch').value, mobile: $('suMob').value, go: go }).then(function (r) {
+              if (!r || !r.ok) { o.textContent = 'Not done: ' + ((r && r.error) || JSON.stringify(r)); return; }
+              var line = function (x) { return '  ' + (x.status || 'schedule') + (x.amount != null ? ', $' + x.amount : '') + (x.startDate ? ', from ' + x.startDate : '') + (x.endDate ? ', ends ' + x.endDate : '') + (x.next ? ', next ' + x.next : ''); };
+              o.textContent = r.member + ': ' + r.subscriptions + ' payment schedule(s), ' + r.liveBefore + ' live' + (go ? '\nMembership ended (EFC answered ' + r.expire.code + ')' + (r.expire.text ? ': ' + r.expire.text : '') + '.\nAfter: ' + r.liveAfter + ' live' + (r.liveAfter ? ' \u2014 the payments did NOT stop.' : ' \u2014 the payments stopped.') + '\n' + (r.after || []).map(function (x) { return '  ' + (x.status || 'schedule') + (x.endDate ? ', ends ' + x.endDate : '') + (x.cancelledOn ? ', cancelled ' + x.cancelledOn : ''); }).join('\n') : '\n' + (r.subs || []).map(line).join('\n')) + '\n\nSaved for Claude to read.';
+            }); };
+          $('etChk').onclick = function () { etRun(false); };
+          $('etEnd').onclick = function () { if ($('etEnd').dataset.sure !== '1') { $('etEnd').dataset.sure = '1'; $('etEnd').textContent = 'Press again to end it'; setTimeout(function () { $('etEnd').dataset.sure = ''; $('etEnd').textContent = 'End test membership'; }, 5000); return; } $('etEnd').dataset.sure = ''; $('etEnd').textContent = 'End test membership'; etRun(true); };
           /* 27 Dec 2026 (Tate): copy the hub's live code into the repo's backup (read only) */
             el.insertAdjacentHTML('beforeend', '<div class="box"><h3>Copy the hub\u2019s code</h3>' +
               '<p class="note">Reads the hub\u2019s live code with this Google sign-in and saves it as the backup the \u201cHub backup\u201d workflow commits. Changes nothing in the hub.</p>' +

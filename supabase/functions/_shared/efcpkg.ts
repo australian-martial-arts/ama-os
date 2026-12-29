@@ -102,3 +102,37 @@ export async function efcCatalog() {
   await sql`insert into ama_os.cache (key, data, at) values ('efc_catalog', ${sql.json(out as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`.catch(() => {});
   return out;
 }
+
+/** 29 Dec 2026 (Tate): TEST ONLY. Does ending a membership in EFC (enrolment/expire) stop its payments? EFC's API can't cancel a
+ *  subscription, so this finds out. For the one EFC record with this mobile whose name contains "test": reads its subscriptions;
+ *  with go, ends the membership as of today, then reads them again (straight away and a few seconds later). Kept in cache efc_end_test. */
+export async function endTest(by: string, b: Row) {
+  const school = s(b.school); if (!SCHOOLS.includes(school)) return { ok: false, error: "Pick a school." };
+  const tel = s(b.mobile).replace(/[^\d+]/g, ""); if (tel.replace(/\D/g, "").length < 9) return { ok: false, error: "The test member's mobile." };
+  const loc = await efcLoc(school), L = "/version/1/locations/" + loc;
+  const q = await efcGetFull(school, L + "/members/query?telephone=" + encodeURIComponent(tel) + "&pageSize=10");
+  if (q.code !== 200) return { ok: false, error: "EFC member search said " + q.code };
+  const nm = (m: Row) => s(m.name ?? [m.firstName, m.lastName].filter(Boolean).join(" "));
+  const tests = listOf(q.body).filter((m) => /test/i.test(nm(m)));
+  if (tests.length !== 1) return { ok: false, error: tests.length ? "More than one test record has that mobile; leave one." : "No EFC record with that mobile has \"test\" in its name." };
+  const m = tests[0], id = s(m.id ?? m.memberId), M = L + "/members/" + id;
+  const look = async () => {
+    const [sub, en, su] = await Promise.all([efcGetFull(school, M + "/subscriptions"), efcGetFull(school, M + "/enrolment"), efcGetFull(school, M + "/sign-up")]);
+    const subs = listOf(sub.body).map((x) => ({ id: s(x.id), status: s(x.status ?? x.state), startDate: s(x.startDate), endDate: s(x.endDate), cancelledOn: s(x.cancelledOn ?? x.cancelledAt), amount: x.amount ?? x.paymentAmount ?? x.followingPaymentAmount ?? null, next: s(x.nextPaymentDate ?? x.nextInvoiceDate), raw: x }));
+    return { subs, subsCode: sub.code, enrolment: en.code === 200 ? en.body : en.code, signUp: su.code === 200 ? su.body : su.code };
+  };
+  const before = await look();
+  const out: Row = { by, school, member: nm(m), memberId: id, at: new Date().toISOString(), before };
+  if (b.go) {
+    const day = new Date().toLocaleDateString("en-CA", { timeZone: "Australia/Sydney" });
+    const r = await efcWrite(school, "PUT", M + "/enrolment/expire", { expiredOn: day, expiryReason: "AMA OS test: does ending a membership stop its payments" }, { "Idempotency-Key": crypto.randomUUID() });
+    out.expire = { code: r.code, text: r.code >= 300 ? s(r.text).slice(0, 300) : "" };
+    out.after = await look();
+    await new Promise((res) => setTimeout(res, 8000));
+    out.after8s = await look();
+    await sql`insert into ama_os.audit (actor, action, detail) values (${by}, 'efc end test', ${sql.json({ school, member: nm(m), memberId: id, expire: out.expire } as never)})`.catch(() => {});
+  }
+  await sql`insert into ama_os.cache (key, data, at) values ('efc_end_test', ${sql.json(out as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`.catch(() => {});
+  const live = (x: { subs: { endDate: string; cancelledOn: string; status: string }[] }) => x.subs.filter((s0) => !s0.endDate && !s0.cancelledOn && !/cancel|ended|expired/i.test(s0.status)).length;
+  return { ok: true, member: nm(m), subscriptions: before.subs.length, liveBefore: live(before), ...(b.go ? { expire: out.expire, liveAfter: live(out.after8s as never), after: (out.after8s as { subs: unknown[] }).subs } : { subs: before.subs.map((x) => ({ status: x.status, startDate: x.startDate, endDate: x.endDate, amount: x.amount, next: x.next })) }) };
+}
