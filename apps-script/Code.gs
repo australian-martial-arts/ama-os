@@ -23409,7 +23409,7 @@ function spkStaff_(subject, lines) {
 // ---- the approved messages
 function spkWelcomeText_(cp, c) {
   if (cp.id === 'bf') return 'Hi ' + spkFirst_(c) + ', welcome to AMA! Your Black Friday Starter Pack is confirmed. Book your first class online any time in the next 12 months: train.australianmartialarts.com.au/book-first-class or call us on ' + SPK.phone + '. Bought it as a gift? Your printable voucher is on its way by email.';
-  return 'Hi ' + spkFirst_(c) + ', welcome to AMA! Your ' + cp.name + ' Starter Pack (1 month) is confirmed. Book your first class within 12 months: train.australianmartialarts.com.au/book-first-class or call ' + SPK.phone + '. Bought it as a gift? Your printable voucher is on its way by email.';
+  return 'Hi ' + spkFirst_(c) + ', welcome to AMA! Your ' + cp.name + ' Starter Pack (1 month) is confirmed. Book your first class within ' + (cp.id === 'ny' ? '3' : '12') + ' months: train.australianmartialarts.com.au/book-first-class or call ' + SPK.phone + '. Bought it as a gift? Your printable voucher is on its way by email.';
 }
 function spkFinishText_(cp, c) { return 'Hi ' + spkFirst_(c) + ", you're one step away from your AMA " + cp.name + ' deal: 1 month of classes + uniform + belt for $195 (valued at $350). Finish here: ' + SPK.site + cp.checkout + ' Reply STOP to opt out'; }
 function spkFinishEmail_(cp, c) {
