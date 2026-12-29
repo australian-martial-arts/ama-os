@@ -111,12 +111,17 @@ export async function eventsToday(school = "", ymd = ymdNow()): Promise<Ev[]> {
 export async function evSearch(school: string, q: string) {
   const words = nameKey(q).split(" ").filter(Boolean); if (!words.length) return [];
   const RR = await evRules(), evs = (await eventsToday(RR.anySchool ? "" : school)).filter((e) => RR[e.kind]), hits: { id: string; name: string; prog: string; promo: string; away: string }[] = [];
-  for (const e of evs) for (const p of e.people) { const n = nameKey(p.name).split(" ");
+  const late = evs.some((e) => campInClosed(e.kind, minsNow()));
+  const here = late ? new Set((await sql`select ev_key || '|' || person_key k from ama_os.event_attend where ymd = ${ymdNow()} and in_at is not null and out_at is null`).map((r) => s(r.k))) : new Set<string>();
+  for (const e of evs) for (const p of e.people) { if (campInClosed(e.kind, minsNow()) && !here.has(e.key + "|" + p.key)) continue; const n = nameKey(p.name).split(" ");
     if (words.every((w) => n.some((x) => x.startsWith(w)))) hits.push({ id: "e_" + e.key + "|" + p.key, name: p.name, prog: e.title, promo: e.title, away: e.school !== school ? e.school : "" }); }
   return hits.slice(0, 6);
 }
 function split(id: string) { const x = id.replace(/^e_/, ""), i = x.indexOf("|"); return { ev: x.slice(0, i), person: x.slice(i + 1) }; }
 async function find(school: string, id: string) { const k = split(id), RR = await evRules(), e = (await eventsToday(RR.anySchool ? "" : school)).find((x) => x.key === k.ev); return { e, p: e?.people.find((x) => x.key === k.person) }; }
+// 29 Dec 2026 (Tate): camp sign-in on the tablet closes at 12 pm. A child already signed in can still sign out; pick-up runs as before.
+const CAMP_IN_UNTIL = 12 * 60;
+const campInClosed = (kind: string, now: number) => kind === "camp" && now >= CAMP_IN_UNTIL;
 const hm = (t: string) => { const m = /^(\d{1,2}):(\d{2})/.exec(t); return m ? +m[1] * 60 + +m[2] : 0; };
 
 /** The tablet's "student" answer for an event booking: one "class" to check in to. */
@@ -124,8 +129,9 @@ export async function evStudent(school: string, id: string) {
   const { e, p } = await find(school, id); if (!e || !p) return null;
   const r = await sql`select in_at, out_at from ama_os.event_attend where ev_key = ${e.key} and person_key = ${p.key}`;
   const RR = await evRules(), now = minsNow(), opens = hm(e.start) - RR.opensBefore, closes = hm(e.end) + RR.closesAfter, inTime = now >= opens && now <= closes;
-  const why = !RR[e.kind] ? "Sign-in for this is switched off. Please see a member of staff." : !RR.selfIn ? "Please see a member of staff to sign in." : !inTime ? (now < opens ? "Sign-in hasn't opened yet" : "Sign-in has closed") : "";
+  let why = !RR[e.kind] ? "Sign-in for this is switched off. Please see a member of staff." : !RR.selfIn ? "Please see a member of staff to sign in." : !inTime ? (now < opens ? "Sign-in hasn't opened yet" : "Sign-in has closed") : "";
   const signed = !!r[0]?.in_at && !r[0]?.out_at;
+  if (!why && !signed && campInClosed(e.kind, now)) why = "Camp sign-in has closed. Please see a member of staff.";
   return { e, p, why, cls: { id: e.key, name: e.title, start: e.start, end: e.end, kind: "open", grading: false, open: !why, opens, closes, signed, out: signed && RR.selfOut, gone: !!r[0]?.out_at } };
 }
 
@@ -167,7 +173,7 @@ export async function campDaysAhead(rows?: Row[]) {
 export async function campOpen(school: string) {
   const RR = await evRules(); if (!RR.camp || (!RR.anySchool && school !== CAMP_SCHOOL)) return { open: false, only: false, camp: null as Ev | null };
   const camp = (await eventsToday(CAMP_SCHOOL)).find((e) => e.kind === "camp") ?? null, now = minsNow();
-  const open = !!camp && now >= hm(camp.start) - RR.opensBefore && now <= hm(camp.end) + RR.closesAfter;
+  const open = !!camp && now >= hm(camp.start) - RR.opensBefore && now <= hm(camp.end) + RR.closesAfter && !campInClosed("camp", now);
   return { open, only: open && RR.onlyEvent, camp };
 }
 export async function evJoin(school: string, b: Row, device: string, member: Row | null) {
@@ -299,7 +305,7 @@ export async function campOutNow(school: string) {
 export async function evOnlyNow(school: string) {
   const RR = await evRules(); if (!RR.onlyEvent) return false;
   const now = minsNow(), evs = (await eventsToday(RR.anySchool ? "" : school)).filter((e) => RR[e.kind]);
-  return evs.some((e) => now >= hm(e.start) - RR.opensBefore && now <= hm(e.end) + RR.closesAfter);
+  return evs.some((e) => now >= hm(e.start) - RR.opensBefore && now <= hm(e.end) + RR.closesAfter && !campInClosed(e.kind, now));
 }
 
 /* 21 Dec 2026 (Tate: "make it easy for Hakan to add someone, mark them as paid or add any details"): staff in AMA OS add a child to today's
