@@ -118,6 +118,9 @@ async function judge(lines: Line[], who: string) {
   return { lines: labelled, staff: await staffSnap(s(v.staff).slice(0, 40)), caller: s(v.caller).slice(0, 60), summary: schoolNames(s(v.summary)).slice(0, 600), problem: v.problem === true, kind: s(v.kind).slice(0, 40), severity: s(v.severity).toLowerCase().slice(0, 10), why: schoolNames(s(v.why)).slice(0, 400), outcome: oc(v.outcome) };
 }
 
+/** 29 Dec 2026 (Tate: "ai receptionist calls transcript isn't working"): the AI being off (spend limit, no credit, too busy) isn't the call's fault, so it
+ *  doesn't use up one of the call's 12 tries. Two days of calls had stopped being tried when the monthly limit was reached. */
+export const aiOff = (msg: string) => /^AI (429|5\d\d)\b/.test(msg) || /^AI 400\b.*(usage limits|credit balance|billing)/i.test(msg);
 /** Each minute (refresh): up to 3 calls. A call is tried again every 10 minutes for 2 hours while GHL has no transcript yet. */
 export async function callAiTick() {
   const due = await sql`select c.id, c.conv_id, c.at, coalesce(t.name, '') as name, coalesce(t.phone, '') as phone, coalesce(t.contact_id, '') as contact_id, a.tries, a.status as ai_status, a.labelled, a.transcript as old_tr
@@ -151,7 +154,7 @@ export async function callAiTick() {
       if (v.problem && !redo && !staffPhone) await alert(id, s(c.conv_id), s(c.name) || s(c.phone) || "A caller", v);
     } catch (e) {
       const msg = String((e as Error)?.message ?? e).slice(0, 200);
-      await sql`insert into ama_os.call_ai (call_id, conv_id, at, status, tries, tried_at, error) values (${id}, ${s(c.conv_id)}, ${c.at}, 'waiting', ${(Number(c.tries) || 0) + 1}, now(), ${msg})
+      await sql`insert into ama_os.call_ai (call_id, conv_id, at, status, tries, tried_at, error) values (${id}, ${s(c.conv_id)}, ${c.at}, 'waiting', ${(Number(c.tries) || 0) + (aiOff(msg) ? 0 : 1)}, now(), ${msg})
         on conflict (call_id) do update set tries = excluded.tries, tried_at = now(), error = excluded.error, updated_at = now()`.catch(() => {});
       out.push(id + " error " + msg.slice(0, 80));
     }
