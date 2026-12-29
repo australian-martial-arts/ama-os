@@ -523,6 +523,7 @@ async function refresh(what: string, school: string) {
     return out;
   }
   if (what === "ghlcallread") return await (await import("../_shared/ghlcallread.ts")).ghlCallsRead(); // 21 Dec 2026 (Tate): finished calls marked read in GHL
+  if (what === "joinenrol") return await (await import("../_shared/efcenrol.ts")).enrolTick(); // 29 Dec 2026 (Tate): enrol each child once the family has paid
   if (what === "xmassms") return await (await import("../_shared/xmashours.ts")).xmasTick(); // 21 Dec 2026 (Tate): Christmas closed-day text, 10am Sydney
   if (what === "trialtextson") { // 22 Dec 2026 (Mark: texts 1-5 OK'd): the morning nudge on, and AMA OS owns the rebook texts
     await sql`insert into ama_os.settings (key, value, set_by, set_at) values ('tc_morning', 'on', 'Mark 22 Dec', now()) on conflict (key) do update set value = 'on', set_by = excluded.set_by, set_at = now()`;

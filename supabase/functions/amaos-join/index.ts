@@ -162,7 +162,7 @@ Deno.serve(async (req) => {
       { id: F.photo, field_value: v.photo_no ? [PHOTO_NO] : [] }, { id: F.summary, field_value: summary },
     ].filter((x) => !(x.field_value === "" && [F.name2, F.name3, F.name4, F.dob2, F.dob3, F.dob4].includes(x.id)));
     const top = { firstName: v.first_name, lastName: v.last_name, phone: mobile(v.phone), email: v.email, address1: v.address, city: v.city, state: v.state, postalCode: v.postal_code };
-    if (preview) { const x = await contact(cid).catch(() => null); const L = x ? await joinLink(cid, x.cf, { first: v.first_name, last: v.last_name, phone: mobile(v.phone), email: v.email, student: v.names[0] ?? "", dob: v.dobs[0] ?? "", location: v.location, names: v.names.slice(0, v.count) }, true).catch((e) => ({ fail: String(e) })) : null;
+    if (preview) { const x = await contact(cid).catch(() => null); const L = x ? await joinLink(cid, x.cf, { first: v.first_name, last: v.last_name, phone: mobile(v.phone), email: v.email, student: v.names[0] ?? "", dob: v.dobs[0] ?? "", location: v.location, names: v.names.slice(0, v.count), dobs: v.dobs.slice(0, v.count) }, true).catch((e) => ({ fail: String(e) })) : null;
       return json({ ok: true, preview: true, pay: x ? payOf(x.cf) : "", efcLink: L, saved: { ...top, customFields, signature: "(saved as an image)", workflow: "Enrolment 2026 - 2. Joining Form to Payment Setup" } }); }
     const recent = await sql`select j.at from ama_os.joins j where j.cid = ${cid} and j.result like 'ok%' and j.at > now() - interval '30 minutes'
       and not exists (select 1 from ama_os.audit a where a.action = 'recsend' and a.detail->>'cid' = ${cid} and a.at > j.at) limit 1`;
@@ -195,7 +195,7 @@ Deno.serve(async (req) => {
       // 29 Dec 2026 (Tate): the family's own EFC link with the agreed terms, saved before the workflow texts it (switch: join_efc_links)
       try {
         const cf = (await contact(cid)).cf;
-        const L = await joinLink(cid, cf, { first: v.first_name, last: v.last_name, phone: mobile(v.phone), email: v.email, student: v.names[0] ?? "", dob: v.dobs[0] ?? "", location: v.location, names: v.names.slice(0, v.count) });
+        const L = await joinLink(cid, cf, { first: v.first_name, last: v.last_name, phone: mobile(v.phone), email: v.email, student: v.names[0] ?? "", dob: v.dobs[0] ?? "", location: v.location, names: v.names.slice(0, v.count), dobs: v.dobs.slice(0, v.count) });
         if ("link" in L && L.link) await ghl("/contacts/" + cid, "PUT", { customFields: [{ id: F.efc, field_value: L.link }, { id: F.manual, field_value: "No" }] });
         else if ("fail" in L && L.fail) warn = (warn ? warn + "; " : "") + "own EFC link failed, kept the usual link (" + String(L.fail).slice(0, 100) + ")";
       } catch (e) { console.log("join efc link " + cid + " " + e); }

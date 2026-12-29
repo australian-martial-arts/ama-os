@@ -90,3 +90,27 @@ Deno.test("the EFC note: a special-rate child is never the one marked with the f
   const n = noteOf(cf, t, ["Ava", "Leo", "Mia"], "Concord", today);
   if (!n.includes("- Ava: Kickstarter, $44.25/week (25% family discount, normally $59.00)") || /Leo[^\n]*family discount/.test(n)) throw new Error(n);
 });
+
+// 29 Dec 2026: enrolling each child once the family has paid (_shared/efcenrol.ts)
+import { ageOn, codeOf, planOf } from "../../functions/_shared/efcenrol.ts";
+import { studentsOf } from "../../functions/_shared/efcjoin.ts";
+Deno.test("enrol: membership codes, ages, programs and groups", () => {
+  assertEquals([codeOf("Kickstarter"), codeOf("Kickstarter Special Rate"), codeOf("Gold"), codeOf("Unlimited"), codeOf("1 Per Week"), codeOf("")], ["K", "K", "G", "U", "W", ""]);
+  assertEquals([ageOn("2018-12-30", "2026-12-29"), ageOn("2018-12-29", "2026-12-29"), ageOn("", "2026-12-29")], [7, 8, null]);
+  assertEquals(planOf("Taekwondo", 2), { programme: "Taekwondo - Mini Dragon", group: "Mini Dragons" });
+  assertEquals(planOf("Taekwondo", 4), { programme: "Taekwondo - Little Dragon", group: "Little Dragons" });
+  assertEquals(planOf("Taekwondo", 7), { programme: "Taekwondo", group: "Dragons" });
+  assertEquals(planOf("Taekwondo", 10), { programme: "Taekwondo", group: "Ninjas" });
+  assertEquals(planOf("Taekwondo", 15), { programme: "Taekwondo", group: "Teens" });
+  assertEquals(planOf("Kung Fu", 6), { programme: "Kung Fu", group: "Cubs" });
+  assertEquals(planOf("Kung Fu", 11), { programme: "Kung Fu", group: "Tigers" });
+  assertEquals(planOf("Kung Fu", 14), { programme: "Kung Fu", group: "Falcons" });
+  assertEquals(planOf("Kung Fu", 30), { programme: "Kung Fu", group: "Adults" });
+  assertEquals(planOf("BJJ", 9), { programme: "BJJ Kids", group: "Kids BJJ" });
+  assertEquals(planOf("Kickboxing", 40), { programme: "Kick Boxing", group: "Adults" });
+});
+Deno.test("enrol: each child from the recommendation (package, martial art)", () => {
+  const cf: Record<string, unknown> = { [JF.pkg[0]]: "Kickstarter", [JF.pkg[1]]: "Gold Special Rate", [JF.pkg[2]]: "", [JF.params]: "k=KG&a=T,F" };
+  assertEquals(studentsOf(cf, ["Ava K", "Leo K"], ["2018-01-01", "2015-05-05"]), [
+    { name: "Ava K", dob: "2018-01-01", code: "K", art: "Taekwondo" }, { name: "Leo K", dob: "2015-05-05", code: "G", art: "Kung Fu" }]);
+});

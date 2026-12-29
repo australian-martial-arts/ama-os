@@ -127,6 +127,12 @@ Deno.serve(async (req) => {
       if (act === "google") return json(await GG.googleStatus());
       if (!["mark", "tate"].includes(g.staff.first)) return json({ ok: false, error: "Mark or Tate connects Google." }, 403);
       return json(await GG.googleConnectUrl(g.staff.name)); }
+    if (act === "joinenrol") { // 29 Dec 2026 (Tate): the families waiting to be enrolled, and "check now" (runs the timer's step)
+      if (!["mark", "tate"].includes(g.staff.first)) return json({ ok: false, error: "Mark or Tate." }, 403);
+      const E = await import("../_shared/efcenrol.ts");
+      const run = (body as Record<string, unknown>).run ? await E.enrolTick() : null;
+      const rows = await sql`select id, school, status, data->'students' students, log, at, done_at from ama_os.join_enrol order by id desc limit 10`;
+      return json({ ok: true, run, rows }); }
     if (act === "efccatalog") { // 29 Dec 2026 (Tate): read only, EFC programmes, groups and the single packages' classes per week
       if (!["mark", "tate"].includes(g.staff.first)) return json({ ok: false, error: "Mark or Tate." }, 403);
       return json(await (await import("../_shared/efcpkg.ts")).efcCatalog()); }

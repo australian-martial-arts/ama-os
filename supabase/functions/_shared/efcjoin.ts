@@ -10,6 +10,7 @@
 // name contains "test") | on. Off by default.
 import { sql } from "./amaos.ts";
 import { efcGetFull, efcLoc, efcWrite, SCHOOLS } from "./efc.ts";
+import { codeOf, queueEnrol } from "./efcenrol.ts";
 import { listOf, pageIds } from "./efcpkg.ts";
 
 type Row = Record<string, unknown>;
@@ -105,7 +106,13 @@ async function memberFor(school: string, loc: string, fam: { first: string; last
 }
 
 /** Called by the joining form on submit. Never throws: { link } on success, { skip } when the old way stays, { fail } on an error. */
-export async function joinLink(cid: string, cf: Row, fam: { first: string; last: string; phone: string; email: string; student: string; dob: string; location: string; names?: string[] }, preview = false) {
+/** 29 Dec 2026 (Tate): each child for enrolling once the family has paid: name, date of birth, membership code (from the package the
+ *  recommendation saved) and martial art (params a=T,F,X,B from the recommendation tool; Taekwondo when not given). */
+export function studentsOf(cf: Row, names: string[], dobs: string[]) {
+  const arts = s(new URLSearchParams(s(cf[JF.params])).get("a")).split(","), ART: Record<string, string> = { T: "Taekwondo", F: "Kung Fu", X: "Kickboxing", B: "BJJ" };
+  return JF.pkg.map((id, i) => ({ name: s(names[i]), dob: s(dobs[i]), code: codeOf(s(cf[id])), art: ART[s(arts[i])] ?? "Taekwondo" })).filter((x) => x.name && x.code);
+}
+export async function joinLink(cid: string, cf: Row, fam: { first: string; last: string; phone: string; email: string; student: string; dob: string; location: string; names?: string[]; dobs?: string[] }, preview = false) {
   const mode = await joinMode();
   const isTest = /test/i.test(fam.first + " " + fam.last);
   if (mode === "off" || (mode === "test" && !isTest)) return { skip: "switched " + mode };
@@ -122,7 +129,8 @@ export async function joinLink(cid: string, cf: Row, fam: { first: string; last:
     const url = s((r.body ?? {}).url);
     if (r.code < 200 || r.code >= 300 || !/^https:\/\//.test(url)) throw new Error("EFC sign-up " + r.code + " " + s(r.text).slice(0, 160));
     let note = ""; try { note = await addNote(school, loc, m.id, noteOf(cf, t, fam.names ?? [fam.student], school, new Date())); } catch (e) { note = "failed " + String(e).slice(0, 120); }
-    await log("ok", { member: m.id, created: m.created, expires: s((r.body ?? {}).expiresAt), note });
+    let enrol = ""; try { await queueEnrol(cid, school, m.id, { first: fam.first, last: fam.last, phone: fam.phone, email: fam.email }, studentsOf(cf, fam.names ?? [fam.student], fam.dobs ?? [fam.dob]), t.later || ""); enrol = "queued"; } catch (e) { enrol = "failed " + String(e).slice(0, 120); }
+    await log("ok", { member: m.id, created: m.created, expires: s((r.body ?? {}).expiresAt), note, enrol });
     return { link: url, terms: t.body };
   } catch (e) { const msg = String((e as Error).message ?? e).slice(0, 240); await log("failed", { error: msg }); return { fail: msg }; }
 }

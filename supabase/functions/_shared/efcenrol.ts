@@ -1,0 +1,147 @@
+// 29 Dec 2026 (Tate): enrol each child in EFC once the family has completed their own payment link (efcjoin.ts makes it).
+// When the link is made, the family is queued here (ama_os.join_enrol). A timer (joinenrol, every 5 minutes) asks EFC where that
+// sign-up stands; once it is complete, each child is put in place:
+//   - the first child is the member the link was made for (the family head); each brother or sister is created in that family
+//     (familyHeadId), so they share the same parent contact;
+//   - each child is enrolled on their program with their classes a week (1 Per Week 1, Kickstarter 2, Gold 3, Unlimited no limit);
+//   - each child goes in their class group, by martial art and age on the start day;
+//   - a note on each child says what was set.
+// Only families whose link AMA OS made are queued, so the joining form switch (off / test / on) decides who this reaches.
+import { sql } from "./amaos.ts";
+import { efcGetFull, efcWrite, efcLoc } from "./efc.ts";
+
+type Row = Record<string, unknown>;
+const s = (v: unknown) => (v == null ? "" : String(v)).trim();
+const list = (b: unknown): Row[] => { const x = b as Row; for (const k of ["records", "items", "data", "members", "programmes", "groups"]) if (Array.isArray(x?.[k])) return x[k] as Row[]; return Array.isArray(b) ? b as Row[] : []; };
+
+export const ARTS = ["Taekwondo", "Kung Fu", "Kickboxing", "BJJ"];
+export const CLASSES: Record<string, number | null> = { W: 1, K: 2, G: 3, U: null };
+
+/** The tier code from a package name the recommendation tool saved ("Kickstarter Special Rate" -> K). */
+export function codeOf(pkg: string) { return /unlimited/i.test(pkg) ? "U" : /gold/i.test(pkg) ? "G" : /kickstart/i.test(pkg) ? "K" : /1\s*per\s*week/i.test(pkg) ? "W" : ""; }
+
+/** Age in whole years on a day (both YYYY-MM-DD). */
+export function ageOn(dob: string, day: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dob) || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
+  const [y, m, d] = dob.split("-").map(Number), [Y, M, D] = day.split("-").map(Number);
+  return Y - y - (M < m || (M === m && D < d) ? 1 : 0);
+}
+
+/** Which EFC program and group a child goes in, by martial art and age (names as EFC has them at every school, Dec 2026).
+ *  Taekwondo groups: Mini Dragons, Little Dragons, Dragons 6-8, Ninjas 9-12, Teens 13-18, Adults. Kung Fu: Cubs 5-8, Tigers 9-12,
+ *  Falcons 13-18 (Tate, 29 Dec 2026: "Cubs is kung fu"); under 5 they start in the Dragons classes. */
+export function planOf(art: string, age: number | null) {
+  const a = ARTS.includes(art) ? art : "Taekwondo";
+  if (age === null) return { programme: a === "Kung Fu" ? "Kung Fu" : a === "Kickboxing" ? "Kick Boxing" : a === "BJJ" ? "BJJ" : "Taekwondo", group: "" };
+  if (a === "BJJ") return age < 13 ? { programme: "BJJ Kids", group: "Kids BJJ" } : { programme: "BJJ", group: "BJJ" };
+  if (age < 3) return { programme: "Taekwondo - Mini Dragon", group: "Mini Dragons" };
+  if (a === "Kickboxing") return { programme: "Kick Boxing", group: age < 18 ? "Teens" : "Adults" };
+  if (a === "Kung Fu") {
+    if (age < 5) return { programme: "Taekwondo - Little Dragon", group: "Little Dragons" };
+    return { programme: "Kung Fu", group: age < 9 ? "Cubs" : age < 13 ? "Tigers" : age < 18 ? "Falcons" : "Adults" };
+  }
+  if (age < 6) return { programme: "Taekwondo - Little Dragon", group: "Little Dragons" };
+  return { programme: "Taekwondo", group: age < 9 ? "Dragons" : age < 13 ? "Ninjas" : age < 18 ? "Teens" : "Adults" };
+}
+
+export type Student = { name: string; dob: string; code: string; art: string };
+export type Family = { first: string; last: string; phone: string; email: string };
+
+/** Queue a family when their link is made. */
+export async function queueEnrol(cid: string, school: string, head: string, fam: Family, students: Student[], start: string) {
+  await sql`insert into ama_os.join_enrol (cid, school, head, data, status) values (${cid}, ${school}, ${head}, ${sql.json({ fam, students, start } as never)}, 'waiting')`;
+}
+
+const syd = () => new Date().toLocaleDateString("en-CA", { timeZone: "Australia/Sydney" });
+const norm = (x: string) => x.toLowerCase().replace(/\s+/g, " ").trim();
+
+async function catalog(school: string, loc: string) {
+  const [p, g] = await Promise.all([efcGetFull(school, "/version/1/locations/" + loc + "/programmes"), efcGetFull(school, "/version/1/locations/" + loc + "/groups")]);
+  const P: Record<string, string> = {}, G: Record<string, string> = {};
+  for (const x of list(p.body)) P[norm(s(x.name))] = s(x.id);
+  for (const x of list(g.body)) G[norm(s(x.name))] = s(x.id);
+  return { P, G };
+}
+
+const ok = (r: { code: number }) => r.code >= 200 && r.code < 300;
+const key = () => ({ "Idempotency-Key": crypto.randomUUID() });
+const PUT_KEYS = ["title", "firstName", "middleName", "lastName", "gender", "dob", "contactTitle", "contactFirstName", "contactLastName", "contactDob", "contactInformation", "address1", "address2", "town", "county", "postCode", "email", "telephoneHome", "telephoneMobile", "telephoneWork", "mediaConsent", "alerts", "customProperty1", "customProperty2", "customProperty3", "customProperty4", "customProperty5", "customProperty6", "customProperty7", "customProperty8", "customProperty9", "customProperty10", "referrerId", "enrolmentReference", "enrolmentRank", "enrolmentReason", "licenceNumber", "licenceExpiryDate", "uniformSize", "beltSize"];
+
+/** Add a group to an existing member (and their date of birth if EFC has none). EFC's update replaces the whole member, so it is
+ *  read first and sent back as it was, with only those two things changed. */
+async function addGroup(school: string, loc: string, id: string, group: string, dob: string) {
+  const g = await efcGetFull(school, "/version/1/locations/" + loc + "/members/" + id);
+  if (g.code !== 200) throw new Error("read member " + g.code);
+  const m = g.body as Row, body: Row = {};
+  for (const k of PUT_KEYS) if (k in m) body[k] = m[k];
+  if (!s(body.gender)) body.gender = "unspecified";
+  if (!s(body.dob) && dob) body.dob = dob;
+  const have = ((m.groups ?? []) as Row[]).map((x) => s(x.id)).filter(Boolean);
+  body.groupIds = group && !have.includes(group) ? [...have, group] : have;
+  const r = await efcWrite(school, "PUT", "/version/1/locations/" + loc + "/members/" + id, body, key());
+  if (!ok(r)) throw new Error("update member " + r.code + " " + s(r.text).slice(0, 120));
+}
+
+async function note(school: string, loc: string, id: string, text: string) {
+  for (const f of ["content", "text"]) { const r = await efcWrite(school, "POST", "/version/1/locations/" + loc + "/members/" + id + "/notes", { [f]: text }, key()); if (ok(r)) return "ok"; if (r.code !== 400 && r.code !== 422) return "failed " + r.code; }
+  return "failed";
+}
+
+/** Put one queued family in place. Returns what was done, child by child. */
+export async function enrolFamily(job: Row, force = false) {
+  const school = s(job.school), head = s(job.head), d = job.data as Row, fam = d.fam as Family, students = (d.students ?? []) as Student[];
+  const loc = await efcLoc(school);
+  if (!force) {
+    const su = await efcGetFull(school, "/version/1/locations/" + loc + "/members/" + head + "/sign-up");
+    const st = s((su.body as Row)?.state);
+    if (st !== "complete") return { wait: st || "unknown " + su.code };
+  }
+  const start = s(d.start) > syd() ? s(d.start) : syd();
+  const { P, G } = await catalog(school, loc);
+  const q = await efcGetFull(school, "/version/1/locations/" + loc + "/members/query?telephone=" + encodeURIComponent(fam.phone) + "&pageSize=50");
+  const known = q.code === 200 ? list(q.body) : [];
+  const out: Row[] = [];
+  for (const [i, st] of students.entries()) {
+    const [first, ...rest] = s(st.name).split(/\s+/), last = rest.join(" ") || fam.last;
+    const plan = planOf(st.art, ageOn(st.dob, start)), pid = P[norm(plan.programme)] ?? "", gid = plan.group ? G[norm(plan.group)] ?? "" : "";
+    const sessions = st.code in CLASSES ? CLASSES[st.code] : null;
+    const row: Row = { name: st.name, programme: plan.programme, group: plan.group, sessionsPerWeek: sessions };
+    try {
+      let id = i === 0 ? head : s((known.find((m) => norm(s(m.firstName)) === norm(first) && norm(s(m.lastName)) === norm(last)) ?? {}).id);
+      if (!id) { // a brother or sister: created in the head's family, so the parent contact is shared
+        const r = await efcWrite(school, "POST", "/version/1/locations/" + loc + "/members", {
+          firstName: first, lastName: last, gender: "unspecified", ...(st.dob ? { dob: st.dob } : {}), familyHeadId: head,
+          contactFirstName: fam.first, contactLastName: fam.last, email: fam.email, telephoneMobile: fam.phone, pipeline: false, ...(gid ? { groupIds: [gid] } : {}) }, key());
+        id = s((r.body ?? {}).id ?? (r.body ?? {}).memberId);
+        if (!ok(r) || !id) throw new Error("create member " + r.code + " " + s(r.text).slice(0, 120));
+        row.created = true;
+      } else await addGroup(school, loc, id, gid, st.dob);
+      row.member = id;
+      if (!pid) throw new Error("no EFC program called " + plan.programme);
+      const e = await efcWrite(school, "PUT", "/version/1/locations/" + loc + "/members/" + id + "/enrolment/enrol", { enrolledOn: start, programmes: [{ programmeId: pid, sessionsPerWeek: sessions }] }, key());
+      if (!ok(e)) throw new Error("enrol " + e.code + " " + s(e.text).slice(0, 120));
+      row.enrolled = true;
+      row.note = await note(school, loc, id, "AMA OS enrolled " + st.name + " from the joining form: " + plan.programme + ", " + (sessions ? sessions + " class" + (sessions > 1 ? "es" : "") + " a week" : "unlimited classes") + (plan.group ? ", group " + plan.group + (gid ? "" : " (not found in EFC)") : ", no group (no date of birth)") + ", from " + start + ".");
+    } catch (err) { row.error = String((err as Error).message ?? err).slice(0, 200); }
+    out.push(row);
+  }
+  return { done: true, start, students: out };
+}
+
+/** The timer: every queued family whose link is still live. */
+export async function enrolTick() {
+  const jobs = await sql`select id, cid, school, head, data, at from ama_os.join_enrol where status = 'waiting' and at > now() - interval '14 days' order by id limit 20`;
+  const res: Row[] = [];
+  for (const j of jobs) {
+    try {
+      const r = await enrolFamily(j as Row);
+      if ("wait" in r) { await sql`update ama_os.join_enrol set status = ${r.wait === "lapsed" ? "lapsed" : "waiting"}, log = ${sql.json(r as never)} where id = ${j.id}`; res.push({ id: j.id, ...r }); continue; }
+      const bad = (r.students as Row[]).some((x) => x.error);
+      await sql`update ama_os.join_enrol set status = ${bad ? "partial" : "done"}, log = ${sql.json(r as never)}, done_at = now() where id = ${j.id}`;
+      await sql`insert into ama_os.audit (actor, action, detail) values ('AMA OS (enrolment)', 'joinenrol', ${sql.json({ cid: j.cid, school: j.school, ...r } as never)})`.catch(() => {});
+      res.push({ id: j.id, status: bad ? "partial" : "done" });
+    } catch (e) { res.push({ id: j.id, error: String((e as Error).message ?? e).slice(0, 160) }); }
+  }
+  await sql`update ama_os.join_enrol set status = 'expired' where status = 'waiting' and at <= now() - interval '14 days'`.catch(() => {});
+  return { ok: true, checked: jobs.length, res };
+}

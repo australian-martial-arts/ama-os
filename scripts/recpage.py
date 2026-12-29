@@ -74,6 +74,8 @@ boot = r'''<div id="amaOsWait">Loading…</div>
     try { if (typeof state !== 'undefined' && state && state.codes && typeof TIERS !== 'undefined') { var fees = state.codes.reduce(function (s, c) { return s + (TIERS[c] ? Number(TIERS[c].uniform || 0) + Number(TIERS[c].joining || 0) : 0); }, 0);
       fees = Math.max(0, fees + (Number(window.SP_FEE_DELTA) || 0)); // a member's special joining or uniform
       if (isFinite(fees) && out.joining_link_params) out.joining_link_params += '&f=' + fees.toFixed(2); } } catch (e) {}
+    // and each member's martial art (scripts/rec_art.js), so AMA OS enrols each child on the right EFC program and class group
+    try { if (window.amaArts && out.joining_link_params) { var ar = window.amaArts(); if (ar.some(Boolean)) out.joining_link_params += '&a=' + ar.join(','); } } catch (e) {}
     // and "Start at a later date": the day, so the link's first payment falls on it
     try { var lc = document.getElementById('amaLaterChk'), ld = document.getElementById('amaLaterDate');
       if (lc && lc.checked && ld && /^\d{4}-\d{2}-\d{2}$/.test(ld.value) && out.joining_link_params) out.joining_link_params += '&ls=' + ld.value; } catch (e) {}
@@ -119,11 +121,12 @@ REF_SNIP = '<script>' + (ROOT / 'scripts/rec_ref.js').read_text() + '</script>' 
 MGMT_SNIP = '<script>' + (ROOT / 'scripts/rec_mgmt.js').read_text() + '</script>'  # 11 Dec 2026: management fee boxes in one folded panel
 SMART_SNIP = '<script>' + (ROOT / 'scripts/rec_smart.js').read_text() + '</script>'  # 11 Dec 2026: smart recommendations (Gold / Kickstarter; 1 Per Week last, with a reason)
 DESIGN_SNIP = '<script>' + (ROOT / 'scripts/rec_design.js').read_text() + '</script>'
+ART_SNIP = '<script>' + (ROOT / 'scripts/rec_art.js').read_text() + '</script>'  # 29 Dec 2026: each member's martial art, for enrolling in EFC
 PAYNOTE_SNIP = '<script>' + (ROOT / 'scripts/rec_paynote.js').read_text() + '</script>'  # 29 Dec 2026: special rate note, the family's own payment link  # 11 Dec 2026: the new design (cards, running offer, Show the family)
 # 11 Dec 2026 (Mark): every manager and owner can adjust fees (was Mark, Sarah and Busra by name)
 _m = "var MGMT = /^(mark|sarah|busra)\\\\b/i.test(me);"
 assert _m in run, "MGMT line not found"
 run = run.replace(_m, "var MGMT = /^(mark|sarah|busra)\\\\b/i.test(me) || !!(ss && ss.mgmt);")
-out = head + boot + run + FF_SNIP + REF_SNIP + SMART_SNIP + MGMT_SNIP + DESIGN_SNIP + PAYNOTE_SNIP + '</body></html>'
+out = head + boot + run + FF_SNIP + REF_SNIP + SMART_SNIP + MGMT_SNIP + DESIGN_SNIP + PAYNOTE_SNIP + ART_SNIP + '</body></html>'
 (ROOT / 'site/recommend/index.html').write_text(out)
 print('site/recommend/index.html', len(out), 'bytes,', len(blocks), 'page blocks')
