@@ -14485,7 +14485,7 @@ function partners_(who, b) {
    - the manager assigned to that staff member (assigned in the hub by management),
    - and each person sees their own profile (without warnings, PIPs or private notes). ===== */
 const STAFFM = {
-  full: ['mark', 'sarah', 'hakan', 'ridvan'],
+  full: ['mark', 'sarah', 'hakan', 'ridvan', 'tate'], // 29 Dec 2026: Tate added (developer, authorised by Mark)
   profTab: 'Staff profiles', profCols: ['Deputy id', 'Name', 'Manager id', 'Manager', 'Pathway', 'Start date', 'WWCC expiry', 'First aid expiry', 'Child safe signed', 'Notes', 'Updated by', 'Updated at'],
   recTab: 'Staff records', recCols: ['Id', 'At', 'Staff id', 'Staff', 'Type', 'Title', 'Detail', 'Actions', 'Due', 'By', 'Status'],
   types: ['One-on-one', 'Feedback', 'Verbal warning (VCE)', 'PIP', 'PIP check-in', 'Recognition', 'Review', 'Note'],
