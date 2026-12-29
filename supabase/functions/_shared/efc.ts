@@ -18,12 +18,12 @@ const wkeys: Record<string, string> = {};
 async function writeKey(school: string) { if (wkeys[school] !== undefined) return wkeys[school];
   const n = school.toUpperCase(); wkeys[school] = Deno.env.get("EFC_API_KEY_" + n) || (n === "AUBURN" ? Deno.env.get("EFC_API_KEY_WEST") || "" : ""); return wkeys[school]; }
 export async function efcCanWrite(school: string) { return !!(await writeKey(school)); }
-export async function efcWrite(school: string, method: string, path: string, body?: unknown): Promise<{ code: number; body: Record<string, unknown> | null; text: string }> {
+export async function efcWrite(school: string, method: string, path: string, body?: unknown, extra?: Record<string, string>): Promise<{ code: number; body: Record<string, unknown> | null; text: string }> {
   const k = await writeKey(school); if (!k) return { code: 0, body: null, text: "No EFC write key for " + school };
   const order = WBASE ? [WBASE, ...BASES.filter((x) => x !== WBASE)] : BASE ? [BASE, ...BASES.filter((x) => x !== BASE)] : BASES;
   let out = { code: 0, body: null as Record<string, unknown> | null, text: "" };
   for (const base of order) { // a key refused (401/403) on one EFC address did nothing there, so the other address is tried
-    try { const r = await fetch(base + path, { method: method.toUpperCase(), headers: { "X-API-KEY": k, Accept: "application/json", ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    try { const r = await fetch(base + path, { method: method.toUpperCase(), headers: { "X-API-KEY": k, Accept: "application/json", ...(body ? { "Content-Type": "application/json" } : {}), ...(extra ?? {}) }, body: body ? JSON.stringify(body) : undefined });
       const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch { /* not json */ } out = { code: r.status, body: j, text: t.slice(0, 300) };
       if (r.status !== 401 && r.status !== 403) { WBASE = base; return out; } }
     catch (e) { return { code: -1, body: null, text: String((e as Error).message ?? e).slice(0, 160) }; }

@@ -1,7 +1,7 @@
 // 29 Dec 2026 (Tate: joining form payment links): read only. What each school's EFC sells (GET …/packages, EFC API 26 Nov 2026),
 // whether AMA OS's EFC keys may read it, and whether the package IDs the recommendation page links to are real.
 // Step one of making each family's sign-up link with the agreed terms (POST …/members/{id}/sign-up). Creates and sends nothing.
-import { efcGetFull, efcLoc, SCHOOLS } from "./efc.ts";
+import { efcGetFull, efcLoc, efcWrite, SCHOOLS } from "./efc.ts";
 import { sql } from "./amaos.ts";
 
 type Row = Record<string, unknown>;
@@ -40,4 +40,39 @@ export async function efcPackages() {
   // the last result is kept, so Tate (and Claude) can read what EFC answered without a screenshot
   await sql`insert into ama_os.cache (key, data, at) values ('efc_pkg_check', ${sql.json(out as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`.catch(() => {});
   return out;
+}
+
+/** 29 Dec 2026 (Tate): TEST ONLY. Makes one EFC sign-up link with agreed terms for a member found by mobile, and only when that
+ *  member's name contains "test", so it can never reach a real family. EFC's own send option is never used: the link comes back here
+ *  and nothing is texted or emailed. Each call withdraws that member's earlier link (EFC's rule). */
+export function signupBody(b: Row) {
+  const out: Row = { packageId: s(b.packageId) };
+  if (b.fee !== undefined && b.fee !== "") out.signUpFee = Number(b.fee);
+  if (s(b.firstDate)) out.firstPaymentDate = s(b.firstDate);
+  if (b.first !== undefined && b.first !== "") out.firstPaymentAmount = Number(b.first);
+  if (b.following !== undefined && b.following !== "") out.followingPaymentAmount = Number(b.following);
+  for (const k of ["signUpFee", "firstPaymentAmount", "followingPaymentAmount"]) if (k in out && !(Number.isFinite(out[k]) && (out[k] as number) >= 0)) throw new Error(k + " must be a number, 0 or more.");
+  if (out.firstPaymentDate && !/^\d{4}-\d{2}-\d{2}$/.test(out.firstPaymentDate as string)) throw new Error("First payment date as YYYY-MM-DD.");
+  if (!/^[0-9a-f-]{36}$/i.test(out.packageId as string)) throw new Error("Pick a package.");
+  return out; // never a "send" block
+}
+export async function signupTest(by: string, b: Row) {
+  const school = s(b.school); if (!SCHOOLS.includes(school)) return { ok: false, error: "Pick a school." };
+  const tel = s(b.mobile).replace(/[^\d+]/g, ""); if (tel.replace(/\D/g, "").length < 9) return { ok: false, error: "The test member's mobile." };
+  let body: Row; try { body = signupBody(b); } catch (e) { return { ok: false, error: (e as Error).message }; }
+  const loc = await efcLoc(school);
+  const q = await efcGetFull(school, "/version/1/locations/" + loc + "/members/query?telephone=" + encodeURIComponent(tel) + "&pageSize=10");
+  if (q.code !== 200) return { ok: false, error: "EFC member search said " + q.code };
+  const all = listOf(q.body).concat(Array.isArray((q.body as Row)?.members) ? (q.body as Row).members as Row[] : []);
+  const nm = (m: Row) => s(m.name ?? [m.firstName, m.lastName].filter(Boolean).join(" "));
+  const tests = all.filter((m) => /test/i.test(nm(m)));
+  if (!tests.length) return { ok: false, error: all.length ? "That mobile belongs to " + all.length + " EFC record(s) and none has \"test\" in its name, so nothing was made." : "No EFC member at " + school + " has that mobile." };
+  if (tests.length > 1) return { ok: false, error: "More than one test record has that mobile; leave one." };
+  const m = tests[0], id = s(m.id ?? m.memberId);
+  const r = await efcWrite(school, "POST", "/version/1/locations/" + loc + "/members/" + id + "/sign-up", body, { "Idempotency-Key": crypto.randomUUID() });
+  const got = (r.body ?? {}) as Row;
+  await sql`insert into ama_os.cache (key, data, at) values ('efc_signup_test', ${sql.json({ by, school, member: nm(m), sent: body, code: r.code, answer: got, text: r.code >= 300 ? r.text : "" } as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`.catch(() => {});
+  if (r.code < 200 || r.code >= 300) return { ok: false, code: r.code, error: s(got.title ?? got.error ?? got.message ?? got.detail) || r.text || "EFC said " + r.code, member: nm(m) };
+  const st = await efcGetFull(school, "/version/1/locations/" + loc + "/members/" + id + "/sign-up");
+  return { ok: true, member: nm(m), url: s(got.url), expiresAt: s(got.expiresAt), sentTo: got.sentTo ?? null, sent: body, state: st.code === 200 ? st.body : null };
 }

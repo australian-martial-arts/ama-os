@@ -1335,7 +1335,7 @@
           $('efcPkGo').onclick = function () {
             var b = $('efcPkGo'), o = $('efcPkOut'); b.disabled = true; o.innerHTML = '<p class="note">Asking EFC\u2026</p>';
             api('amaos-conn', { act: 'efcpkgs' }).then(function (r) {
-              b.disabled = false; if (!r || !r.ok) { o.innerHTML = '<p class="msg err">' + esc((r && r.error) || 'Couldn\u2019t check.') + '</p>'; return; }
+              b.disabled = false; if (!r || !r.ok) { o.innerHTML = '<p class="msg err">' + esc((r && r.error) || 'Couldn\u2019t check.') + '</p>'; return; } window.AMA_EFCPK = r; if (window.AMA_SUFILL) window.AMA_SUFILL();
               var money = function (v) { return v === null || v === undefined || v === '' ? '' : (typeof v === 'number' ? '$' + v.toFixed(2) : esc(String(v))); };
               o.innerHTML = '<p class="note">The recommendation page has ' + r.pageCombos + ' package links outside Marrickville.</p>' + r.schools.map(function (x) {
                 if (!x.ok) return '<h4 style="margin:12px 0 4px">' + esc(x.school) + '</h4><p class="note"><span style="color:var(--err)">Can\u2019t read packages</span> (' + esc(String(x.code)) + '): ' + esc(x.error) + '</p>';
@@ -1347,6 +1347,35 @@
             });
           };
         
+          /* 29 Dec 2026 (Tate): TEST ONLY, one EFC sign-up link with agreed terms, for an EFC record whose name contains "test". EFC never sends it. */
+          el.insertAdjacentHTML('beforeend', '<div class="box"><h3>Test sign-up link</h3><p class="note">Makes one EFC payment sign-up link with the terms below, for the EFC record with this mobile. It only works if that record\u2019s name contains \u201ctest\u201d, and EFC sends nothing: the link shows here. Open it to check the price; don\u2019t pay. Press Check packages first to fill the package list.</p>' +
+            '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin:8px 0">' +
+            '<label class="note">School<select id="suSch"><option>Marrickville</option><option>Concord</option><option selected>Sydenham</option><option>Auburn</option><option>Sylvania</option></select></label>' +
+            '<label class="note">Test record\u2019s mobile<input id="suMob" placeholder="04xx xxx xxx"></label>' +
+            '<label class="note" style="grid-column:1/-1">Package<select id="suPkg"><option value="">Press Check packages first</option></select></label>' +
+            '<label class="note">Sign-up fee ($, 0 waives it)<input id="suFee" inputmode="decimal" placeholder="package\u2019s own"></label>' +
+            '<label class="note">First payment date<input id="suDate" type="date"></label>' +
+            '<label class="note">First payment ($)<input id="suFirst" inputmode="decimal" placeholder="package\u2019s own"></label>' +
+            '<label class="note">Each week after ($)<input id="suFol" inputmode="decimal" placeholder="package\u2019s own"></label></div>' +
+            '<button class="btn" type="button" id="suGo" style="width:auto;padding:9px 18px">Make test link</button><div id="suOut" style="margin-top:10px"></div></div>');
+          window.AMA_SUFILL = function () {
+            var r = window.AMA_EFCPK, sel = $('suPkg'); if (!r || !sel) return;
+            var x = (r.schools || []).filter(function (y) { return y.school === $('suSch').value; })[0];
+            if (!x || !x.ok) { sel.innerHTML = '<option value="">Couldn\u2019t read this school\u2019s packages</option>'; return; }
+            var m = function (v) { return v === null || v === undefined ? '' : '$' + Number(v).toFixed(2); };
+            sel.innerHTML = x.packages.slice().sort(function (a, b) { return (a.name || '').localeCompare(b.name || ''); }).map(function (p) {
+              return '<option value="' + esc(p.id) + '">' + esc(p.name || p.id) + ' \u00b7 fee ' + (p.fee === null ? 'none' : m(p.fee)) + (p.sub ? ' \u00b7 ' + m(p.sub.followingPaymentAmount) + ' per ' + esc(p.sub.frequency || '') : '') + '</option>'; }).join('');
+          };
+          $('suSch').onchange = window.AMA_SUFILL; window.AMA_SUFILL();
+          $('suGo').onclick = function () {
+            var b = $('suGo'), o = $('suOut'); b.disabled = true; o.innerHTML = '<p class="note">Asking EFC\u2026</p>';
+            api('amaos-conn', { act: 'efcsignuptest', school: $('suSch').value, mobile: $('suMob').value, packageId: $('suPkg').value, fee: $('suFee').value.trim(), firstDate: $('suDate').value, first: $('suFirst').value.trim(), following: $('suFol').value.trim() }).then(function (r) {
+              b.disabled = false;
+              if (!r || !r.ok) { o.innerHTML = '<p class="msg err">' + esc((r && r.error) || 'Couldn\u2019t make it.') + (r && r.code ? ' (' + esc(String(r.code)) + ')' : '') + '</p>'; return; }
+              o.innerHTML = '<p class="note"><span style="color:var(--ok)">Made for ' + esc(r.member) + '</span>' + (r.expiresAt ? ', works until ' + esc(new Date(r.expiresAt).toLocaleString('en-AU')) : '') + '. EFC sent it to: ' + (r.sentTo ? esc(JSON.stringify(r.sentTo)) : 'no one') + '.</p>' +
+                '<p><a href="' + esc(r.url) + '" target="_blank" rel="noopener">Open the test link</a></p><p class="note">Terms sent: ' + esc(JSON.stringify(r.sent)) + '</p>';
+            });
+          };
           /* 27 Dec 2026 (Tate): copy the hub's live code into the repo's backup (read only) */
             el.insertAdjacentHTML('beforeend', '<div class="box"><h3>Copy the hub\u2019s code</h3>' +
               '<p class="note">Reads the hub\u2019s live code with this Google sign-in and saves it as the backup the \u201cHub backup\u201d workflow commits. Changes nothing in the hub.</p>' +
