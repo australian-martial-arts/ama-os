@@ -1,10 +1,10 @@
 /* 29 Dec 2026 (Tate: "i need call things, where i can send them links and easy stuff like holiday camp booking links"): Send a link.
    On the live call card, "On the phone now", Texts and the Ctrl+K family actions. Pick a link and the text opens in that family's
    conversation in Texts, ready to check; nothing goes until the staff member presses Send there. Or copy the link.
-   Mark and Tate first (Mark's rule: he sees the exact wording before families do): LINKS_ALL true opens it to everyone with Texts.
+   Everyone with Texts since 29 Dec 2026 (Mark OK'd the wording, via Tate). A new or changed text needs Mark's OK first.
    A link with "until" drops off the list after that day. The camp wording is the camp link text Mark approved (camp.ts linkText). */
 (function () {
-  var LINKS_ALL = false, PREVIEW = ['mark', 'tate'];
+  var LINKS_ALL = true, PREVIEW = ['mark', 'tate'];
   var CALL = ' Any questions, call us on (02) 9569 1943. AMA';
   var LINKS = [
     { k: 'camp', l: 'Holiday camp', s: 'Marrickville, ages 5 to 13, until 27 January', until: '2027-01-27', u: 'https://train.australianmartialarts.com.au/holiday-camp/summer-2027?utm_source=admin-text',
