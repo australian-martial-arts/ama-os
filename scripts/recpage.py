@@ -45,7 +45,7 @@ head = '''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name=
 <style>body{margin:0;background:#f4f6f8}#amaOsBar{max-width:760px;margin:0 auto;padding:12px 16px 0;font:14px -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;display:flex;justify-content:space-between;align-items:center;color:#5b6670}
 #amaOsBar a{color:#1B7A3D;font-weight:600;text-decoration:none}#amaOsWait{max-width:520px;margin:80px auto;padding:0 16px;font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;text-align:center;color:#333}</style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&family=Public+Sans:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&family=Public+Sans:wght@400;500;600;700&display=swap"></noscript>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script><script src="/config.js"></script>
 <style>''' + theme + '''</style></head><body>'''
 
