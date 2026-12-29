@@ -127,6 +127,11 @@ Deno.serve(async (req) => {
       if (act === "google") return json(await GG.googleStatus());
       if (!["mark", "tate"].includes(g.staff.first)) return json({ ok: false, error: "Mark or Tate connects Google." }, 403);
       return json(await GG.googleConnectUrl(g.staff.name)); }
+    if (act === "efcverify") { // 29 Dec 2026 (Tate): holds and cancellations done in EFC, does EFC's payment schedule match (read only)
+      if (!["mark", "tate"].includes(g.staff.first)) return json({ ok: false, error: "Mark or Tate." }, 403);
+      const V = await import("../_shared/efcverify.ts");
+      const run = (body as Record<string, unknown>).run ? await V.verifyTick(String((body as Record<string, unknown>).id ?? "")) : null;
+      return json({ ...(await V.verifyList()), run }); }
     if (act === "joinenrol") { // 29 Dec 2026 (Tate): the families waiting to be enrolled, and "check now" (runs the timer's step)
       if (!["mark", "tate"].includes(g.staff.first)) return json({ ok: false, error: "Mark or Tate." }, 403);
       const E = await import("../_shared/efcenrol.ts");

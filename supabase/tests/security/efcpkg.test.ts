@@ -114,3 +114,22 @@ Deno.test("enrol: each child from the recommendation (package, martial art)", ()
   assertEquals(studentsOf(cf, ["Ava K", "Leo K"], ["2018-01-01", "2015-05-05"]), [
     { name: "Ava K", dob: "2018-01-01", code: "K", art: "Taekwondo" }, { name: "Leo K", dob: "2015-05-05", code: "G", art: "Kung Fu" }]);
 });
+
+// 29 Dec 2026: does EFC match a cancellation or a hold (_shared/efcverify.ts)
+import { judgeCancel, judgeHold } from "../../functions/_shared/efcverify.ts";
+Deno.test("EFC check: cancellations", () => {
+  const sub = (o: Record<string, unknown>) => ({ id: "s", cancelled: false, endDate: "", next: "", nextAmount: null, following: 29, ...o });
+  assertEquals(judgeCancel([sub({ next: "2027-01-05" })], "2027-01-28").level, "problem");
+  assertEquals(judgeCancel([sub({ cancelled: true, endDate: "2027-01-28" })], "2027-01-28").level, "ok");
+  assertEquals(judgeCancel([sub({ cancelled: true, endDate: "2027-03-01" })], "2027-01-28").level, "problem");
+  assertEquals(judgeCancel([sub({ cancelled: true, endDate: "2027-01-02" })], "2027-01-28").level, "check");
+  assertEquals(judgeCancel([], "2027-01-28").level, "ok");
+});
+Deno.test("EFC check: holds", () => {
+  const sub = (o: Record<string, unknown>) => ({ id: "s", cancelled: false, endDate: "", next: "", nextAmount: null, following: 29, ...o });
+  assertEquals(judgeHold([sub({ next: "2027-02-02" })], [], "2027-01-05", "2027-02-02").level, "ok");
+  assertEquals(judgeHold([sub({ next: "2027-01-12" })], [], "2027-01-05", "2027-02-02").level, "problem");
+  assertEquals(judgeHold([sub({ next: "2027-02-09" })], [{ due: "2027-01-19", amount: 29, cancelled: false, paid: 0 }], "2027-01-05", "2027-02-02").level, "problem");
+  assertEquals(judgeHold([sub({ next: "2027-02-09" })], [{ due: "2027-01-19", amount: 29, cancelled: true, paid: 0 }], "2027-01-05", "2027-02-02").level, "ok");
+  assertEquals(judgeHold([sub({ next: "2026-12-30" })], [], "2027-01-05", "2027-02-02").level, "wait");
+});
