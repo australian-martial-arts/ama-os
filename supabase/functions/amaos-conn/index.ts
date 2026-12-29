@@ -127,6 +127,11 @@ Deno.serve(async (req) => {
       if (act === "google") return json(await GG.googleStatus());
       if (!["mark", "tate"].includes(g.staff.first)) return json({ ok: false, error: "Mark or Tate connects Google." }, 403);
       return json(await GG.googleConnectUrl(g.staff.name)); }
+    if (act === "efcbelts") { // 29 Dec 2026 (Tate): the Toolkit's grading belts against EFC; check (read only) or update EFC (only when pressed)
+      if (!["mark", "tate"].includes(g.staff.first)) return json({ ok: false, error: "Mark or Tate." }, 403);
+      const B = await import("../_shared/efcbelts.ts"), bb = body as Record<string, unknown>;
+      const step = bb.check ? await B.planTick(60) : bb.apply ? await B.applyBelts(g.staff.name, Array.isArray(bb.mids) ? (bb.mids as unknown[]).map(String) : [], Number(bb.max) || 60) : null;
+      return json({ ...(await B.beltList()), step }); }
     if (act === "efcverify") { // 29 Dec 2026 (Tate): holds and cancellations done in EFC, does EFC's payment schedule match (read only)
       if (!["mark", "tate"].includes(g.staff.first)) return json({ ok: false, error: "Mark or Tate." }, 403);
       const V = await import("../_shared/efcverify.ts");

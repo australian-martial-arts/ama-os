@@ -133,3 +133,15 @@ Deno.test("EFC check: holds", () => {
   assertEquals(judgeHold([sub({ next: "2027-02-09" })], [{ due: "2027-01-19", amount: 29, cancelled: true, paid: 0 }], "2027-01-05", "2027-02-02").level, "ok");
   assertEquals(judgeHold([sub({ next: "2026-12-30" })], [], "2027-01-05", "2027-02-02").level, "wait");
 });
+
+// 29 Dec 2026: belts from gradings into EFC (_shared/efcbelts.ts)
+import { beltKey, judge } from "../../functions/_shared/efcbelts.ts";
+Deno.test("belts: names and where a student stands", () => {
+  assertEquals([beltKey("Green"), beltKey("Green Belt"), beltKey("Red Two Belt"), beltKey("Grey/White Belt (Stripe 4)")], ["green", "green", "red two", "grey/white stripe 4"]);
+  const L = [{ id: "w", name: "White Belt", rank: 1 }, { id: "y", name: "Yellow Belt", rank: 2 }, { id: "g", name: "Green Belt", rank: 3 }];
+  assertEquals(judge(L, "Yellow Belt", "Green"), { status: "update", gradeId: "g" });
+  assertEquals(judge(L, "Green Belt", "Green"), { status: "same", gradeId: "g" });
+  assertEquals(judge(L, "Green Belt", "Yellow Belt").status, "ahead");
+  assertEquals(judge(L, "", "Yellow Belt").status, "update");
+  assertEquals(judge(L, "White Belt", "Purple Belt").status, "nobelt");
+});
