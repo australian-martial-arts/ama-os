@@ -64,6 +64,27 @@ export function moneyOf(kids: { mid: string; name: string; overdue: number; subs
     paid12: sum(yr.filter((p) => p.st === "paid")), failed12: yr.filter((p) => p.st === "failed").length, lastPaid, lastFail, next: nexts, months, pays: pays.slice(0, 400),
     since: pays.length ? pays[pays.length - 1].d : "" };
 }
+const bare = (b: unknown) => s(b).replace(/ Belt$/i, "");
+export const progOf = (p: unknown) => /little dragon/i.test(s(p)) ? "Little Dragons" : s(p) || "Taekwondo";
+export type Belt = { prog: string; name: string; next: string; done: number; need: number; unit: string; ready: boolean; since: string };
+type LdKid = { beltName: string; next: string; stripes: number; need: number; ready: boolean };
+/** Every belt a student holds, one a programme, main one first (Taekwondo, then Little Dragons, then the one they train in most).
+ *  ld = the Little Dragons stripes list, g = their Grading EFC row (Taekwondo classes needed), grades = EFC's belt in each programme, passes = Toolkit
+ *  grading passes, newest first. EFC gives some people a starting white in programmes they've never trained in: those are left out. */
+export function beltsOf(ld: LdKid | null, g: Row | null, grades: Row[], passes: { programme: string; belt: string; date: string }[]): Belt[] {
+  const by = new Map<string, Belt>(), start = (b: Belt) => /^white( (belt|sash|band))?$/i.test(b.name);
+  for (const r of grades) { const prog = progOf(r.programme), since = dayOf(r.promoted_on), have = by.get(prog); if (!have || since > have.since) by.set(prog, { prog, name: bare(r.belt), next: "", done: Number(r.classes) || 0, need: 0, unit: "classes", ready: false, since }); }
+  if (g) { const prog = progOf(g["Programme"]), need = Number(g["Classes needed"]) || 0, done = Number(g["Classes since belt"]) || 0, since = dayOf(g["Promoted"]), have = by.get(prog);
+    if (s(g["Belt"]) && (!have || since >= have.since)) by.set(prog, { prog, name: bare(g["Belt"]), next: bare(g["Next belt"]), done, need, unit: "classes", ready: need > 0 && done >= need, since }); }
+  // a grading pass newer than EFC's belt wins, in its own programme only; the class count then belongs to the old belt, so it is left out
+  const seen = new Set<string>(); for (const p of passes) { const prog = progOf(p.programme); if (seen.has(prog)) continue; seen.add(prog); const have = by.get(prog);
+    if (!have || p.date > have.since) by.set(prog, { prog, name: bare(p.belt), next: "", done: 0, need: 0, unit: "classes", ready: false, since: p.date }); }
+  const LD = "Little Dragons", tk = by.get("Taekwondo"), le = by.get(LD), up = !!tk && (!start(tk) || tk.done > 0 || (!!le && tk.since > le.since)); // moved up from Little Dragons
+  if (up) by.delete(LD); else if (ld) by.set(LD, { prog: LD, name: ld.beltName, next: ld.next, done: ld.stripes, need: ld.need, unit: "stripes", ready: ld.ready, since: "" });
+  if (!up && by.has(LD)) by.delete("Taekwondo");
+  const rank = (b: Belt) => b.prog === "Taekwondo" ? 0 : b.prog === LD ? 1 : 2, all = [...by.values()].filter((b) => b.name).sort((a, b) => rank(a) - rank(b) || b.done - a.done || b.since.localeCompare(a.since));
+  const real = all.filter((b) => b.unit === "stripes" || !start(b) || b.done > 0 || passes.some((p) => progOf(p.programme) === b.prog)); return real.length ? real : all.slice(0, 1);
+}
 /** Classes a week for the last 12 weeks (Monday to Sunday, oldest first), and what is booked ahead. */
 export function trainingOf(body: unknown, today: string) {
   const mon = (d: string) => shift(d, -((new Date(d + "T12:00:00Z").getUTCDay() + 6) % 7)), w0 = shift(mon(today), -77), weeks = Array.from({ length: 12 }, (_, i) => ({ w: shift(w0, i * 7), n: 0 }));
@@ -147,21 +168,19 @@ export async function famPlus(b: Row, me: { name: string; money: boolean }) {
   if (!found.length) { const r = await pastMembers(m9s, b.fresh === true); found = r.rows; past = true; if (r.missed.length) bad.push("EFC at " + r.missed.join(", ")); }
   const seen = new Set<string>(), mem = found.filter((m) => { const id = s(m["Member ID"]); if (!/^[0-9a-f-]{36}$/i.test(id) || seen.has(id)) return false; seen.add(id); return true; }).slice(0, 8);
   const soft = async <T>(name: string, p: () => Promise<T>, d: T): Promise<T> => { try { return await p(); } catch (e) { bad.push(name); console.log("famplus " + name + " " + String((e as Error).message ?? e).slice(0, 120)); return d; } };
-  const [grading, passes, ld, ext, stars, efc] = await Promise.all([
+  const [grading, passes, grades, ld, ext, stars, efc] = await Promise.all([
     mem.length ? soft("belts", () => tab("Grading EFC", "Member ID") as Promise<Row[]>, [] as Row[]) : Promise.resolve([] as Row[]), soft("gradings", newBelts, []),
+    soft("belts in other programmes", async () => mem.length && (await sql`select to_regprocedure('ama_os.tk_belts(text[])') is not null as y`)[0]?.y ? await sql`select efc_id, programme, belt, promoted_on::text as promoted_on, classes from ama_os.tk_belts(${mem.map((m) => s(m["Member ID"]))}::text[])` as unknown as Row[] : [], [] as Row[]),
     soft("Little Dragons belts", async () => await ldBeltsOpen(me.name) ? (await ldFamily(m9s.map((m) => "0" + m).join(" "), "")).kids : [], []),
     extras(m9s, me.money, bad),
     soft("AMA Stars", async () => { const cfg = await starsCfg(); if (!cfg.on) return null; const w = await famWallet(famKey(m9s[0]), cfg); return { balance: w.balance, next: w.next }; }, null),
     Promise.all(mem.map((m) => efcOne(s(m["Member ID"]), s(m["School"]), today, b.fresh === true).catch(() => ({ subs: [], pays: [], books: [], bad: ["memberships", "payments", "classes"], at: "" } as Efc)))),
   ]);
   const full = mem.map((m, i) => { const id = s(m["Member ID"]), g = grading.find((r) => s(r["Member ID"]) === id), k = ld.find((x) => x.id === id), E = efc[i], name = s(m["Student"]);
-    const hist = passes.filter((p) => p.mid === id).map((p) => ({ d: p.date, from: p.from.replace(/ Belt$/i, ""), belt: p.belt.replace(/ Belt$/i, "") })), prom = dayOf(g?.["Promoted"]), newer = hist[0] && (!prom || hist[0].d > prom) ? hist[0] : null;
-    // a grading pass newer than EFC's belt report wins; the class count then belongs to the old belt, so it is left out
-    const belt = k ? { name: k.beltName, next: k.next, done: k.stripes, need: k.need, unit: "stripes", ready: k.ready, since: "" }
-      : newer ? { name: newer.belt, next: "", done: 0, need: 0, unit: "classes", ready: false, since: newer.d }
-      : g ? { name: s(g["Belt"]).replace(/ Belt$/i, ""), next: s(g["Next belt"]).replace(/ Belt$/i, ""), done: Number(g["Classes since belt"]) || 0, need: Number(g["Classes needed"]) || 0, unit: "classes", ready: Number(g["Classes needed"]) > 0 && Number(g["Classes since belt"]) >= Number(g["Classes needed"]), since: prom } : null;
+    const own = passes.filter((p) => p.mid === id), hist = own.map((p) => ({ d: p.date, from: bare(p.from), belt: bare(p.belt), prog: progOf(p.programme) }));
+    const belts = beltsOf(k ?? null, g ?? null, grades.filter((r) => s(r.efc_id) === id), own), belt = belts[0] ?? null;
     return { mid: id, ref: s(m["Reference"]), name, age: s(m["Age"]), school: s(m["School"]), groups: s(m["Groups"]), joined: dayOf(m["Enrolled on"]), last: dayOf(m["Last attended"]), month: Number(m["Classes this month"]) || 0, total: Number(m["Total classes"]) || 0,
-      overdue: Number(m["Overdue"]) || 0, belt, history: hist, subs: tidySubs(E.subs, today), pays: tidyPays(E.pays), subsOk: !E.bad.includes("memberships"), training: E.bad.includes("classes") ? null : trainingOf(E.books, today), bad: E.bad }; });
+      overdue: Number(m["Overdue"]) || 0, belt, belts, history: hist, subs: tidySubs(E.subs, today), pays: tidyPays(E.pays), subsOk: !E.bad.includes("memberships"), training: E.bad.includes("classes") ? null : trainingOf(E.books, today), bad: E.bad }; });
   for (const k of full) for (const x of k.bad) { if (!me.money && x.endsWith("payments")) continue; const t = k.name.split(" ")[0] + "\u2019s " + x; if (!bad.includes(t)) bad.push(t); }
   const money = me.money ? { ...moneyOf(full, today), cut: full.some((k) => k.bad.includes("newer payments")) } : null;
   const kids = full.map(({ pays: _p, overdue, bad: _b, subs, ...k }) => ({ ...k, ...(me.money ? { overdue } : {}), subs: subs.slice(0, 8).map((x) => me.money ? x : { id: x.id, name: x.name, start: x.start, end: x.end, live: x.live }) }));

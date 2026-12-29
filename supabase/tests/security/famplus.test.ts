@@ -1,6 +1,6 @@
 // 29 Dec 2026: the new family page's sums (payments, memberships, classes a week)
 import { assertEquals } from "jsr:@std/assert@1";
-import { allPays, aWeek, dayOf, famMobiles, moneyOf, payState, tidyPays, tidySubs, trainingOf } from "../../functions/_shared/famplus.ts";
+import { allPays, aWeek, beltsOf, dayOf, famMobiles, moneyOf, payState, tidyPays, tidySubs, trainingOf } from "../../functions/_shared/famplus.ts";
 const T = "2026-12-29"; // a Tuesday
 
 Deno.test("EFC payment statuses: unpaid is not paid, a cancelled one never counted", () => {
@@ -44,4 +44,20 @@ Deno.test("payments: no cursor means one bigger ask; if EFC still holds back or 
 Deno.test("a membership that hasn't started yet isn't in the weekly cost", () => {
   const subs = tidySubs([{ id: "a", frequency: "week", followingPaymentAmount: 45, startDate: "2026-01-01" }, { id: "b", frequency: "week", followingPaymentAmount: 15, startDate: "2027-01-18" }], T);
   assertEquals(moneyOf([{ mid: "1", name: "Ava Test", overdue: 0, subs, pays: [] }], T).weekly, 45);
+});
+const G = (programme: string, belt: string, promoted_on: string, classes = 0) => ({ programme, belt, promoted_on, classes }), show = (L: { prog: string; name: string }[]) => L.map((b) => b.prog + ": " + b.name);
+Deno.test("belts: one a programme, Taekwondo first; a white nobody trained for is left out", () => {
+  const row = { "Programme": "Taekwondo", "Belt": "Green Belt", "Next belt": "Blue Belt", "Classes since belt": 20, "Classes needed": 20, "Promoted": "2026-09-12" };
+  const L = beltsOf(null, row, [G("BJJ", "White Belt", "2024-01-01"), G("Tricking", "White Band", "2024-01-01", 3), G("Kick Boxing", "Orange Belt", "2026-09-27", 6), G("Taekwondo", "Green Belt", "2026-09-12", 20)], []);
+  assertEquals(show(L), ["Taekwondo: Green", "Kick Boxing: Orange", "Tricking: White Band"]); assertEquals([L[0].next, L[0].ready, L[1].need], ["Blue", true, 0]);
+});
+Deno.test("belts: a grading pass only changes its own programme", () => {
+  const L = beltsOf(null, null, [G("Taekwondo", "Red Belt", "2026-03-01", 9), G("BJJ", "White Belt", "2026-01-01")], [{ programme: "BJJ", belt: "White Belt (Stripe 1)", date: "2026-12-09" }]);
+  assertEquals(show(L), ["Taekwondo: Red", "BJJ: White Belt (Stripe 1)"]);
+});
+Deno.test("belts: moved up from Little Dragons shows Taekwondo; still in Little Dragons shows the stripes", () => {
+  const ld = { beltName: "Master", next: "", stripes: 3, need: 14, ready: false }, old = G("Taekwondo - Little Dragon", "Master Belt", "2026-05-01");
+  assertEquals(show(beltsOf(ld, null, [old, G("Taekwondo", "Orange Belt", "2026-09-01", 4)], [])), ["Taekwondo: Orange"]);
+  const L = beltsOf(ld, null, [old, G("Taekwondo", "White Belt", "2026-04-01")], []); assertEquals([show(L), L[0].unit], [["Little Dragons: Master"], "stripes"]);
+  assertEquals(show(beltsOf(null, null, [G("Kick Boxing", "White Belt", "2026-01-01")], [])), ["Kick Boxing: White"]); assertEquals(beltsOf(null, null, [], []), []);
 });
