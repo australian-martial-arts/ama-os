@@ -132,6 +132,7 @@ Deno.serve(async (req) => {
       const B = await import("../_shared/efcbelts.ts"), bb = body as Record<string, unknown>;
       if (bb.auto === "on" || bb.auto === "off") { await sql`insert into ama_os.settings (key, value, set_by, set_at) values ('efc_belts_auto', ${bb.auto}, ${g.staff.name}, now()) on conflict (key) do update set value = excluded.value, set_by = excluded.set_by, set_at = now()`;
         await sql`insert into ama_os.audit (actor, action, detail) values (${g.staff.name}, 'efc belts keep going', ${sql.json({ value: bb.auto } as never)})`.catch(() => {}); }
+      if (bb.usegrading) { const u = await B.useGrading(g.staff.name, String(bb.mid ?? ""), String(bb.programme ?? "")); return json({ ...(await B.beltList()), used: u }); }
       if (bb.addprog) return json({ ...(await B.beltList()), added: await B.addProgrammes(g.staff.name, Array.isArray(bb.mids) ? (bb.mids as unknown[]).map(String) : []) });
       const step = bb.check ? await B.planTick(60) : bb.apply ? await B.applyBelts(g.staff.name, Array.isArray(bb.mids) ? (bb.mids as unknown[]).map(String) : [], Number(bb.max) || 60) : null;
       return json({ ...(await B.beltList()), step }); }
