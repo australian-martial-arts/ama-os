@@ -145,3 +145,9 @@ Deno.test("belts: names and where a student stands", () => {
   assertEquals(judge(L, "", "Yellow Belt").status, "update");
   assertEquals(judge(L, "White Belt", "Purple Belt").status, "nobelt");
 });
+Deno.test("belts: black belts written the Toolkit's way match EFC's names", async () => {
+  const { beltKey } = await import("../../functions/_shared/efcbelts.ts");
+  const eq = (a: string, b: string) => assertEquals(beltKey(a), beltKey(b));
+  eq("1st Dan Level 1", "Black Belt: First Dan Level 1"); eq("1st Dan Black Belt", "Black Belt: First Dan"); eq("2nd Dan", "Black Belt: Second Dan"); eq("5th Dan Level 4", "Black Belt: Fifth Dan Level 4");
+  assertEquals(beltKey("Black Belt") === beltKey("Probationary Black Belt"), false); assertEquals(beltKey("1st Dan Level 1") === beltKey("Black Belt: First Dan"), false);
+});
