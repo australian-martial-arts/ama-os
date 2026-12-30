@@ -605,6 +605,7 @@ async function refresh(what: string, school: string) {
       mailin: async () => await (await import("../_shared/mailin.ts")).mailTick(o), efcbill: async () => await (await import("../_shared/efcbill.ts")).billTick(o),
       ldgask: async () => o.preview ? { ok: true, note: "Reads answers only. The text is on the Little Dragons screen." } : await (await import("../_shared/ldgask.ts")).askTick((a) => hubCallAct(a.inst, { act: "route", body: { kind: "ldg", act: "notnow", school: a.school, mid: a.mid, name: a.name, reason: "Not ready (" + a.inst.split(" ")[0] + ")" } })),
       efcuse: async () => { const M = await import("../_shared/efcuse.ts"); return o.preview ? await M.useCheck() : await M.useTick(); }, shoptick: async () => await (await import("../_shared/shoptick.ts")).shopTick(o), tkphotos: async () => await (await import("../_shared/tkphotos.ts")).photoTick(o),
+      makeupread: async () => await (await import("../_shared/makeup.ts")).readTick(), // 30 Dec 2026: older class registers and enrolments for the make-up count
       makeup: async () => await (await import("../_shared/makeup.ts")).makeupTick(o) }; // 30 Dec 2026: make-up classes as EFC credits (families added by hand; everyone only while the setting makeup_efc is on)
     if (T[name]) { const r = await T[name]().catch((e) => ({ ok: false, error: String((e as Error).message ?? e).slice(0, 200) })); if (r.ok === false) console.log(name + ": " + JSON.stringify(r).slice(0, 300));
       if (o.preview) await sql`insert into ama_os.cache (key, data, at) values (${"preview:" + name}, ${sql.json(r as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`; return r; } }
@@ -995,7 +996,7 @@ Deno.serve(async (req) => {
     }
     if (b.act === "famplus") { // 29 Dec 2026 (Tate): the new family page: memberships, payments, belts, training, bookings (read only). Payment data only with the pay permission.
       if (!familyOk(me) || hubRole === "instructor") return json({ ok: false, error: "Family details need the Family, Trials, Book or Calls screen (Staff access)." }, 403);
-      try { return json(await (await import("../_shared/famplus.ts")).famPlus(b as unknown as Record<string, unknown>, { name: String(me.name), money })); } catch (e) { console.log("famplus " + String((e as Error).message ?? e).slice(0, 200)); return json({ ok: false, error: "Couldn't get the payments and belts just now." }); }
+      try { return json(await (await import("../_shared/famplus.ts")).famPlus(b as unknown as Record<string, unknown>, { name: String(me.name), money, makeup: ["mark", "tate"].includes(String(me.first)) })); } catch (e) { console.log("famplus " + String((e as Error).message ?? e).slice(0, 200)); return json({ ok: false, error: "Couldn't get the payments and belts just now." }); }
     }
     if (b.act === "makeup") { // 30 Dec 2026 (Tate): make-up classes: put a family's on their EFC credits or take them out, or change the settings (Mark and Tate)
       if (!["mark", "tate"].includes(String(me.first))) return json({ ok: false, error: "Only Mark and Tate can do this for now." }, 403);

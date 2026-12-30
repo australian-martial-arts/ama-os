@@ -34,7 +34,8 @@ await db`insert into ama_os.mirror (source, key, data) values ('Closed dates', '
 const W = await import("../../functions/_shared/webpass.ts");
 const T = await import("../../functions/_shared/trialmsg.ts");
 await db.unsafe(`create table if not exists ama_os.trial_programs (id bigserial, cid text, student text, program text, size int, booked_by text, created_at timestamptz default now(), closed_at timestamptz)`);
-const kid = (x: Record<string, unknown> = {}) => ({ first: "Leo", last: "Ng", age: "7", medical: "", calendarId: "cal1", slot: SLOT, slot2: D3 + "T16:00:00+11:00", size: "Kids 6-8", ...x });
+const BORN = (a: number) => { const d = new Date(Date.now() - 100 * 864e5); return (d.getUTCFullYear() - a) + d.toISOString().slice(4, 10).replace("02-29", "02-28"); };
+const kid = (x: Record<string, unknown> = {}) => ({ first: "Leo", last: "Ng", dob: BORN(7), medical: "", calendarId: "cal1", slot: SLOT, slot2: D3 + "T16:00:00+11:00", size: "Kids 6-8", ...x });
 let n = 0; const ask = (x: Record<string, unknown> = {}) => W.wpBook({ first: "Sam", last: "Ng", mobile: "04000002" + String(10 + n), email: "sam@example.com", consent: true, key: "p" + n++, students: [kid()], ...x }, "ip" + n);
 const reset = async () => { calls = []; contact = null; appts = []; bookCode = 201; failAt = 0; stripeDown = false; posts.length = 0; await db`truncate ama_os.class_passes, ama_os.callbacks, ama_os.trial_programs`; };
 const booked = () => calls.filter((c) => c.p === "/calendars/events/appointments"), row = async () => (await db`select * from ama_os.class_passes order by at desc limit 1`)[0], backs = async () => (await db`select details from ama_os.callbacks`).map((x) => String(x.details));
@@ -68,7 +69,7 @@ Deno.test({ name: "never paid: it closes, books nothing, and the same booking ca
 } });
 Deno.test({ name: "the wrong amount, a made-up id, no size, the same time twice, and Stripe down", ...o, fn: async () => {
   await reset(); await ask(); const id = await pay(); cs[(await row()).session_id].amount_total = 100; assertEquals((await W.wpDone({ id })).status, "pending"); assertEquals(booked().length, 0); assertEquals((await W.wpDone({ id: crypto.randomUUID() })).ok, false); assertEquals((await W.wpDone({ id: "x' or 1=1" })).ok, false);
-  for (const k of [{ size: "Huge" }, { slot2: SLOT }, { slot2: D2 + "T16:00:00+11:00" }, { age: "12" }]) assertEquals((await ask({ students: [kid(k)] })).ok, false); assertEquals(posts.length, 1);
+  for (const k of [{ size: "Huge" }, { slot2: SLOT }, { slot2: D2 + "T16:00:00+11:00" }, { dob: BORN(12) }]) assertEquals((await ask({ students: [kid(k)] })).ok, false); assertEquals(posts.length, 1);
   stripeDown = true; assertMatch(String((await ask()).error), /No payment was taken/); assertEquals((await db`select 1 from ama_os.class_passes`).length, 1);
 } });
 Deno.test({ name: "the messages: never a free trial, and only one confirmation for the two classes", ...o, fn: () => {

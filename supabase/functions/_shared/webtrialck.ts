@@ -15,6 +15,15 @@ export function agesFor(cls: string): { ages: string[]; adult: boolean } {
   if (/\bteens?\b/i.test(cls)) return { ages: yrs(13, 17), adult: false };
   return { ages: [...yrs(/bjj/i.test(cls) ? 6 : 5, 17), up], adult: false }; // BJJ from 6, Kung Fu from 5 (the website)
 }
+/** A real date of birth as YYYY-MM-DD, or "". */
+export function dobOk(x: unknown): string {
+  const d = s(x), t = /^(19[2-9]\d|20\d\d)-\d\d-\d\d$/.test(d) ? new Date(d + "T00:00:00Z") : null; return t && !isNaN(t.getTime()) && t.toISOString().slice(0, 10) === d && t.getTime() < Date.now() + 12 * 36e5 ? d : "";
+}
+/** How old they are on the day of the class (Sydney), in the words agesFor uses. The page has the same rule (site/trial/book.js). */
+export function ageOn(dob: string, slot: string): string {
+  const [Y, M, D] = new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date(slot)).split("-").map(Number), [y, m, d] = dob.split("-").map(Number), mo = (Y - y) * 12 + M - m - (D < d ? 1 : 0);
+  return mo < 18 ? "under 18 months" : mo < 24 ? "18 to 23 months" : mo >= 216 ? "18 or over" : String(Math.floor(mo / 12));
+}
 /** A name that can go in a text message: letters, spaces, hyphens and apostrophes only. Anyone can type a name and someone else's
  *  mobile on a public page, so a link, a number or a sentence must never get through into AMA's booked text. */
 export function nameOk(x: unknown, max = 40): boolean {
@@ -27,7 +36,7 @@ export function mobile(x: unknown): string {
 export const emailOk = (x: unknown) => /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[a-z]{2,}$/i.test(s(x)) && s(x).length <= 120;
 const line = (x: unknown, n: number) => s(x).replace(/\s+/g, " ").slice(0, n);
 
-export type Student = { first: string; last: string; age: string; medical: string; calendarId: string; slot: string };
+export type Student = { first: string; last: string; dob: string; age: string; /* worked out from dob, never asked */ gender: string; medical: string; calendarId: string; slot: string };
 export type Ask = { friend?: string; first: string; last: string; mobile: string; email: string; why: string; heard: string; utm: string; key: string; students: Student[] };
 /** What the page sent, checked and tidied, or what to tell the parent. */
 export function readAsk(b: Row): { ask: Ask } | { error: string } {
@@ -40,9 +49,11 @@ export function readAsk(b: Row): { ask: Ask } | { error: string } {
   if (!list.length || list.length > MAX_STUDENTS) return { error: "Please book one to " + MAX_STUDENTS + " students at a time." };
   const students: Student[] = [];
   for (const x of list) {
-    const st = { first: line(x?.first, 60), last: line(x?.last, 60), age: line(x?.age, 20), medical: line(x?.medical, 100), calendarId: line(x?.calendarId, 60), slot: line(x?.slot, 40) };
+    const st = { first: line(x?.first, 60), last: line(x?.last, 60), dob: dobOk(x?.dob), age: "", gender: ["Female", "Male", "Another gender"].includes(line(x?.gender, 20)) ? line(x?.gender, 20) : "", medical: line(x?.medical, 100), calendarId: line(x?.calendarId, 60), slot: line(x?.slot, 40) };
     if (!nameOk(st.first) || !nameOk(st.last)) return { error: "Please add each student's first and last name, letters only." };
     if (!st.calendarId || isNaN(new Date(st.slot).getTime())) return { error: "Please choose a class and time for " + st.first + "." };
+    if (s(x?.dob) && !st.dob) return { error: "Please check " + st.first + "'s date of birth." };
+    if (st.dob) st.age = ageOn(st.dob, st.slot);
     students.push(st);
   }
   const names = students.map((x) => (x.first + " " + x.last).toLowerCase());
@@ -51,7 +62,7 @@ export function readAsk(b: Row): { ask: Ask } | { error: string } {
 }
 /** The "good to know" line staff read on the GHL note. */
 export function knowLine(a: Ask, typedAs = ""): string {
-  return ["Booked online by the family.", ...a.students.map((x) => x.first + (x.age ? ": age " + x.age : ": adult") + (x.medical ? ". " + x.medical.replace(/\.$/, "") : "") + "."),
+  return ["Booked online by the family.", ...a.students.map((x) => x.first + (x.age ? ": age " + x.age : ": adult") + (x.gender ? ", " + x.gender.toLowerCase() : "") + (x.medical ? ". " + x.medical.replace(/\.$/, "") : "") + "."),
     a.friend ? "Used " + a.friend + "'s bring-a-friend link: $50 off sign up each if they both join." : "", typedAs, "Agreed to the privacy policy.", a.utm ? "Came from: " + a.utm : ""].filter(Boolean).join(" ").slice(0, 600);
 }
 

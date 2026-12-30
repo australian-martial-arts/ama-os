@@ -15,3 +15,11 @@ go, in the same or different classes. Links can choose for people: `/trial/?scho
 - Not done: the website, ads and texts still link to the GHL page (train.australianmartialarts.com.au/book). This page has no Google or
   Meta ad tracking, so add that before ads point here.
 - Tests: `tests/back/webtrial.test.mjs`, `tests/back/trial-page.test.mjs`, `supabase/tests/security/tabwebtrial.test.ts`.
+
+**Brothers and sisters:** each child can be any age. If the class picked doesn't suit, the page shows the classes at that school that do, and one tap
+moves that child across, starting on the day the other child is booked. All in one booking (up to 4 people). The same on the class pass page
+and for a friend using a bring-a-friend link.
+
+**Date of birth and gender:** the page asks each student's date of birth, never their age, except in adults-only classes. The age on the day of the
+class is worked out from it (`ageOn` in `webtrialck.ts`, the same rule in `book.js`) and the server checks it. Gender is optional. The Women's Only
+Class only shows to someone who has put female, and the server refuses it for anyone else. Both go in the GHL note.

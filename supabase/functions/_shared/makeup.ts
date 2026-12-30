@@ -11,11 +11,12 @@
 // EFC: they are real credits on the student's programme (POST .../enrolment/programmes/{id}/credits). EFC may take one itself when an extra class
 // is booked, so the balance is always read first and what EFC took is counted, never taken again (settle). Credits a family bought stay theirs.
 // When one on EFC runs out, a note goes on the student's EFC account.
-// The timer keeps the families someone added by hand in step; it does every family only while the setting makeup_efc is 'on'. Nothing is sent.
+// Only Mark and Tate see any of this (Tate, 30 Dec 2026: "visible to us only"). Parents can't see credits in EFC (Tate). Nothing goes to EFC while
+// the setting makeup_efc is off: 'try' lets them add one family by hand (the timer keeps it in step), 'on' does every family. Nothing is sent.
 import { sql } from "./amaos.ts";
 import { efcGetFull, efcLoc, efcWrite, SCHOOLS } from "./efc.ts";
 import type { Hist } from "./efcuse.ts";
-import { perWeek } from "./feeds.ts";
+import { oldDays, perWeek } from "./feeds.ts";
 import { at, claim, dowOf, err, type Row, s, save, shift, ymd } from "./tick.ts";
 import { tab } from "./wave1.ts";
 
@@ -100,7 +101,7 @@ export function settle(k: Kept, bal: number, open: Lot[], used: Record<string, n
 // ---------- the database ----------
 type Fam = { ids: { id: string; school: string; name: string }[]; subs: Hist[]; went: Map<string, number>; by: Map<string, Map<string, number>>; schools: Set<string>; mobiles: Set<string>; wait: boolean; enrol: Map<string, Enrol[]> };
 type Enrol = { name: string; n: number | null };
-const cfg = async () => { const r = Object.fromEntries((await sql`select key, value from ama_os.settings where key in ('makeup_efc', 'makeup_months', 'makeup_from')`).map((x) => [s(x.key), s(x.value)])); return { efc: r.makeup_efc === "on", keep: Math.max(1, Math.min(24, Math.round(Number(r.makeup_months)) || 12)), from: monday(/^\d{4}-\d{2}-\d{2}$/.test(r.makeup_from) ? r.makeup_from : "2025-12-29") }; };
+const cfg = async () => { const r = Object.fromEntries((await sql`select key, value from ama_os.settings where key in ('makeup_efc', 'makeup_months', 'makeup_from')`).map((x) => [s(x.key), s(x.value)])); return { efc: r.makeup_efc === "on", add: r.makeup_efc === "on" || r.makeup_efc === "try", keep: Math.max(1, Math.min(24, Math.round(Number(r.makeup_months)) || 12)), from: monday(/^\d{4}-\d{2}-\d{2}$/.test(r.makeup_from) ? r.makeup_from : "2025-12-29") }; };
 /** The finished weeks EFC's registers have been read for in full (every school, every day, after the day was over) and have settled: late sign-ins
  *  are read again for 3 days, so a week counts from Wednesday. ready: none are missing since the start. Also each school's closed weeks. */
 async function calendar(today: string, from: string) {
@@ -145,7 +146,7 @@ export async function makeupFor(m9s: string[]) {
   const K = await cfg(), f = (await families(K.from, m9s)).get("one"); if (!f || !f.ids.length) return null;
   const [C, H, E] = await Promise.all([calendar(ymd(), K.from), holdsBy(), sql`select member_id, active, ours, bal, programme, error, op is not null as busy from ama_os.makeup_efc where member_id = any(${f.ids.map((k) => k.id)})`]), row = new Map(E.map((r) => [s(r.member_id), r]));
   const c = usable(f) ? work(f, C, H, K.keep) : null, kids = f.ids.map((k) => { const r = row.get(k.id); return { id: k.id, name: k.name, n: c?.by[k.id] ?? 0, efc: r?.active ? { n: Number(r.ours), bal: Number(r.bal), prog: s(r.programme), error: s(r.error) || (r.busy ? "Waiting for EFC to answer." : "") } : null }; });
-  return { credits: c?.credits ?? 0, next: c?.next ?? "", nextN: c?.nextN ?? 0, weeks: c?.weeks.slice(0, 8) ?? [], state: c?.state ?? "reading", keep: K.keep, kids, auto: K.efc, from: K.from, read: C.ready ? null : { n: C.full.length, of: C.weeks } };
+  return { credits: c?.credits ?? 0, next: c?.next ?? "", nextN: c?.nextN ?? 0, weeks: c?.weeks.slice(0, 8) ?? [], state: c?.state ?? "reading", keep: K.keep, kids, auto: K.efc, add: K.add, from: K.from, read: C.ready ? null : { n: C.full.length, of: C.weeks } };
 }
 
 /** Every student now in EFC: how many make-up classes they have, and why when they aren't counted. Kept as ama_os.cache 'makeup_list', hourly. */
@@ -169,11 +170,10 @@ async function pick(school: string, id: string, L: Prog[], have: string): Promis
   for (const x of Array.isArray(r.body) ? r.body as Row[] : []) if (x.status !== "cancelled" && (x.attended || (x.checkIn as Row)?.status === "present")) { const p = s(((x.bookable as Row)?.programme as Row)?.name).toLowerCase(); n.set(p, (n.get(p) ?? 0) + 1); }
   const of = (p: Prog) => n.get(p.name.toLowerCase()) ?? 0, best = [...L].sort((a, b) => of(b) - of(a) || Number(/taekwondo|little dragon/i.test(b.name)) - Number(/taekwondo|little dragon/i.test(a.name)))[0]; return best;
 }
-/** Every student's programmes and classes a week from EFC, each once a day: 80 a run, the ones never read first. Only reads EFC. */
-async function readEnrol(): Promise<number> {
-  if (!(await claim("makeup_enrol", 8))) return 0;
-  const L = await sql`select p.member_id as id, p.school from ama_os.efc_people p left join ama_os.makeup_enrol e using (member_id) where p.left_on is null and p.school = any(${SCHOOLS}) and (e.tried_at is null or e.tried_at < now() - interval '1 day') order by e.tried_at nulls first, p.member_id limit 80`, t0 = Date.now(); let n = 0, bad = 0;
-  for (let i = 0; i < L.length && bad < 5 && Date.now() - t0 < 30000; i += 4) await Promise.all(L.slice(i, i + 4).map(async (r) => { let v: Enrol[] | null = null; try { v = (await progsOf(s(r.school), s(r.id))).map((p) => ({ name: p.name, n: p.perWeek })); n++; } catch { bad++; }
+/** Every student's programmes and classes a week from EFC, each once a day: max a run, the ones never read first. Only reads EFC. */
+async function readEnrol(max: number): Promise<number> {
+  const L = await sql`select p.member_id as id, p.school from ama_os.efc_people p left join ama_os.makeup_enrol e using (member_id) where p.left_on is null and p.school = any(${SCHOOLS}) and (e.tried_at is null or e.tried_at < now() - interval '1 day') order by e.tried_at nulls first, p.member_id limit ${max}`, t0 = Date.now(); let n = 0, bad = 0;
+  for (let i = 0; i < L.length && bad < 5 && Date.now() - t0 < 20000; i += 6) await Promise.all(L.slice(i, i + 6).map(async (r) => { let v: Enrol[] | null = null; try { v = (await progsOf(s(r.school), s(r.id))).map((p) => ({ name: p.name, n: p.perWeek })); n++; } catch { bad++; }
     await sql`insert into ama_os.makeup_enrol (member_id, progs) values (${s(r.id)}, ${v ? sql.json(v as never) : null}) on conflict (member_id) do update set progs = coalesce(excluded.progs, ama_os.makeup_enrol.progs), tried_at = now()`; }));
   return n;
 }
@@ -219,7 +219,8 @@ const wantOf = (c: Credits | null, id: string): Want => ({ open: c?.state === "o
 
 /** Mark and Tate: put this family's make-up classes on their EFC credits now (on), and keep them in step from here; or take them out again. */
 export async function familyEfc(m9s: string[], on: boolean, who: string): Promise<Row> {
-  const K = await cfg(), f = m9s.length ? (await families(K.from, m9s)).get("one") : undefined; if (!f || !f.ids.length) return { ok: false, error: "This family isn't in EFC now." };
+  const K = await cfg(); if (on && !K.add) return { ok: false, error: "Adding to EFC is switched off until the numbers have been checked." };
+  const f = m9s.length ? (await families(K.from, m9s)).get("one") : undefined; if (!f || !f.ids.length) return { ok: false, error: "This family isn't in EFC now." };
   const [C, H] = await Promise.all([calendar(ymd(), K.from), holdsBy()]); if (on && !C.ready) return { ok: false, error: "Still reading classes from EFC (" + C.full.length + " of " + C.weeks + " weeks). Try again once they're all in, so the number is right." };
   const c = usable(f) ? work(f, C, H, K.keep) : null; if (on && c?.state !== "ok") return { ok: false, error: "There are no make-up classes to count for this family." };
   const have = new Set((await sql`select member_id from ama_os.makeup_efc where member_id = any(${f.ids.map((k) => k.id)})`).map((r) => s(r.member_id))), bad: string[] = [];
@@ -231,19 +232,25 @@ export async function setMakeup(b: Row, who: string): Promise<Row> {
   const set = (k: string, v: string) => sql`insert into ama_os.settings (key, value, set_by, set_at) values (${k}, ${v}, ${who}, now()) on conflict (key) do update set value = excluded.value, set_by = excluded.set_by, set_at = now()`;
   if (b.months !== undefined) { const n = Number(b.months); if (!Number.isInteger(n) || n < 1 || n > 24) return { ok: false, error: "Choose 1 to 24 months." }; await set("makeup_months", String(n)); }
   if (b.from !== undefined) { const d = s(b.from); if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || d > ymd() || d < shift(ymd(), -780)) return { ok: false, error: "Choose a day in the last two years." }; await set("makeup_from", monday(d)); }
-  if (typeof b.efc === "boolean") await set("makeup_efc", b.efc ? "on" : "off");
+  if (b.efc !== undefined) { const v = s(b.efc); if (!["off", "try", "on"].includes(v)) return { ok: false, error: "Choose off, try or on." }; await set("makeup_efc", v); }
   return { ok: true, ...(await cfg()) };
+}
+/** Every minute: what the count needs from EFC. A year of class registers once, 60 a run, and every student's enrolments once a day, 120 a run. */
+export async function readTick(): Promise<Row> {
+  if (!(await claim("makeup_read", 0.7))) return { ok: true, busy: true };
+  const t0 = Date.now(), old = await oldDays((await cfg()).from, 60), enrol = old.errs.length < 3 ? await readEnrol(120) : 0, r = { ok: true, ...old, enrol, ms: Date.now() - t0 }; await save("makeup_read_last", r); return r;
 }
 /** Every 10 minutes: families whose number changed first, then the ones read longest ago (EFC may have taken a credit), 24 students a run.
  *  Only families added by hand, or every family while makeup_efc is on. The preview changes nothing: counts, and 20 students' settings in EFC. */
 export async function makeupTick(o: { preview?: boolean } = {}): Promise<Row> {
   const K = await cfg(), rows = new Map((await sql`select member_id, active, ours, pend, op is not null as busy, checked_at, error from ama_os.makeup_efc`).map((r) => [s(r.member_id), r])), any = [...rows.values()].some((r) => r.active);
-  if (!o.preview) await readEnrol().catch((e) => console.log("makeup enrolments " + err(e)));
-  const tally = !o.preview && await claim("makeup_tally", 55); if (!o.preview && !tally && !K.efc && !any) return { ok: true, off: true };
+  // the list: hourly, or every run until the whole year has been read
+  const tally = !o.preview && await claim("makeup_tally", (await sql`select 1 from ama_os.cache where key = 'makeup_list' and data->'ready' = 'true'`).length ? 55 : 8);
+  if (!o.preview && !tally && (!K.add || (!K.efc && !any))) return { ok: true, off: true };
   if (!o.preview && !(await claim("makeup_run", 8))) return { ok: true, busy: true };
   const [C, H, F] = await Promise.all([calendar(ymd(), K.from), holdsBy(), families(K.from)]), due: { k: { id: string; school: string }; want: Want; n: number; rank: number }[] = []; let fams = 0, credits = 0;
   if (tally) await save("makeup_list", tallyOf(F, C, H, K));
-  if (!o.preview && ((!K.efc && !any) || !C.ready)) return { ok: true, tally, off: !K.efc && !any, read: C.full.length, of: C.weeks };
+  if (!o.preview && (!K.add || (!K.efc && !any) || !C.ready)) return { ok: true, tally, off: !K.add || (!K.efc && !any), read: C.full.length, of: C.weeks };
   for (const f of F.values()) { if (!usable(f)) continue; const mine = f.ids.filter((k) => { const r = rows.get(k.id); return r ? r.active : K.efc || o.preview; }); if (!mine.length) continue;
     const c = work(f, C, H, K.keep); if (c.state === "unknown") continue; if (c.credits && c.state === "ok") { fams++; credits += c.credits; }
     for (const k of mine) { const r = rows.get(k.id), want = wantOf(c, k.id), n = want.open.reduce((t, l) => t + l.n, 0), age = r?.checked_at ? Date.now() - new Date(r.checked_at as string).getTime() : Infinity; if (!r && !n) continue;
