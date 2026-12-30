@@ -10,6 +10,25 @@ const s = (v: unknown) => String(v ?? "").trim();
 export function same(expect: Record<string, string[]>, now: Map<string, Row[]>) {
   return Object.entries(expect).every(([id, want]) => JSON.stringify((now.get(id) ?? []).map((x) => s(x.i) + "|" + Number(x.a)).sort()) === JSON.stringify([...want].sort()));
 }
+export type Split = { asOf: string; kids: { name: string; items: { name: string; amt: number }[]; week: number }[]; week: number; paid: string; how: string; changed: boolean };
+/** A stored note back into its parts, for the family page: "Bob: Kickstarter $50 pw, BBC $20 pw". */
+export function splitOf(body: string, changed: boolean): Split {
+  const [head, ...L] = body.split("\n"), kids: Split["kids"] = [], o: Split = { asOf: head.split(", ")[1] ?? "", kids, week: 0, paid: "", how: "", changed };
+  for (const l of L) {
+    if (l.startsWith("Paid as ")) o.paid = l; else if (l.startsWith("Family total: ")) continue;
+    else if (/ pw$/.test(l)) { const i = l.lastIndexOf(": "), items = l.slice(i + 2).split(", ").map((x) => { const m = x.match(/^(.+) \$([\d.]+) pw$/); return { name: m?.[1] ?? x, amt: Number(m?.[2]) || 0 }; });
+      kids.push({ name: l.slice(0, i), items, week: Math.round(items.reduce((a, x) => a + x.amt, 0) * 100) / 100 }); }
+    else o.how = l;
+  }
+  o.week = Math.round(kids.reduce((a, k) => a + k.week, 0) * 100) / 100; return o;
+}
+/** The breakdowns for these students (a family's shared one once). changed = EFC's daily copy no longer has the payments it was worked out from. */
+export async function splitsFor(ids: string[]): Promise<Split[]> {
+  const rows = ids.length ? await sql`select distinct on (body) body, expect from ama_os.efc_pay_notes where member_id in ${sql(ids)} order by body` : []; if (!rows.length) return [];
+  const all = [...new Set(rows.flatMap((r) => Object.keys(r.expect as Row)))];
+  const now = new Map((await sql`select member_id, subs from ama_os.efc_subs where member_id in ${sql(all)}`).map((r) => [s(r.member_id), (r.subs ?? []) as Row[]]));
+  return rows.map((r) => splitOf(s(r.body), !same(r.expect as Record<string, string[]>, now)));
+}
 export async function notesTick(max = 300) {
   if (s((await sql`select value from ama_os.settings where key = 'efc_pay_notes'`)[0]?.value) !== "on") return { ok: true, off: true };
   const t0 = Date.now(), n: Record<string, number> = { sent: 0, changed: 0, failed: 0 };

@@ -5,6 +5,7 @@
 // staff with the pay permission (Mark's rule); everyone else gets the page without them.
 import { sql } from "./amaos.ts";
 import { efcGet, efcLoc, SCHOOLS } from "./efc.ts";
+import { splitsFor } from "./efcnotes.ts";
 import { ldBeltsOpen, ldFamily } from "./ldbelts.ts";
 import { newBelts } from "./newbelts.ts";
 import { makeupFor } from "./makeup.ts";
@@ -193,7 +194,7 @@ export async function famPlus(b: Row, me: { name: string; money: boolean; makeup
   if (!found.length) { const r = await pastMembers(m9s, b.fresh === true); found = r.rows; past = true; if (r.missed.length) bad.push("EFC at " + r.missed.join(", ")); }
   const seen = new Set<string>(), mem = found.filter((m) => { const id = s(m["Member ID"]); if (!/^[0-9a-f-]{36}$/i.test(id) || seen.has(id)) return false; seen.add(id); return true; }).slice(0, 8);
   const soft = async <T>(name: string, p: () => Promise<T>, d: T): Promise<T> => { try { return await p(); } catch (e) { bad.push(name); console.log("famplus " + name + " " + String((e as Error).message ?? e).slice(0, 120)); return d; } };
-  const [grading, passes, grades, ld, ext, stars, efc, accts, makeup] = await Promise.all([
+  const [grading, passes, grades, ld, ext, stars, efc, accts, makeup, splits] = await Promise.all([
     mem.length ? soft("belts", () => tab("Grading EFC", "Member ID") as Promise<Row[]>, [] as Row[]) : Promise.resolve([] as Row[]), soft("gradings", newBelts, []),
     soft("belts in other programmes", async () => mem.length && (await sql`select to_regprocedure('ama_os.tk_belts(text[])') is not null as y`)[0]?.y ? await sql`select efc_id, programme, belt, promoted_on::text as promoted_on, classes from ama_os.tk_belts(${mem.map((m) => s(m["Member ID"]))}::text[])` as unknown as Row[] : [], [] as Row[]),
     soft("Little Dragons belts", async () => await ldBeltsOpen(me.name) ? (await ldFamily(m9s.map((m) => "0" + m).join(" "), "")).kids : [], []),
@@ -208,6 +209,7 @@ export async function famPlus(b: Row, me: { name: string; money: boolean; makeup
       return (await Promise.all(L.map(async (a) => { const E = await efcOne(a.id, a.school, today, b.fresh === true, true).catch(() => ({ subs: [], pays: [], books: [], bad: ["memberships", "payments"], at: "" } as Efc));
         return { mid: a.id, name: a.name, overdue: a.overdue, from: a.from, enrolled: enr.has(a.id), subs: tidySubs(E.subs, today), pays: tidyPays(E.pays), bad: E.bad }; }))).filter((a) => a.subs.length || a.pays.length || a.overdue || a.bad.length); }, []),
     past || !me.makeup ? Promise.resolve(null) : soft("make-up classes", () => makeupFor(m9s), null), // 30 Dec 2026
+    me.money ? soft("what they pay for", () => splitsFor(mem.map((m) => s(m["Member ID"]))), []) : Promise.resolve([]), // 30 Dec 2026 (Tate): who pays for what, a week
   ]);
   const full = mem.map((m, i) => { const id = s(m["Member ID"]), g = grading.find((r) => s(r["Member ID"]) === id), k = ld.find((x) => x.id === id), E = efc[i], name = s(m["Student"]);
     const own = passes.filter((p) => p.mid === id), hist = own.map((p) => ({ d: p.date, from: bare(p.from), belt: bare(p.belt), prog: progOf(p.programme) }));
@@ -220,5 +222,5 @@ export async function famPlus(b: Row, me: { name: string; money: boolean; makeup
   const seen1 = (x: Sub) => me.money ? x : { id: x.id, name: x.name, start: x.start, end: x.end, live: x.live, by: x.by, n: x.n };
   const kids = full.map(({ pays: _p, overdue, bad: _b, subs, ...k }) => ({ ...k, ...(me.money ? { overdue } : {}), subs: [...cov.get(k.mid) ?? [], ...subs].sort((a, b) => Number(b.live) - Number(a.live)).slice(0, 8).map(seen1) }));
   const payOk = !(past && bad.some((x) => x.startsWith("EFC at "))) && !bad.includes("the account that pays") && !all.some((k) => k.bad.includes("payments"));
-  return { ok: true, money: me.money, today, past: past && kids.length > 0, payOk, at: efc.map((e) => e.at).filter(Boolean).sort()[0] ?? "", kids, accts: accts.map((a) => ({ name: a.name, subs: a.subs.slice(0, 8).map(seen1) })), pay: money, extras: ext, stars, makeup, bad };
+  return { ok: true, money: me.money, today, past: past && kids.length > 0, payOk, at: efc.map((e) => e.at).filter(Boolean).sort()[0] ?? "", kids, accts: accts.map((a) => ({ name: a.name, subs: a.subs.slice(0, 8).map(seen1) })), pay: money, splits, extras: ext, stars, makeup, bad };
 }
