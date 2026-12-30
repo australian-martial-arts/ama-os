@@ -23,3 +23,7 @@ and for a friend using a bring-a-friend link.
 **Date of birth and gender:** the page asks each student's date of birth, never their age, except in adults-only classes. The age on the day of the
 class is worked out from it (`ageOn` in `webtrialck.ts`, the same rule in `book.js`) and the server checks it. Gender is optional. The Women's Only
 Class only shows to someone who has put female, and the server refuses it for anyone else. Both go in the GHL note.
+
+**Remembering:** changing class, school, time or the number of people keeps everything typed. Going back to a class brings its time back. The trial and
+class pass pages share the people's details (`ama-people`). It's kept in that browser tab only (sessionStorage); once booked, only the parent's own
+contact details stay, not the children's.
