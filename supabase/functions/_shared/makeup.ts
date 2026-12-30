@@ -34,6 +34,8 @@ export type Lot = { w: string; exp: string; n: number };
  *  usual way (and BCC, Black Sash Club, "KC" and "once p + bb cluber week", which the students' EFC programmes and prices show) before the classes are counted. Only here: perWeek itself stays the same as the hub's. */
 export const plain = (d: unknown) => s(d).toLowerCase().replace(/\s+/g, " ").replace(/(?:(?:bjj|jxt|tricking|sparring) )?(?<![a-z])opw(?![a-z])/g, "once per week").replace(/once p \+ bb cluber week/g, "once per week + bbc").replace(/(?:(?<![a-z])|(?<=\dx))(?:bcc|bsc|black sash club)(?![a-z])/g, "bbc").replace(/(?<![a-z])kc(?![a-z])/g, "kickstarter").replace(/(?<![\w.])([2-7]) ?(?:p\/w|\/wk)(?![a-z])/g, "$1 classes a week").replace(/(?<![a-z])once p\/?w(?![a-z])|(?<![\w.])1 per week(?![a-z])/g, "once per week")
   .replace(/(?<=\dx)(ks|bbc|mc)(?![a-z])/g, " $1").replace(/kic+k ?(?:s?tar|s?tat|sart)[a-z]*/g, "kickstarter");
+/** Classes a week from a package. A club (Black Belt, Masters, Black Sash) is one a week, as on EFC's enrolments (Tate, 30 Dec 2026); perWeek and the hub say two. */
+export const classes = (d: unknown, a: unknown) => { const p = perWeek(plain(d), a); return { ...p, up: p.up / 2 }; };
 type Kid = { id: string; went: Map<string, number> };
 type In = { subs: Hist[]; went: Map<string, number>; kids: Kid[]; holds: { s: string; e: string }[]; closed: Set<string>; weeks: string[]; now: string; keep: number; /** classes a week on EFC's enrolments, for a family none of whose packages can be read; 0: not known */ enrol?: number };
 
@@ -41,7 +43,7 @@ const group = (L: (Lot & { kid: string })[]) => { const o: Record<string, Lot[]>
 /** One family. weeks: Mondays of the finished weeks that have been read in full, oldest first; now: this week's Monday. went: the whole family's
  *  classes; kids: the ones enrolled now, who the make-up classes go to. */
 export function creditsOf(x: In): Credits {
-  const subs = x.subs.filter((a, i) => !a.i || x.subs.findIndex((b) => b.i === a.i) === i).map((a) => ({ ...a, p: perWeek(plain(a.d), a.a) })).filter((a) => !a.p.skip);
+  const subs = x.subs.filter((a, i) => !a.i || x.subs.findIndex((b) => b.i === a.i) === i).map((a) => ({ ...a, p: classes(a.d, a.a) })).filter((a) => !a.p.skip);
   const lots: (Lot & { kid: string })[] = [], missed: Record<string, number> = {}, weeks: Week[] = [], usedBy: Credits["usedBy"] = {};
   const sum = (L: typeof subs) => L.reduce((t, a) => t + a.p.base + a.p.up, 0);
   for (const w of [...x.weeks.filter((d) => d < x.now), x.now]) {

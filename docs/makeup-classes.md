@@ -4,6 +4,7 @@ Code: `_shared/makeup.ts` (the rule is explained at the top), migration 0219, sh
 - Missed classes are counted for the family, because many memberships sit on a brother, sister or parent. Each one goes to the child who was furthest short that week.
 - OPW, "once p/w" and "1 per week" are one class a week; a misspelt Kickstarter is two (`plain` in makeup.ts, for this count only).
 - A package it still can't read uses the classes a week on the family's EFC enrolments, when every programme has a number (`ama_os.makeup_enrol`, read daily). `makeup_list` shows the package (`paid`) next to the enrolments (`enrolled`).
+- Black Belt Club, Masters Club and Black Sash Club are one class a week each, as on EFC's enrolments (Tate, 30 Dec 2026). The hub's own count, used on other screens, says two.
 - They last 12 months (`makeup_months`), to the end of that week. Holds, unlimited, closed weeks and weeks a membership changed add nothing.
 - A week is closed with two or more days on the Closed dates list, or when a school had nobody on two or more days it usually has classes.
 - Counted from `makeup_from` (29 Dec 2025). AMA OS reads EFC's registers back to that day, newest first (about half a day), and keeps them 800 days. Nothing goes to EFC until they're all in.
