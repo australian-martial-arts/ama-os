@@ -74,7 +74,8 @@ export async function picksFor(students: (Ask["students"][0] & { slot2?: string 
   const picks: Pick2[] = [], lists = new Map<string, Awaited<ReturnType<typeof free>>>(), no = (error: string, x: Row = {}) => ({ no: { ok: false, ...x, error } });
   for (const st of students) {
     const cal = cals.find((c) => c.id === st.calendarId); if (!cal) return no("That class isn't open for trials just now. Please choose another.", { gone: true });
-    const g = agesFor(cal.cls); if (g.adult) st.age = ""; else if (!g.ages.includes(st.age)) return no("Please choose " + st.first + "'s age.");
+    const g = agesFor(cal.cls); if (!st.dob && !g.adult) return no("Please add " + st.first + "'s date of birth."); if (st.dob && !(g.adult ? st.age === "18 or over" : g.ages.includes(st.age))) return no(cal.cls + " doesn't suit " + st.first + "'s date of birth. Please choose another class.");
+    if (/women/i.test(cal.cls) && st.gender !== "Female") return no("This class is for women. Please choose another class for " + st.first + ".");
     if (!lists.has(cal.id)) lists.set(cal.id, await free(cal, true));
     const l = lists.get(cal.id)!, all = l.days.flatMap((d) => d.slots), slots: Pick2["slots"] = [];
     for (const want of [st.slot, st.slot2].filter(Boolean) as string[]) { const t = new Date(want).getTime(), hit = all.find((x) => new Date(x.iso).getTime() === t);
@@ -111,7 +112,7 @@ export async function wtBook(b: Row, ip: string): Promise<Row> {
     r = await trialBook({ name: WHO }, {
       first: s(c?.firstName) || a.first, last: s(c?.firstName) ? s(c?.lastName) : a.last, email: s(c?.email) || a.email, phone: a.mobile, source: s(c?.source) || SOURCE,
       whyCat: (await whyOptions()).includes(a.why) ? a.why : "",
-      students: a.students.map((x, i) => ({ name: x.first + " " + x.last, dob: "", calendarId: picks[i].slot.cal, slot: picks[i].slot.iso })),
+      students: a.students.map((x, i) => ({ name: x.first + " " + x.last, dob: x.dob, calendarId: picks[i].slot.cal, slot: picks[i].slot.iso })),
       ff: { know: knowLine(a, typedAs), heard: a.heard || (from ? "Friend or family" : ""), ref: a.friend ?? "" },
     }, () => Promise.resolve()) as Row;
   } catch (e) { r = { ok: false, error: String((e as Error)?.message ?? e) }; }

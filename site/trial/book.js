@@ -26,7 +26,7 @@
   const img = n => `/trial/img/${n}.webp`;
   const MAIN = [['Mini Dragons', /^mini dragons/i], ['Little Dragons', /^little dragons/i], ['Dragons', /^dragons/i], ['Ninjas', /^ninjas/i], ['Teens', /^teens/i], ['Adults', /^adults/i]];
 
-  const KEY = PASS ? 'ama-pass' : 'ama-trial', kid = () => ({ first: '', last: '', age: '', medical: '', size: '' }), blank = () => ({ step: 1, school: '', cls: '', day: '', slot: '', slot2: '', later: false, groups: [], kids: [kid()], me: true, v: {} });
+  const KEY = PASS ? 'ama-pass' : 'ama-trial', kid = () => ({ first: '', last: '', d: '', m: '', y: '', g: '', medical: '', size: '' }), blank = () => ({ step: 1, school: '', cls: '', day: '', slot: '', slot2: '', later: false, groups: [], kids: [kid()], me: true, v: {} });
   let T = blank(); try { T = Object.assign(T, JSON.parse(sessionStorage.getItem(KEY) || '{}')); } catch { /* start fresh */ }
   const save = () => { try { sessionStorage.setItem(KEY, JSON.stringify(T)); } catch { /* private window */ } };
   const clear = () => { T.day = T.slot = T.slot2 = month = ''; T.later = false; };
@@ -45,7 +45,15 @@
   let month = '', gone = '';
   const names = l => l.length > 1 ? l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1] : l[0];
   // every age, so a brother or sister outside this class's ages is shown the classes that suit them
-  const AGES = ['18 to 23 months', ...Array.from({ length: 16 }, (_, i) => String(i + 2)), '18 or over'], suits = (c, a) => c.adult ? a === '18 or over' : c.ages.includes(a);
+  // only a date of birth is asked for; the age on the day of the class is worked out from it, the same way as the server (webtrialck.ts)
+  const dob = k => { const y = String(k.y || '').trim(), z = x => String(x || '').trim().padStart(2, '0'), d = `${y}-${z(k.m)}-${z(k.d)}`, t = /^(19[2-9]\d|20\d\d)-\d\d-\d\d$/.test(d) ? new Date(d + 'T00:00:00Z') : null; return t && !isNaN(t) && t.toISOString().slice(0, 10) === d && t < new Date() ? d : ''; };
+  const ageOf = k => { const b = dob(k); if (!b) return ''; const [Y, M, D] = dOf(T.slot || new Date()).split('-').map(Number), [y, m, d] = b.split('-').map(Number), n = (Y - y) * 12 + M - m - (D < d ? 1 : 0); return n < 18 ? 'under 18 months' : n < 24 ? '18 to 23 months' : n >= 216 ? '18 or over' : String(Math.floor(n / 12)); };
+  const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const dobF = (i, l = 'Date of birth') => { const k = T.kids[i], n = (id, w, x, max, ph) => `<label class="f">${w}<input id="${id}${i}" data-k="${x}" data-i="${i}" inputmode="numeric" maxlength="${max}" placeholder="${ph}" value="${esc(k[x] || '')}" autocomplete="off"></label>`;
+    return `<fieldset class="dob"><legend>${l}</legend><div class="dmy">${n('dd', 'Day', 'd', 2, 'DD')}<label class="f">Month<select id="dm${i}" data-k="m" data-i="${i}"><option value="">Month</option>${MON.map((x, j) => `<option value="${j + 1}" ${+k.m === j + 1 ? 'selected' : ''}>${x}</option>`).join('')}</select></label>${n('dy', 'Year', 'y', 4, 'YYYY')}</div></fieldset>`; };
+  const GEN = ['Female', 'Male', 'Another gender'], women = c => /women/i.test(c.name), okG = (c, k) => !women(c) || k.g === 'Female', // the women's class is only ever shown to someone who has put female
+    genF = (i, need, hint) => `<label class="f">Gender${need ? '' : ' <em>(optional)</em>'}<select id="kg${i}" data-k="g" data-i="${i}"><option value="">Choose…</option>${GEN.map(x => `<option ${T.kids[i].g === x ? 'selected' : ''}>${x}</option>`).join('')}</select>${hint || ''}</label>`,
+    suits = (c, a) => c.adult ? a === '18 or over' : c.ages.includes(a);
   const sorted = l => [...l].sort((a, b) => (kind(a).main || 9) - (kind(b).main || 9) || a.name.localeCompare(b.name));
   const nearTip = () => { const n = near(); return n ? `<p class="tip nr">${esc(n.text)}</p>` : ''; };
 
@@ -62,10 +70,7 @@
   const V = {
     1: () => `${PASS ? `<h1 tabindex="-1">Two classes and a free AMA t-shirt</h1><p class="lead">New to AMA? It's ${money(I.cents)} a person. Which school suits you best?</p>` : '<h1 tabindex="-1">Book a free trial class</h1><p class="lead">Which school suits you best?</p>'}
       <div class="rows">${I.schools.map(x => `<button type="button" class="row" data-school="${esc(x.name)}" aria-pressed="${T.school === x.name}"><span><b>${esc(x.name)}</b><small>${esc(x.address)}</small></span>${RIGHT}</button>`).join('')}</div>${!PASS && I.pass ? '<p class="tip">Want more than one class? <a class="lk" href="/class-pass/">Get two classes and a free AMA t-shirt</a></p>' : ''}`,
-    2: () => { const age = T.groups.length || T.f ? T.kids[0].age : '', l = school().classes.filter(c => !age || suits(c, age)), main = l.filter(c => kind(c).main).sort((a, b) => kind(a).main - kind(b).main), more = l.filter(c => !kind(c).main).sort((a, b) => a.name.localeCompare(b.name)), none = MAIN.filter(m => !l.some(c => m[1].test(c.name)) && m[0] !== 'Mini Dragons').map(m => m[0]);
-      return `${back(1)}<h1 tabindex="-1">Choose a class</h1><p class="lead">${T.groups.length ? 'For the next student, at ' : 'At '}AMA ${esc(T.school)}. Beginners are welcome.</p>${T.groups.length || T.f ? `<label class="f ag">How old are they?<select id="nage"><option value="">Any age</option>${AGES.map(a => `<option value="${esc(a)}" ${age === a ? 'selected' : ''}>${esc(ageL(a))}</option>`).join('')}</select></label>` : ''}${l.length ? '' : noClass(age)}${rowsOf(main)}
-      ${none.length && !age ? `<p class="tip">${esc(T.school)} doesn't run ${esc(none.join(' or '))} classes. <button type="button" class="lk" data-back="1">Choose another school</button></p>` : ''}
-      ${more.length ? `<h2 class="h3">Other styles</h2>${rowsOf(more)}` : ''}`; },
+    2: () => `${back(1)}<h1 tabindex="-1">Choose a class</h1><p class="lead">${T.groups.length ? 'For the next student, at ' : 'At '}AMA ${esc(T.school)}. Beginners are welcome.</p>${T.groups.length || T.f ? `<div class="ag">${dobF(0, 'Their date of birth')}${genF(0)}</div>` : school().classes.some(women) ? `<div class="ag">${genF(0, 0, '<span class="hint">So we can show the classes that suit.</span>')}</div>` : ''}<div id="cl">${classes()}</div>`,
     3: () => { const t = times[T.cls], c = cls(); let in3;
       if (!t) in3 = '<p class="load" role="status">Finding free times…</p>';
       else if (t.error) in3 = `<p class="note" role="alert">${esc(t.error)}</p><button type="button" class="ghost" data-again="1">Try again</button>`;
@@ -90,18 +95,22 @@
     return `<h2>${dayS(T.day)}</h2><div class="tms pop">${l.map(x => `<button type="button" class="tm" data-slot="${esc(x)}" aria-pressed="${T.slot === x}" ${PASS && T.slot === x ? 'disabled' : ''}>${time(x)}</button>`).join('')}</div>`;
   }
   const opts = (l, v, none) => [['', none], ...l.map(x => [x, x])].map(([a, b]) => `<option value="${esc(a)}" ${v === a ? 'selected' : ''}>${esc(b)}</option>`).join('');
-  const ageL = x => /^\d+$/.test(x) ? x + ' years' : x;
   const noClass = a => `<p class="note">AMA ${esc(T.school)} doesn't have a trial class for ${/^\d+$/.test(a) ? esc(a) + ' year olds' : 'this age'}. Try another school, or call us on <a href="tel:+61295691943">02 9569 1943</a>.</p>`;
   // under a child's age: nothing when it suits this class, or else the classes that do
-  function suggest(i) { const c = cls(), k = T.kids[i], a = k.age; if (c.adult || !a || c.ages.includes(a)) return '';
-    const l = sorted(school().classes.filter(x => suits(x, a))); if (!l.length) return noClass(a);
+  function suggest(i) { const c = cls(), k = T.kids[i], a = ageOf(k); if (c.adult || !a || c.ages.includes(a)) return '';
+    const l = sorted(school().classes.filter(x => okG(x, k) && suits(x, a))); if (!l.length) return noClass(a);
     return `<div class="sg" data-for="${i}"><p>${esc(nice(c.name))} is for ${esc(who(c) || c.ages[0] + ' and over')}. Choose a class for ${esc(k.first.trim() || 'this student')}:</p>${rowsOf(l.slice(0, 3), 1)}${l.length > 3 ? `<details><summary>More classes for this age</summary>${rowsOf(l.slice(3), 1)}</details>` : ''}</div>`; }
+  function classes() { const age = T.groups.length || T.f ? ageOf(T.kids[0]) : '', l = school().classes.filter(c => okG(c, T.kids[0]) && (!age || suits(c, age))), main = l.filter(c => kind(c).main).sort((a, b) => kind(a).main - kind(b).main), more = l.filter(c => !kind(c).main).sort((a, b) => a.name.localeCompare(b.name)), none = MAIN.filter(m => !l.some(c => m[1].test(c.name)) && m[0] !== 'Mini Dragons').map(m => m[0]);
+      return `${l.length ? '' : noClass(age)}${rowsOf(main)}
+      ${none.length && !age ? `<p class="tip">${esc(T.school)} doesn't run ${esc(none.join(' or '))} classes. <button type="button" class="lk" data-back="1">Choose another school</button></p>` : ''}
+      ${more.length ? `<h2 class="h3">Other styles</h2>${rowsOf(more)}` : ''}`; }
   function details() {
     const c = cls(), v = T.v, n = T.kids.length, mine = c.adult && T.me && !T.groups.some(g => g.me), left = 4 - T.groups.reduce((a, g) => a + g.kids.length, 0);
     const f = (id, l, type, attr) => `<label class="f">${l}<input id="${id}" name="${id}" type="${type}" value="${esc(v[id] || '')}" ${attr}></label>`;
     const size = i => PASS ? `<label class="f">T-shirt size<select id="kz${i}" data-k="size" data-i="${i}">${opts(I.sizes, T.kids[i].size, 'Choose…')}</select></label>` : '';
-    const kids = T.kids.map((k, i) => i === 0 && mine ? size(0) : `<div class="kid">${n > 1 ? `<h3>Student ${i + 1}</h3>` : ''}<div class="two"><label class="f">Student's first name<input id="kf${i}" data-k="first" data-i="${i}" maxlength="40" value="${esc(k.first)}" autocomplete="off"></label><label class="f">Student's last name<input id="kl${i}" data-k="last" data-i="${i}" maxlength="40" value="${esc(k.last)}" autocomplete="off"></label></div>
-      ${c.adult ? '' : `<label class="f">Age<select id="ka${i}" data-k="age" data-i="${i}"><option value="">Choose…</option>${AGES.map(a => `<option value="${esc(a)}" ${k.age === a ? 'selected' : ''}>${esc(ageL(a))}</option>`).join('')}</select></label><div id="sg${i}" aria-live="polite">${suggest(i)}</div>`}
+    const kids = T.kids.map((k, i) => i === 0 && mine ? genF(0, women(c)) + size(0) : `<div class="kid">${n > 1 ? `<h3>Student ${i + 1}</h3>` : ''}<div class="two"><label class="f">Student's first name<input id="kf${i}" data-k="first" data-i="${i}" maxlength="40" value="${esc(k.first)}" autocomplete="off"></label><label class="f">Student's last name<input id="kl${i}" data-k="last" data-i="${i}" maxlength="40" value="${esc(k.last)}" autocomplete="off"></label></div>
+      ${c.adult ? '' : `${dobF(i)}<div id="sg${i}" aria-live="polite">${suggest(i)}</div>`}
+      ${genF(i, women(c))}
       ${size(i)}
       <label class="f">Anything the instructor should know? <em>(optional)</em><input id="km${i}" data-k="medical" data-i="${i}" maxlength="100" value="${esc(k.medical)}" placeholder="Allergies, injuries, a bit shy" autocomplete="off"></label></div>`).join('');
     return `${back(3)}<h1 tabindex="-1">Your details</h1><p class="lead">${esc(nice(c.name))} at AMA ${esc(T.school)}, ${both(T)}</p>${T.f && T.f.slot && T.f.slot === T.slot && T.f.cls === T.cls ? `<div class="grp inv"><span><b>${esc(T.f.first)} invited you</b><small>${PASS ? 'You have the same classes and times.' : 'You have the same class and time.'} Just add your details.</small></span><button type="button" class="lk" data-back="3">Change</button></div>` : ''}${BACK ? '<p class="note" role="status">No payment was taken. Your booking is still here if you want to finish it.</p>' : ''}
@@ -161,7 +170,7 @@
     if (d.back) go(+d.back);
     else if (d.school) { if (T.school !== d.school) { T.school = d.school; T.cls = ''; clear(); const c = byLink(); if (c) { T.cls = c.id; go(3); return; } } go(2); }
     else if (d.cls && b.closest('[data-for]')) move(+b.closest('[data-for]').dataset.for, d.cls);
-    else if (d.cls) { if (T.cls !== d.cls) { T.cls = d.cls; clear(); const a = cls().ages; T.kids.forEach(k => { if (!a.includes(k.age)) k.age = ''; }); } go(3); }
+    else if (d.cls) { if (T.cls !== d.cls) { T.cls = d.cls; clear(); } go(3); }
     else if (d.again) { load(T.cls); draw(true); }
     else if (d.m) { month = addM(month, +d.m); $('cal').innerHTML = cal(); const x = $(b.id); (x.disabled ? $(b.id === 'mP' ? 'mN' : 'mP') : x).focus(); }
     else if (d.day) { if (!PASS && T.day !== d.day) T.slot = ''; T.day = d.day; $('cal').innerHTML = cal(); $('slots').innerHTML = slots(); $('d-' + d.day).focus({ preventScroll: true }); side(); save(); const r = $('slots').getBoundingClientRect(); if (r.bottom > innerHeight) $('slots').scrollIntoView({ block: 'end', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); }
@@ -174,15 +183,14 @@
     else if (d.more) { if (!check(false)) return; T.groups.push(here()); T.kids = [kid()]; T.me = false; T.cls = ''; clear(); go(2); } });
   // one child goes to another class; anyone else keeps this one, class and time
   function move(i, id) { const k = T.kids[i], rest = T.kids.filter((_, n) => n !== i); if (rest.length) { if (!check(false, i)) return; T.kids = rest; T.groups.push(here()); }
-    T.kids = [k]; T.me = false; T.cls = id; if (cls().adult) k.age = ''; clear(); gone = ''; fixDay(); go(3); }
-  const here = () => { const c = cls(), me = c.adult && T.me && !T.groups.some(g => g.me); return { school: T.school, cls: c.id, name: c.name, day: T.day, slot: T.slot, slot2: T.slot2, me, kids: T.kids.map((k, i) => i === 0 && me ? { ...kid(), first: T.v.first, last: T.v.last, size: k.size } : { ...k }) }; };
+    T.kids = [k]; T.me = false; T.cls = id; clear(); gone = ''; fixDay(); go(3); }
+  const here = () => { const c = cls(), me = c.adult && T.me && !T.groups.some(g => g.me); return { school: T.school, cls: c.id, name: c.name, day: T.day, slot: T.slot, slot2: T.slot2, me, kids: T.kids.map((k, i) => i === 0 && me ? { ...kid(), first: T.v.first, last: T.v.last, g: k.g, size: k.size } : { ...k }) }; };
   view.addEventListener('input', e => { const x = e.target, d = x.dataset;
-    if (d.k) { T.kids[d.i][d.k] = x.value; if (d.k === 'age') $('sg' + d.i).innerHTML = suggest(+d.i); }
-    else if (x.id === 'nage') { T.kids[0].age = x.value; draw(); $('nage').focus({ preventScroll: true }); }
+    if (d.k) { T.kids[d.i][d.k] = x.value; if (/^[dmyg]$/.test(d.k)) { if ($('sg' + d.i)) $('sg' + d.i).innerHTML = suggest(+d.i); else if ($('cl')) $('cl').innerHTML = classes(); } }
     else if (x.name === 'count') { while (T.kids.length < +x.value) T.kids.push(kid()); T.kids.length = +x.value; const y = scrollY; draw(); scrollTo(0, y); view.querySelector('[name=count]:checked').focus({ preventScroll: true }); }
     else if (x.id === 'me') { T.me = x.checked; const y = scrollY; draw(); scrollTo(0, y); $('me').focus({ preventScroll: true }); }
     else if (x.name && x.name !== 'website') T.v[x.name] = x.value;
-    const er = x.closest('label')?.querySelector('.er'); if (er) { er.remove(); x.removeAttribute('aria-invalid'); } save(); });
+    const bx = x.closest('.dob') || x.closest('label'), er = bx?.querySelector('.er'); if (er) { er.remove(); bx.querySelectorAll('[aria-invalid]').forEach(z => z.removeAttribute('aria-invalid')); } save(); });
 
   // the same rules as the server (webtrialck.ts)
   const NAME = /^[\p{L}\p{M}][\p{L}\p{M}'’ -]*$/u, MOB = x => /^(0{0,2}61)?0?4\d{8}$/.test(x.replace(/\D/g, ''));
@@ -190,15 +198,16 @@
     const bad = [], c = cls(), v = T.v, me = c.adult && T.me && !T.groups.some(g => g.me), no = (id, w) => bad.push([$(id), w]), nm = (id, x, w) => { x = (x || '').trim(); if (!x) no(id, w); else if (!NAME.test(x)) no(id, 'Please use letters only.'); };
     if (all || me) { nm('first', v.first, 'Please add your first name.'); nm('last', v.last, 'Please add your last name.'); }
     if (all) { if (!MOB(v.mobile || '')) no('mobile', 'Please add a mobile that starts with 04.'); if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test((v.email || '').trim())) no('email', 'Please add your email address.'); }
-    T.kids.forEach((k, i) => { if (i === skip) return; if (i === 0 && me) { if (PASS && !k.size) no('kz0', 'Please choose a t-shirt size.'); return; } nm('kf' + i, k.first, "Please add the student's first name."); nm('kl' + i, k.last, "Please add the student's last name."); if (!c.adult && !k.age) no('ka' + i, 'Please choose their age.'); else if (!c.adult && !c.ages.includes(k.age)) no('ka' + i, 'Please choose a class for this age.'); if (PASS && !k.size) no('kz' + i, 'Please choose a t-shirt size.'); });
+    T.kids.forEach((k, i) => { if (i === skip) return; if (!okG(c, k)) no('kg' + i, k.g ? `${esc(nice(c.name))} is for women. Please go back and choose another class.` : 'Please choose a gender. This class is for women.'); if (i === 0 && me) { if (PASS && !k.size) no('kz0', 'Please choose a t-shirt size.'); return; } nm('kf' + i, k.first, "Please add the student's first name."); nm('kl' + i, k.last, "Please add the student's last name."); if (!c.adult && !dob(k)) no((k.d ? k.m ? 'dy' : 'dm' : 'dd') + i, k.d && k.m && k.y ? 'Please check their date of birth.' : 'Please add their date of birth.'); else if (!c.adult && !c.ages.includes(ageOf(k))) no('dd' + i, 'Please choose a class that suits this date of birth.'); if (PASS && !k.size) no('kz' + i, 'Please choose a t-shirt size.'); });
     if (all && !$('consent').checked) no('consent', 'Please tick this box to book.');
-    bad.forEach(([x, w], i) => { x.setAttribute('aria-invalid', 'true'); x.closest('label').insertAdjacentHTML('beforeend', `<span class="er" id="er${i}">${w}</span>`); x.setAttribute('aria-describedby', 'er' + i); });
+    bad.sort((a, b) => a[0].compareDocumentPosition(b[0]) & 4 ? -1 : 1);
+    bad.forEach(([x, w], i) => { x.setAttribute('aria-invalid', 'true'); (x.closest('.dob') || x.closest('label')).insertAdjacentHTML('beforeend', `<span class="er" id="er${i}">${w}</span>`); x.setAttribute('aria-describedby', 'er' + i); });
     if (bad.length) { bad[0][0].focus({ preventScroll: true }); bad[0][0].closest('label').scrollIntoView({ block: 'center' }); } return !bad.length; }
 
   let sending = false;
   view.addEventListener('submit', async e => { e.preventDefault(); if (sending || !check(true)) return;
     const f = e.target, btn = f.querySelector('.big'), msg = $('msg'), v = T.v, groups = [...T.groups, here()];
-    const body = { first: v.first, last: v.last, mobile: v.mobile, email: v.email, why: v.why || '', heard: v.heard || '', website: f.website.value, consent: true, utm, ...(T.f ? { friend: T.f.code } : {}), students: groups.flatMap(g => g.kids.map(k => ({ first: k.first, last: k.last, age: k.age, medical: k.medical, calendarId: g.cls, slot: g.slot, ...(PASS ? { slot2: g.slot2 || '', size: k.size } : {}) }))) };
+    const body = { first: v.first, last: v.last, mobile: v.mobile, email: v.email, why: v.why || '', heard: v.heard || '', website: f.website.value, consent: true, utm, ...(T.f ? { friend: T.f.code } : {}), students: groups.flatMap(g => g.kids.map(k => ({ first: k.first, last: k.last, dob: dob(k), gender: k.g || '', medical: k.medical, calendarId: g.cls, slot: g.slot, ...(PASS ? { slot2: g.slot2 || '', size: k.size } : {}) }))) };
     const sig = JSON.stringify(body); if (T.sig !== sig) { T.sig = sig; T.key = newId(); save(); } body.key = T.key; // the same booking sent twice is only booked once
     sending = true; btn.disabled = true; btn.textContent = PASS ? 'Opening the payment page…' : 'Booking…'; msg.textContent = ''; let r;
     try { r = await api({ act: PASS ? 'passbook' : 'book', ...body }); } catch { r = { ok: false, error: "We couldn't reach our booking system. Please check your internet and try again. You won't be " + (PASS ? 'charged' : 'booked') + ' twice.' }; }
