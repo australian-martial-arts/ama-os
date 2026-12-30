@@ -22,11 +22,11 @@ const sheetDay = (v: unknown) => { const d = cut(v); return d ? d + "T00:00:00" 
 const tidy = (r: Row) => Object.fromEntries(Object.entries(r).filter(([, v]) => v !== "" && v !== null && v !== undefined));
 
 // ---------------- EFC day registers ----------------
-const KEEP = 120, NEED = 42, SCAN_BACK = 85; // 85: Enrolled vs attending looks back 12 weeks (efcuse.ts); the newest days are always read first
+const KEEP = 120, NEED = 42, SCAN_BACK = 85, STORE = 800; // 85: Enrolled vs attending looks back 12 weeks (efcuse.ts); the newest days are always read first
 /** Which school days to read next: today hourly, the last 3 days once a night (late sign-ins), older days once. Newest first. */
-export function scanDue(today: string, have: { school: string; ymd: string; at: string }[], now = Date.now()) {
+export function scanDue(today: string, have: { school: string; ymd: string; at: string }[], now = Date.now(), back = SCAN_BACK) {
   const H = new Map(have.map((x) => [x.school + "|" + x.ymd, new Date(x.at).getTime()])), out: { school: string; ymd: string }[] = [];
-  for (let d = 0; d <= SCAN_BACK; d++) for (const school of SCHOOLS) {
+  for (let d = 0; d <= back; d++) for (const school of SCHOOLS) {
     const ymd = shift(today, -d), at = H.get(school + "|" + ymd), age = at ? now - at : Infinity;
     if (age > (d === 0 ? 36e5 : d <= 3 ? 20 * 36e5 : Infinity) || at === undefined) out.push({ school, ymd });
   }
@@ -232,9 +232,10 @@ export async function feedTick() {
   const claim = await sql`insert into ama_os.cache (key, data, at) values ('feed_tick', '{}', now()) on conflict (key) do update set at = now() where ama_os.cache.at < now() - interval '8 minutes' returning key`;
   if (!claim.length) return { ok: true, busy: true };
   const t0 = Date.now(), today = ymdNow(), errs: string[] = []; let days = 0, present = 0;
-  const have = (await sql`select school, ymd::text as ymd, at from ama_os.efc_class_scans`) as unknown as { school: string; ymd: string; at: string }[], due = scanDue(today, have);
+  const have = (await sql`select school, ymd::text as ymd, at from ama_os.efc_class_scans`) as unknown as { school: string; ymd: string; at: string }[], from = s((await sql`select value from ama_os.settings where key = 'makeup_from'`.catch(() => []))[0]?.value), // 30 Dec 2026: make-up classes count from this day, so its registers are read too (newest first)
+    due = scanDue(today, have, Date.now(), cut(from) ? Math.min(STORE - 10, Math.max(SCAN_BACK, gap(today, from))) : SCAN_BACK);
   for (let i = 0; i < Math.min(due.length, 20) && Date.now() - t0 < 45000; i += 4) await Promise.all(due.slice(i, i + 4).map(async (x) => { try { present += await scanDay(x.school, x.ymd); days++; } catch (e) { errs.push(s((e as Error).message ?? e).slice(0, 100)); } }));
-  await sql`delete from ama_os.efc_classes where ymd < ${shift(today, -KEEP)}`; await sql`delete from ama_os.efc_class_scans where ymd < ${shift(today, -KEEP)}`;
+  await sql`delete from ama_os.efc_classes where ymd < ${shift(today, -STORE)}`; await sql`delete from ama_os.efc_class_scans where ymd < ${shift(today, -STORE)}`; // kept over two years: a make-up class lasts 12 months
   const ms = (await sql`select r->>'Member ID' as id, r->>'School' as school, r->>'Mobile' as mobile from ama_os.cache c, jsonb_array_elements(c.data->'rows') r where c.key like 'efc_school_%'`) as unknown as { id: string; school: string; mobile: string }[];
   const subs = Date.now() - t0 < 60000 ? await subsTick(ms, 16) : null, res = { ok: true, today, days, daysLeft: due.length - days, present, subs, errs: errs.slice(0, 6), ms: Date.now() - t0 };
   await sql`update ama_os.cache set data = ${sql.json(res as never)} where key = 'feed_tick'`;

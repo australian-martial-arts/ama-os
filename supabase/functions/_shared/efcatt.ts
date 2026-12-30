@@ -83,6 +83,8 @@ export async function efcAtt(me: { name: string }, b: Row, tab: Tab): Promise<Ro
         } else res = "EFC refused (" + (bk.code || "") + " " + s(bk.body?.detail || bk.body?.title || bk.text).slice(0, 160) + ")";
       } catch (e) { res = bid ? "Booked, but marking present failed (" + String((e as Error).message ?? e).slice(0, 80) + ")" : "Not added (" + String((e as Error).message ?? e).slice(0, 80) + ")"; }
       out.push({ id: sid, name: ci.name || "", ok: /^Added/.test(res), result: res });
+      // 30 Dec 2026: a day older than 3 days isn't read from EFC again, so the class goes into AMA OS's copy here (make-up classes, usual classes)
+      if (/^Added/.test(res)) await sql`insert into ama_os.efc_classes (school, ymd, session_id, member_id, name, start) values (${school}, ${ymd}, ${sid}, ${mid}, ${s(ci.name)}, ${/^\d{2}:\d{2}/.exec(s(ci.time))?.[0] ?? ""}) on conflict do nothing`.catch((e) => console.log("efcatt copy: " + e));
       await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values ('Attendance added', ${bid || "-"}, 'Booking ID', 'add',
         ${sql.json({ "Added at": { $date: new Date().toISOString() }, "Added by": who, "School": school, "Student": s(b.student), "Member ID": mid, "Class": ci.name || "", "Class date": { $day: ymd }, "Class time": ci.time || "", "Session ID": sid, "Reason": reason, "Result": res } as never)}, ${who})`.catch((e) => console.log("efcatt log: " + e));
     }
