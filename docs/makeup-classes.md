@@ -1,10 +1,12 @@
 # Make-up classes (30 Dec 2026)
 Code: `_shared/makeup.ts` (the rule is explained at the top), migration 0219, shown on the new family page (`site/fampage.js`, Mark and Tate first).
 - A finished week (Monday to Sunday, counted from Wednesday) adds the classes the family's memberships pay for, less the classes they went to. Going to more in a later week uses them, oldest first.
-- Missed classes are counted for the family, because many memberships sit on a brother, sister or parent. Each one goes to the child who was furthest short that week.
-- OPW, "once p/w" and "1 per week" are one class a week; a misspelt Kickstarter is two (`plain` in makeup.ts, for this count only).
-- A package it still can't read uses the classes a week on the family's EFC enrolments, when every programme has a number (`ama_os.makeup_enrol`, read daily). `makeup_list` shows the package (`paid`) next to the enrolments (`enrolled`).
-- Black Belt Club, Masters Club and Black Sash Club are one class a week each, as on EFC's enrolments (Tate, 30 Dec 2026). The hub's own count, used on other screens, says two.
+- Classes a week are what EFC's enrolments say for each student, all their programmes together, and each student is counted on their own (Tate, 30 Dec 2026). Read daily into `ama_os.makeup_enrol`.
+- The package's name is used instead when a programme has no number in EFC, and for weeks on an earlier package (EFC only has today's enrolment). Then the family is counted together, and each missed class goes to the child who was furthest short.
+- Unlimited packages, and students with no current membership in EFC, aren't counted whatever the enrolment says.
+- Names: OPW, "once p/w" and "1 per week" are one class a week; a misspelt Kickstarter is two (`plain` in makeup.ts, for this count only).
+- `makeup_list` has the family's package (`named`) next to each student's enrolment (`enrolled`), and which was used (`by`).
+- Names: Black Belt Club, Masters Club and Black Sash Club are one class a week each, as on EFC's enrolments (Tate, 30 Dec 2026). The hub's own count, used on other screens, says two.
 - They last 12 months (`makeup_months`), to the end of that week. Holds, unlimited, closed weeks and weeks a membership changed add nothing.
 - A week is closed with two or more days on the Closed dates list, or when a school had nobody on two or more days it usually has classes.
 - Counted from `makeup_from` (29 Dec 2025). AMA OS reads EFC's registers back to that day, newest first (about half a day), and keeps them 800 days. Nothing goes to EFC until they're all in.
