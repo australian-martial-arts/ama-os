@@ -84,6 +84,7 @@ Deno.test({ name: "from the database: each child's number, and EFC's credits add
     if (mode === "refuse") return J({ code: "insufficientRole" }, 403); if (!keys.has(key)) { keys.add(key); bal[id] += n; } if (mode === "lost") return Promise.reject(new Error("timed out")); return J(prog(bal[id])); }) as typeof fetch;
   const tick = async () => { await db`update ama_os.cache set at = now() - interval '1 hour' where key = 'makeup_run'`; await db`update ama_os.makeup_efc set checked_at = checked_at - interval '13 hours'`; return await M.makeupTick(); };
   try {
+    const rd = await M.readTick() as Any; assertEquals([rd.days, rd.left, rd.enrol, posts.length], [0, 0, 3, 0]); assertEquals(await M.readTick(), { ok: true, busy: true });
     const t0 = await M.makeupTick(); assertEquals([t0.tally, t0.off, posts.length], [true, true, 0]); assertEquals(await M.makeupTick(), { ok: true, off: true }); assertEquals((await M.setMakeup({ months: 99 }, "Tate")).ok, false);
     const list = (await db`select data from ama_os.cache where key = 'makeup_list'`)[0].data; assertEquals(list.rows.map((r: Any) => [r.id, r.n, r.state]), [["k1", 0, "ok"], ["k2", 2, "ok"], ["k3", 1, "ok"]]); assertEquals(list.ready, true); assertEquals([list.rows[0].enrol, list.rows[0].pack, list.rows[0].named, list.rows[0].enrolled, list.rows[0].by], [[{ name: "Taekwondo", n: 2 }], ["2 x Kickstarter"], 4, 2, "efc"]);
     await db`delete from ama_os.efc_class_scans where school = 'Concord' and ymd = ${back(4)}`; assertStringIncludes(String((await M.familyEfc(F1, true, "Tate")).error), "Still reading"); await db`insert into ama_os.efc_class_scans (school, ymd, present) values ('Concord', ${back(4)}, 5)`; // never from part of the year
@@ -102,5 +103,7 @@ Deno.test({ name: "from the database: each child's number, and EFC's credits add
     await db`insert into ama_os.efc_classes (school, ymd, session_id, member_id) select 'Marrickville', ${now}::date - 7 * w, 'z' || w || '-' || g, 'k3' from generate_series(1, 60) w, generate_series(1, 2) g where ${now}::date - 7 * w <> ${old}::date and w > 4`; await db`update ama_os.efc_subs set hist = ${db.json([{ ...hist("Kickstarter")[0], s: "2024-01-01", m: "k3" }])} where member_id = 'k3'`;
     await db`update ama_os.makeup_efc set added_at = ${shift(sun, -10)}::date where member_id = 'k3'`; await db`insert into ama_os.efc_classes (school, ymd, session_id, member_id) values ('Marrickville', ${old}, 'half', 'k3')`;
     await tick(); await tick(); assertEquals(notes, ["k3: " + M.expiredText(old, 1)]); assertEquals(bal.k3, 1); // the newer one stays
+    // older registers: read back to the start day, newest first, and stopped when EFC refuses
+    await db`delete from ama_os.efc_class_scans where ymd = ${shift(ymd(), -100)}`; await db`update ama_os.cache set at = now() - interval '1 hour' where key = 'makeup_read'`; const r2 = await M.readTick() as Any; assertEquals([r2.days, r2.errs.length >= 3, r2.enrol], [0, true, 0]);
   } finally { globalThis.fetch = real; }
 } });

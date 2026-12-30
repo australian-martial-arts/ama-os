@@ -227,6 +227,13 @@ export async function buildFeeds(only?: string) {
   return out;
 }
 
+/** 30 Dec 2026: the older registers the make-up count needs (before the newest 85 days, which feedTick keeps), n a run. Stops when EFC refuses 3. */
+export async function oldDays(from: string, n: number) {
+  const today = ymdNow(), have = (await sql`select school, ymd::text as ymd, at from ama_os.efc_class_scans`) as unknown as { school: string; ymd: string; at: string }[], edge = shift(today, -SCAN_BACK);
+  const due = scanDue(today, have, Date.now(), Math.min(STORE - 10, gap(today, from))).filter((x) => x.ymd < edge), t0 = Date.now(), errs: string[] = []; let days = 0;
+  for (let i = 0; i < Math.min(due.length, n) && errs.length < 3 && Date.now() - t0 < 40000; i += 4) await Promise.all(due.slice(i, i + 4).map(async (x) => { try { await scanDay(x.school, x.ymd); days++; } catch (e) { errs.push(s((e as Error).message ?? e).slice(0, 100)); } }));
+  return { days, left: due.length - days, errs };
+}
 /** Every 10 minutes: read a few class registers and subscriptions. Building is its own job (feedBuildTick), so neither runs out of CPU time. */
 export async function feedTick() {
   const claim = await sql`insert into ama_os.cache (key, data, at) values ('feed_tick', '{}', now()) on conflict (key) do update set at = now() where ama_os.cache.at < now() - interval '8 minutes' returning key`;

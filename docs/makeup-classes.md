@@ -9,7 +9,7 @@ Code: `_shared/makeup.ts` (the rule is explained at the top), migration 0219, sh
 - Names: Black Belt Club, Masters Club and Black Sash Club are one class a week each, as on EFC's enrolments (Tate, 30 Dec 2026). The hub's own count, used on other screens, says two.
 - They last 12 months (`makeup_months`), to the end of that week. Holds, unlimited, closed weeks and weeks a membership changed add nothing.
 - A week is closed with two or more days on the Closed dates list, or when a school had nobody on two or more days it usually has classes.
-- Counted from `makeup_from` (29 Dec 2025). AMA OS reads EFC's registers back to that day, newest first (about half a day), and keeps them 800 days. Nothing goes to EFC until they're all in.
+- Counted from `makeup_from` (29 Dec 2025). AMA OS reads EFC's registers back to that day, newest first (40 school days every 2 minutes, `readTick`), and keeps them 800 days. Nothing goes to EFC until they're all in.
 - Holds from before the hub kept them aren't known, so those weeks look missed.
 - Every student's number: `ama_os.cache` key `makeup_list`, rebuilt hourly.
 

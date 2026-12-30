@@ -15,7 +15,7 @@
 import { sql } from "./amaos.ts";
 import { efcGetFull, efcLoc, efcWrite, SCHOOLS } from "./efc.ts";
 import type { Hist } from "./efcuse.ts";
-import { perWeek } from "./feeds.ts";
+import { oldDays, perWeek } from "./feeds.ts";
 import { at, claim, dowOf, err, type Row, s, save, shift, ymd } from "./tick.ts";
 import { tab } from "./wave1.ts";
 
@@ -169,10 +169,9 @@ async function pick(school: string, id: string, L: Prog[], have: string): Promis
   for (const x of Array.isArray(r.body) ? r.body as Row[] : []) if (x.status !== "cancelled" && (x.attended || (x.checkIn as Row)?.status === "present")) { const p = s(((x.bookable as Row)?.programme as Row)?.name).toLowerCase(); n.set(p, (n.get(p) ?? 0) + 1); }
   const of = (p: Prog) => n.get(p.name.toLowerCase()) ?? 0, best = [...L].sort((a, b) => of(b) - of(a) || Number(/taekwondo|little dragon/i.test(b.name)) - Number(/taekwondo|little dragon/i.test(a.name)))[0]; return best;
 }
-/** Every student's programmes and classes a week from EFC, each once a day: 80 a run, the ones never read first. Only reads EFC. */
-async function readEnrol(): Promise<number> {
-  if (!(await claim("makeup_enrol", 8))) return 0;
-  const L = await sql`select p.member_id as id, p.school from ama_os.efc_people p left join ama_os.makeup_enrol e using (member_id) where p.left_on is null and p.school = any(${SCHOOLS}) and (e.tried_at is null or e.tried_at < now() - interval '1 day') order by e.tried_at nulls first, p.member_id limit 80`, t0 = Date.now(); let n = 0, bad = 0;
+/** Every student's programmes and classes a week from EFC, each once a day: max a run, the ones never read first. Only reads EFC. */
+async function readEnrol(max: number): Promise<number> {
+  const L = await sql`select p.member_id as id, p.school from ama_os.efc_people p left join ama_os.makeup_enrol e using (member_id) where p.left_on is null and p.school = any(${SCHOOLS}) and (e.tried_at is null or e.tried_at < now() - interval '1 day') order by e.tried_at nulls first, p.member_id limit ${max}`, t0 = Date.now(); let n = 0, bad = 0;
   for (let i = 0; i < L.length && bad < 5 && Date.now() - t0 < 30000; i += 4) await Promise.all(L.slice(i, i + 4).map(async (r) => { let v: Enrol[] | null = null; try { v = (await progsOf(s(r.school), s(r.id))).map((p) => ({ name: p.name, n: p.perWeek })); n++; } catch { bad++; }
     await sql`insert into ama_os.makeup_enrol (member_id, progs) values (${s(r.id)}, ${v ? sql.json(v as never) : null}) on conflict (member_id) do update set progs = coalesce(excluded.progs, ama_os.makeup_enrol.progs), tried_at = now()`; }));
   return n;
@@ -234,11 +233,15 @@ export async function setMakeup(b: Row, who: string): Promise<Row> {
   if (typeof b.efc === "boolean") await set("makeup_efc", b.efc ? "on" : "off");
   return { ok: true, ...(await cfg()) };
 }
+/** Every 2 minutes: what the count needs from EFC. A year of class registers once, 40 a run, and every student's enrolments once a day, 60 a run. */
+export async function readTick(): Promise<Row> {
+  if (!(await claim("makeup_read", 1))) return { ok: true, busy: true };
+  const t0 = Date.now(), old = await oldDays((await cfg()).from, 40), enrol = old.errs.length < 3 ? await readEnrol(60) : 0, r = { ok: true, ...old, enrol, ms: Date.now() - t0 }; await save("makeup_read_last", r); return r;
+}
 /** Every 10 minutes: families whose number changed first, then the ones read longest ago (EFC may have taken a credit), 24 students a run.
  *  Only families added by hand, or every family while makeup_efc is on. The preview changes nothing: counts, and 20 students' settings in EFC. */
 export async function makeupTick(o: { preview?: boolean } = {}): Promise<Row> {
   const K = await cfg(), rows = new Map((await sql`select member_id, active, ours, pend, op is not null as busy, checked_at, error from ama_os.makeup_efc`).map((r) => [s(r.member_id), r])), any = [...rows.values()].some((r) => r.active);
-  if (!o.preview) await readEnrol().catch((e) => console.log("makeup enrolments " + err(e)));
   const tally = !o.preview && await claim("makeup_tally", 55); if (!o.preview && !tally && !K.efc && !any) return { ok: true, off: true };
   if (!o.preview && !(await claim("makeup_run", 8))) return { ok: true, busy: true };
   const [C, H, F] = await Promise.all([calendar(ymd(), K.from), holdsBy(), families(K.from)]), due: { k: { id: string; school: string }; want: Want; n: number; rank: number }[] = []; let fams = 0, credits = 0;
