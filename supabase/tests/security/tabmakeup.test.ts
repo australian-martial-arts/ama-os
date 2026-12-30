@@ -88,6 +88,14 @@ Deno.test({ name: "from the database: each child's number, and EFC's credits add
   assertEquals(await num(), [["k1", 0, null], ["k2", 2, null]]); assertEquals(await M.makeupFor(["400000009"]), null);
   await db`insert into ama_os.mirror (source, key, data) values ('Holds', 'H1', ${db.json({ "Request ID": "H1", Mobile: "0400 000 001", Status: "approved - signed", "Freeze starts": back(2), "Freeze ends": back(2) })})`; assertEquals((await M.makeupFor(F1))?.credits, 0); await db`delete from ama_os.mirror where key = 'H1'`;
   await db`insert into ama_os.makeup_sheet (kind, school, name, starts, ends, member_id) values ('hold', 'Marrickville', 'Kid k2', ${back(2)}, ${back(1)}, 'k2')`; assertEquals((await M.makeupFor(F1))?.credits, 0); await db`delete from ama_os.makeup_sheet where member_id = 'k2'`;
+  // a cancel before the count starts: still gone, unless they came back before it
+  await db`insert into ama_os.makeup_sheet (kind, school, name, starts, ends, member_id) values ('stop', 'Marrickville', 'Kid k3', ${back(20)}, null, 'k3')`; const k3 = async () => (await M.makeupFor(["400000002"]))?.credits;
+  assertEquals(await k3(), 1); await db`update ama_os.settings set value = ${back(2)} where key = 'makeup_from'`; await db`delete from ama_os.efc_classes where member_id = 'k3' and ymd >= ${back(2)}`; await went("k3", back(8), 1, "b"); assertEquals(await k3(), 4);
+  await db`delete from ama_os.efc_classes where member_id = 'k3'`; assertEquals(await k3(), 0); await db`delete from ama_os.makeup_sheet where member_id = 'k3'`; for (const w of [1, 2, 3, 4]) await went("k3", back(w), w === 3 ? 1 : 2);
+  // starting on a day still to come: everyone at none, nothing can be added, and it isn't "still reading"
+  const soon = shift(now, 14); assertEquals((await M.setMakeup({ from: shift(now, 200) }, "Tate")).ok, false); assertEquals((await M.setMakeup({ from: soon }, "Tate")).from, soon);
+  const m0 = await M.makeupFor(F1) as Any; assertEquals([m0.credits, m0.kids.map((k: Any) => k.n), m0.weeks.some((w: Any) => w.add || w.used), m0.read, m0.from, m0.state], [0, [0, 0], false, null, soon, "ok"]); assertStringIncludes(String((await M.familyEfc(F1, true, "Tate")).error), "off");
+  await M.setMakeup({ efc: "try" }, "Tate"); assertStringIncludes(String((await M.familyEfc(F1, true, "Tate")).error), "started counting"); await M.setMakeup({ efc: "off", from: back(4) }, "Tate");
   // a small EFC: balances, and one key runs once
   const real = globalThis.fetch, bal: Record<string, number> = { k1: 0, k2: 5, k3: 0 }, keys = new Set<string>(), posts: string[] = [], notes: string[] = []; let mode = "";
   globalThis.fetch = ((u: string, i?: RequestInit) => { const id = /members\/(k\d)/.exec(u)?.[1] ?? "", prog = (n: number) => ({ programmeId: "P", name: "Taekwondo", credits: n, sessionsPerWeek: 2 }), J = (x: unknown, c = 200) => Promise.resolve(new Response(JSON.stringify(x), { status: c }));

@@ -9,8 +9,8 @@ Code: `_shared/makeup.ts` (the rule is explained at the top), migration 0219, sh
 - Names: Black Belt Club, Masters Club and Black Sash Club are one class a week each, as on EFC's enrolments (Tate, 30 Dec 2026). The hub's own count, used on other screens, says two.
 - They last 12 months (`makeup_months`), to the end of that week. Holds, unlimited, closed weeks and weeks a membership changed add nothing.
 - A week is closed with two or more days on the Closed dates list, or when a school had nobody on two or more days it usually has classes.
-- Counted from `makeup_from` (29 Dec 2025). AMA OS reads EFC's registers back to that day, newest first (60 school days a minute, `readTick`), and keeps them 800 days. Nothing goes to EFC until they're all in.
-- Holds from before the hub kept them (late October 2026) come from the schools' weekly sheets, in `ama_os.makeup_sheet`: a hold leaves out that student for those weeks, and after a cancel nothing is counted until they're back. Marrickville is in (to 24 Oct). Other schools' earlier holds aren't known, so those weeks look missed.
+- Counted from `makeup_from`: Monday 4 Jan 2027, everyone starting at none (Tate, 30 Dec 2026). The first ones show on Wednesday 13 January. It can be set up to three months ahead. AMA OS reads EFC's registers back to that day, newest first (60 school days a minute, `readTick`), and keeps them 800 days. Nothing goes to EFC until they're all in.
+- Holds from before the hub kept them (late October 2026) come from the schools' weekly sheets, in `ama_os.makeup_sheet`: a hold leaves out that student for those weeks, and after a cancel nothing is counted until they're back. Every school's sheet has been checked (to 24 Oct): Marrickville's are all in, and for the others the holds that run into 2027 and the cancels who haven't been back but are still in EFC.
 - Every student's number: `ama_os.cache` key `makeup_list`, rebuilt hourly.
 
 ## EFC credits
