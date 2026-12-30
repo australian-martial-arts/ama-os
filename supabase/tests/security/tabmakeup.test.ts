@@ -3,6 +3,7 @@ import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 import { hubSchema, testDb } from "./_db.ts";
 Deno.env.set("AMA_OS_DB_URL", Deno.env.get("TEST_DB_URL") ?? "postgres://postgres@localhost:54329/postgres");
 for (const s of ["MARRICKVILLE", "CONCORD", "SYDENHAM", "WEST", "SYLVANIA"]) Deno.env.set("EFC_API_KEY_" + s, "test");
+const { perWeek } = await import("../../functions/_shared/feeds.ts");
 const M = await import("../../functions/_shared/makeup.ts"), { shift, ymd } = await import("../../functions/_shared/tick.ts");
 const db = testDb(), o = { sanitizeOps: false, sanitizeResources: false };
 const SUB = (d: string, s = "2026-01-05", e = "", i = d) => ({ i, d, f: "week", a: 53, s, e, m: "x" });
@@ -26,6 +27,12 @@ Deno.test("weeks that earn nothing: hold, closed, unlimited, not recognised, mem
   assertEquals(run([0, 0, 0, 0], { holds: [{ s: "2026-11-10", e: "" }] }).credits, 2);
   assertEquals(run([], { subs: [SUB("Unlimited")] }).state, "unlimited"); assertEquals(run([], { subs: [SUB("Zzz")] }).state, "unknown"); assertEquals(run([], { subs: [] }).state, "none");
   const up = [SUB("Kickstarter", "2026-01-05", "2026-11-11"), SUB("Gold", "2026-11-12")], c = run([1, 3, 3, 3], { subs: up }); assertEquals([c.credits, c.weeks[3].why], [1, "Membership changed that week"]); // its 3 classes don't use one up
+});
+Deno.test("package names: OPW is one class a week, Kickstarter two, however it's spelt", () => {
+  const n = (d: string, a = 58) => { const p = perWeek(M.plain(d), a); return p.unknown ? -1 : p.base + p.up; };
+  for (const [d, k] of [["OPW", 1], ["opw", 1], ["1x OPW", 1], ["2x OPW (29)", 2], ["2 X OPW", 2], ["3x OPW", 3], ["OPW X1 (Sophia", 1], ["OPW X2 (Sophia + Leo", 2], ["OPW + Bbc", 3], ["2x Opw 2x BBC Jai+ Kiran Old Rates", 6], ["1x Kickstarter + BBC + Mady OPW", 5], ["BJJ OPW", 1], ["BJJ OPW + Gold Michael", 4], ["Once P/w", 1], ["David 1 per week", 1], ["2x 1 Per Week", 2],
+    ["Kicckstarter", 2], ["Kick Startr", 2], ["Kickstart", 2], ["2x Kickstarer", 4], ["Kickstater", 2], ["Kicktarter + Bbc", 4], ["Kicksarter + BBC", 4], ["2XKS + 2XBBC", 8], ["Kickstarter", 2], ["2 x Kickstarters", 4], ["Kick starter (Maeve)", 2], ["KS", 2], ["Kickboxing", -1], ["Md Package", -1]] as [string, number][]) assertEquals([d, n(d)], [d, k]);
+  for (const d of ["Kickstarter + BBC", "Gold + BBC", "Once per week", "3x KS (family)", "8 classes per month", "Prestige", "Online Sign Up"]) assertEquals(perWeek(M.plain(d), 53), perWeek(d, 53)); // names already known read the same
 });
 Deno.test("one membership on two children counts once; two memberships add up", () => {
   assertEquals(run([1, 2, 2, 2], { subs: [SUB("Kickstarter"), SUB("Kickstarter")] }).credits, 1); assertEquals(run([1, 4, 4, 4], { subs: [SUB("Kickstarter"), SUB("Kickstarter", "2026-01-05", "", "b")] }).credits, 3);

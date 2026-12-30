@@ -29,6 +29,10 @@ export type Week = { w: string; paid: number; went: number; add: number; used: n
 export type Credits = { credits: number; next: string; nextN: number; weeks: Week[]; state: "ok" | "none" | "unlimited" | "unknown"; by: Record<string, number>; usedBy: Record<string, Record<string, number>>;
   /** each child's, by the week they came from: still to use, soonest to run out first; and run out. */ open: Record<string, Lot[]>; gone: Record<string, Lot[]>; missed: Record<string, number> };
 export type Lot = { w: string; exp: string; n: number };
+/** 30 Dec 2026 (Tate): OPW is one class a week and Kickstarter is two, so OPW, "once p/w", "1 per week" and misspelt Kickstarters are written the
+ *  usual way before the classes are counted. Only here: perWeek itself stays the same as the hub's. */
+export const plain = (d: unknown) => s(d).toLowerCase().replace(/\s+/g, " ").replace(/(?:(?:bjj|jxt|tricking|sparring) )?(?<![a-z])opw(?![a-z])/g, "once per week").replace(/(?<![a-z])once p\/w(?![a-z])|(?<![\w.])1 per week(?![a-z])/g, "once per week")
+  .replace(/(?<=\dx)(ks|bbc|mc)(?![a-z])/g, " $1").replace(/kic+k ?(?:s?tar|s?tat|sart)[a-z]*/g, "kickstarter");
 type Kid = { id: string; went: Map<string, number> };
 type In = { subs: Hist[]; went: Map<string, number>; kids: Kid[]; holds: { s: string; e: string }[]; closed: Set<string>; weeks: string[]; now: string; keep: number };
 
@@ -36,7 +40,7 @@ const group = (L: (Lot & { kid: string })[]) => { const o: Record<string, Lot[]>
 /** One family. weeks: Mondays of the finished weeks that have been read in full, oldest first; now: this week's Monday. went: the whole family's
  *  classes; kids: the ones enrolled now, who the make-up classes go to. */
 export function creditsOf(x: In): Credits {
-  const subs = x.subs.filter((a, i) => !a.i || x.subs.findIndex((b) => b.i === a.i) === i).map((a) => ({ ...a, p: perWeek(a.d, a.a) })).filter((a) => !a.p.skip);
+  const subs = x.subs.filter((a, i) => !a.i || x.subs.findIndex((b) => b.i === a.i) === i).map((a) => ({ ...a, p: perWeek(plain(a.d), a.a) })).filter((a) => !a.p.skip);
   const lots: (Lot & { kid: string })[] = [], missed: Record<string, number> = {}, weeks: Week[] = [], usedBy: Credits["usedBy"] = {};
   const sum = (L: typeof subs) => L.reduce((t, a) => t + a.p.base + a.p.up, 0);
   for (const w of [...x.weeks.filter((d) => d < x.now), x.now]) {

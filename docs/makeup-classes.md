@@ -2,6 +2,7 @@
 Code: `_shared/makeup.ts` (the rule is explained at the top), migration 0219, shown on the new family page (`site/fampage.js`, Mark and Tate first).
 - A finished week (Monday to Sunday, counted from Wednesday) adds the classes the family's memberships pay for, less the classes they went to. Going to more in a later week uses them, oldest first.
 - Missed classes are counted for the family, because many memberships sit on a brother, sister or parent. Each one goes to the child who was furthest short that week.
+- OPW, "once p/w" and "1 per week" are one class a week; a misspelt Kickstarter is two (`plain` in makeup.ts, for this count only).
 - They last 12 months (`makeup_months`), to the end of that week. Holds, unlimited, closed weeks and weeks a membership changed add nothing.
 - A week is closed with two or more days on the Closed dates list, or when a school had nobody on two or more days it usually has classes.
 - Counted from `makeup_from` (29 Dec 2025). AMA OS reads EFC's registers back to that day, newest first (about half a day), and keeps them 800 days. Nothing goes to EFC until they're all in.
