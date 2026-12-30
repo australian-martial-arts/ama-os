@@ -28,7 +28,7 @@ export const emailOk = (x: unknown) => /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[a-z]{2,}$
 const line = (x: unknown, n: number) => s(x).replace(/\s+/g, " ").slice(0, n);
 
 export type Student = { first: string; last: string; age: string; medical: string; calendarId: string; slot: string };
-export type Ask = { first: string; last: string; mobile: string; email: string; why: string; heard: string; utm: string; key: string; students: Student[] };
+export type Ask = { friend?: string; first: string; last: string; mobile: string; email: string; why: string; heard: string; utm: string; key: string; students: Student[] };
 /** What the page sent, checked and tidied, or what to tell the parent. */
 export function readAsk(b: Row): { ask: Ask } | { error: string } {
   const first = line(b.first, 60), last = line(b.last, 60), m = mobile(b.mobile), email = line(b.email, 121).toLowerCase();
@@ -52,5 +52,28 @@ export function readAsk(b: Row): { ask: Ask } | { error: string } {
 /** The "good to know" line staff read on the GHL note. */
 export function knowLine(a: Ask, typedAs = ""): string {
   return ["Booked online by the family.", ...a.students.map((x) => x.first + (x.age ? ": age " + x.age : ": adult") + (x.medical ? ". " + x.medical.replace(/\.$/, "") : "") + "."),
-    typedAs, "Agreed to the privacy policy.", a.utm ? "Came from: " + a.utm : ""].filter(Boolean).join(" ").slice(0, 600);
+    a.friend ? "Used " + a.friend + "'s bring-a-friend link: $50 off sign up each if they both join." : "", typedAs, "Agreed to the privacy policy.", a.utm ? "Came from: " + a.utm : ""].filter(Boolean).join(" ").slice(0, 600);
+}
+
+// ---- The class pass page (site/class-pass/): 2 classes and an AMA t-shirt ----
+export const PASS_CENTS = 2995, PASS_LABEL = "2 classes + shirt"; // the label shows on the GHL booking, so the desk knows to hand over a shirt
+export const SIZES = ["Kids 2-4", "Kids 4-6", "Kids 6-8", "Kids 8-10", "Kids 10-12", "Kids 12-14", "Adult XS", "Adult S", "Adult M", "Adult L", "Adult XL", "Adult 2XL", "Adult 3XL"]; // the t-shirt sizes on the Stock list
+export type PassStudent = Student & { slot2: string; size: string };
+export type PassAsk = Omit<Ask, "students"> & { students: PassStudent[] };
+export function readPass(b: Row): { ask: PassAsk } | { error: string } {
+  const r = readAsk(b); if ("error" in r) return r;
+  const students: PassStudent[] = [];
+  for (const [i, st] of r.ask.students.entries()) {
+    const x = (b.students as Row[])[i], size = line(x.size, 20), slot2 = line(x.slot2, 40);
+    if (!SIZES.includes(size)) return { error: "Please choose " + st.first + "'s t-shirt size." };
+    if (slot2 && isNaN(new Date(slot2).getTime())) return { error: "Please choose " + st.first + "'s second class again." };
+    if (slot2 && new Date(slot2).getTime() === new Date(st.slot).getTime()) return { error: "Please choose two different times for " + st.first + "." };
+    const two = [st.slot, slot2].filter(Boolean).sort((a, c) => new Date(a).getTime() - new Date(c).getTime());
+    students.push({ ...st, slot: two[0], slot2: two[1] ?? "", size });
+  }
+  return { ask: { ...r.ask, students } };
+}
+/** Whose bookings didn't all save: each student should have one booking for each class they chose. */
+export function passMissed(st: PassStudent[], booked: string[]): string[] {
+  const n = (x: PassStudent) => booked.filter((k) => k.toLowerCase() === (x.first + " " + x.last).toLowerCase()).length; return st.filter((x) => n(x) < (x.slot2 ? 2 : 1)).map((x) => x.first);
 }

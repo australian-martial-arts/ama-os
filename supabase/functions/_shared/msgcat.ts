@@ -33,6 +33,7 @@ async function samples(): Promise<Record<string, string>> {
   const out: Record<string, string> = {}; const put = async (k: string, f: () => unknown) => { try { const v = await f(); if (typeof v === "string") out[k] = v; } catch (e) { console.log("msg sample " + k + ": " + String(e).slice(0, 120)); } };
   const P: [string, () => unknown][] = [
     ["trialmsg:booked", () => T.bookedSms("Sarah", "Ava", "Marrickville", t)],
+    ["trialmsg:pass", () => T.passSms("Sarah", "Ava", "Marrickville", t)],
     ["trialmsg:booked:email", () => "The \"You're booked\" email: the trial day and time, the address, what to bring, parking, what happens in class, bring a friend ($50 off sign up for both)."],
     ["trialmsg:2h", () => T.twoHourSms("Sarah", "Ava", "Marrickville", t)],
     ["trialmsg:5pm", () => T.remindText("Sarah", "Ava", "4:40pm", "Marrickville")],
@@ -89,6 +90,7 @@ const CAT: Msg[] = [
   // Trials (in the order a family meets them)
   { key: "trialmsg:booked", section: "Trials", step: 1, name: "Trial booked: confirmation text", channel: "SMS", to: "Family", when: "Within minutes of a trial being booked", runs: "amaos", auto: "trial_family_texts" },
   { key: "trialmsg:booked:email", section: "Trials", step: 1, name: "Trial booked: \"You're booked\" email", channel: "Email", to: "Family", when: "With the booking text, if we have an email", runs: "amaos", auto: "trial_family_texts" },
+  { key: "trialmsg:pass", section: "Trials", step: 1, name: "Class pass booked: confirmation text", channel: "SMS", to: "Family", when: "Within minutes of a class pass (2 classes and a t-shirt) being paid for online", runs: "amaos", auto: "trial_family_texts" },
   { key: "trialmsg:5pm", section: "Trials", step: 2, name: "Day before, 5pm reminder", channel: "SMS", to: "Family", when: "Day before, from 5pm, only if the confirmation call didn't reach them", runs: "amaos", auto: "trial_family_texts" },
   { key: "trialmsg:2h", section: "Trials", step: 3, name: "2 hours before", channel: "SMS", to: "Family", when: "2 hours before, for trials booked more than a day ahead", runs: "amaos", auto: "trial_family_texts" },
   { key: "tccheck:staff", section: "Trials", step: 4, name: "After-trial check reminder", channel: "Staff alert", to: "Admin rostered at the school (else Mady and Sarah)", when: "Evening, 30 minutes after the last trial (fixed times at some schools)", runs: "amaos", auto: "trial_checks" },

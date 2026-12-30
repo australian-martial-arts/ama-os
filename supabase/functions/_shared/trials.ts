@@ -244,7 +244,7 @@ export async function trialBook(who: { name: string }, b: Row, q: Queue) {
   const done: { kids: string; loc: string; cls: string; when: string; eventId: string }[] = [], failed: string[] = [];
   for (const g of groups) { // one at a time, in the hub's order (the first booking is the one GHL texts about)
     const names = g.kids.join(" & ");
-    const ap = await ghlSend("POST", "/calendars/events/appointments", { calendarId: g.calId, locationId: LOCATION, contactId: cid, startTime: sydIso(g.start), title: names + " - " + g.cal.cls + (g.weeks ? " (" + (g.lbl || blockLbl) + " " + g.of + " of " + g.weeks + ")" : "") + " trial", appointmentStatus: "confirmed", toNotify: !g.extra });
+    const ap = await ghlSend("POST", "/calendars/events/appointments", { calendarId: g.calId, locationId: LOCATION, contactId: cid, startTime: sydIso(g.start), title: names + " - " + g.cal.cls + (g.weeks ? " (" + (g.lbl || blockLbl) + " " + g.of + " of " + g.weeks + ")" : "") + " trial", appointmentStatus: "confirmed", toNotify: !g.extra && !b.quiet });
     if (ap.code < 200 || ap.code >= 300) { failed.push(names + " (" + g.cal.cls + "): GHL said " + ap.code + " " + ap.body.slice(0, 120)); continue; }
     let eid = ""; try { eid = s(JSON.parse(ap.body).id); } catch { /* none */ }
     done.push({ kids: names, loc: g.cal.loc, cls: g.cal.cls, when: whenText(g.start), eventId: eid });

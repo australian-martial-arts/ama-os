@@ -8,6 +8,7 @@
 import { sql } from "./amaos.ts";
 import { ghl } from "./ghl.ts";
 import { closedMap } from "./deputy.ts";
+import { friendBooked, makeLink, readLink } from "./friendlink.ts";
 import { hitLimit } from "./seclimit.ts";
 import { ghlSend, receptionistCalendars, slotsFor, trialBook, whyOptions } from "./trials.ts";
 import { ADDRESS, PARKING } from "./trialmsg.ts";
@@ -17,16 +18,17 @@ import { agesFor, type Ask, knowLine, readAsk } from "./webtrialck.ts";
 
 type Row = Record<string, unknown>;
 type Slots = { ok: boolean; failed?: number; days?: { ymd: string; slots: { iso: string; cal: string }[] }[] };
-const s = (v: unknown) => String(v ?? "").trim(), TZ = "Australia/Sydney", WHO = "the website trial page", SOURCE = "Website trial page";
+const s = (v: unknown) => String(v ?? "").trim(), TZ = "Australia/Sydney", WHO = "the website trial page", WEB = "Website trial page", SOURCE = WEB;
 const CALL = "Please call us on (02) 9569 1943.";
 const ymd = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(d);
 const hour = (iso: string) => Number(new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", hour12: false }).format(new Date(iso))) % 24;
-const isOn = async () => (await sql`select value from ama_os.settings where key = 'trial_page'`)[0]?.value === "on";
+export const pageOn = async (key: string) => (await sql`select value from ama_os.settings where key = ${key}`)[0]?.value === "on";
+const isOn = () => pageOn("trial_page");
 
 /** The schools, their classes and who each is for. */
 export async function wtInfo() {
-  const [cals, why, on] = await Promise.all([receptionistCalendars(), whyOptions(), isOn()]);
-  return { ok: true, test: !on, why, schools: Object.keys(ADDRESS).map((name) => ({ name, address: ADDRESS[name], parking: PARKING[name] ?? "",
+  const [cals, why, on, pass] = await Promise.all([receptionistCalendars(), whyOptions(), isOn(), pageOn("class_pass")]);
+  return { ok: true, test: !on, pass, why, schools: Object.keys(ADDRESS).map((name) => ({ name, address: ADDRESS[name], parking: PARKING[name] ?? "",
     classes: cals.filter((c) => c.loc === name).map((c) => ({ id: c.id, name: c.cls, ...agesFor(c.cls) })) })).filter((x) => x.classes.length) };
 }
 async function closed(loc: string): Promise<Record<string, string>> {
@@ -53,35 +55,46 @@ export async function wtTimes(b: Row) {
 }
 
 /** The GHL contact with this mobile, if there is one. Throws if GHL can't say: a booking must never write over a family by accident. */
-async function known(m: string): Promise<Row | null> {
+export async function known(m: string): Promise<Row | null> {
   const r = await ghlSend("GET", "/contacts/search/duplicate?locationId=mJHWOMMUzCTf7U6UVESA&number=" + encodeURIComponent("+61" + m.slice(1)), undefined); if (r.code !== 200) throw new Error("GHL contact check " + r.code);
   const c = JSON.parse(r.body).contact as Row | null; if (!c || !s(c.id)) return null;
   const d = await ghl("/contacts/" + s(c.id)); return (d.contact ?? d) as Row;
 }
 /** On My Day, under Calls to return, when the page couldn't finish: nobody is left thinking they are booked. */
-async function callBack(a: Ask, school: string, why: string) {
+export async function callBack(a: Omit<Ask, "students"> & { students: { first: string; last: string }[] }, school: string, why: string, SOURCE = WEB) {
   const who = a.first + " " + a.last, d9 = a.mobile.slice(-9);
   await sql`insert into ama_os.callbacks (name, mobile, school, topic, students, details, source) select ${who}, ${a.mobile}, ${school}, 'trial', ${a.students.map((x) => x.first + " " + x.last).join(", ").slice(0, 120)}, ${why.slice(0, 600)}, ${SOURCE}
     where not exists (select 1 from ama_os.callbacks where status = 'open' and source = ${SOURCE} and right(regexp_replace(mobile, '\\D', '', 'g'), 9) = ${d9} and at > now() - interval '1 day')`.catch((e) => console.log("trial page callback: " + e));
+}
+
+type Cals = Awaited<ReturnType<typeof receptionistCalendars>>;
+export type Pick2 = { cal: Cals[0]; slots: { iso: string; cal: string }[] };
+/** Every class, age and time the page sent, checked again against GHL's live calendar. slot2: the class pass's second class. */
+export async function picksFor(students: (Ask["students"][0] & { slot2?: string })[], cals: Cals): Promise<{ picks: Pick2[]; no?: undefined } | { picks?: undefined; no: Row }> {
+  const picks: Pick2[] = [], lists = new Map<string, Awaited<ReturnType<typeof free>>>(), no = (error: string, x: Row = {}) => ({ no: { ok: false, ...x, error } });
+  for (const st of students) {
+    const cal = cals.find((c) => c.id === st.calendarId); if (!cal) return no("That class isn't open for trials just now. Please choose another.", { gone: true });
+    const g = agesFor(cal.cls); if (g.adult) st.age = ""; else if (!g.ages.includes(st.age)) return no("Please choose " + st.first + "'s age.");
+    if (!lists.has(cal.id)) lists.set(cal.id, await free(cal, true));
+    const l = lists.get(cal.id)!, all = l.days.flatMap((d) => d.slots), slots: Pick2["slots"] = [];
+    for (const want of [st.slot, st.slot2].filter(Boolean) as string[]) { const t = new Date(want).getTime(), hit = all.find((x) => new Date(x.iso).getTime() === t);
+      if (!hit) return l.failed ? no("We couldn't check the calendar just now. Please try again in a minute.") : no("Sorry, that time has just gone. Please choose another.", { gone: true, calendarId: cal.id }); slots.push(hit); }
+    picks.push({ cal, slots });
+  }
+  return { picks };
 }
 
 export async function wtBook(b: Row, ip: string): Promise<Row> {
   if (s(b.website)) return { ok: false, error: "Please try again." }; // spam trap
   const got = readAsk(b); if ("error" in got) return { ok: false, error: got.error };
   const a = got.ask, on = await isOn(), cals = await receptionistCalendars();
-  // every class, age and time is checked again here, against GHL's live calendar
-  const picks: { cal: (typeof cals)[0]; slot: { iso: string; cal: string } }[] = [];
-  const lists = new Map<string, Awaited<ReturnType<typeof free>>>();
   if (!await hitLimit(sql, "wtrial_ip_" + ip, 12, 3600) || !await hitLimit(sql, "wtrial_m_" + a.mobile, 6, 86400) || !await hitLimit(sql, "wtrial_all", 80, 3600)) return { ok: false, error: "We've had a few tries from you already. " + CALL };
-  for (const st of a.students) {
-    const cal = cals.find((c) => c.id === st.calendarId); if (!cal) return { ok: false, gone: true, error: "That class isn't open for trials just now. Please choose another." };
-    const g = agesFor(cal.cls); if (g.adult) st.age = ""; else if (!g.ages.includes(st.age)) return { ok: false, error: "Please choose " + st.first + "'s age." };
-    if (!lists.has(cal.id)) lists.set(cal.id, await free(cal, true));
-    const l = lists.get(cal.id)!, t = new Date(st.slot).getTime(), slot = l.days.flatMap((d) => d.slots).find((x) => new Date(x.iso).getTime() === t);
-    if (!slot) return l.failed ? { ok: false, error: "We couldn't check the calendar just now. Please try again in a minute." } : { ok: false, gone: true, calendarId: cal.id, error: "Sorry, that time has just gone. Please choose another." };
-    picks.push({ cal, slot });
-  }
-  if (!on) return { ok: true, test: true };
+  const ck = await picksFor(a.students, cals); if (!ck.picks) return ck.no; const picks = ck.picks.map((x) => ({ cal: x.cal, slot: x.slots[0] }));
+  const links = async (cid = "", booked: Row[] = [], full = "") => { const out: { cls: string; url: string }[] = [], seen = new Set<string>(); // one bring-a-friend link for each class and time booked
+    for (const [i, x] of a.students.entries()) { const k = picks[i].cal.id + picks[i].slot.iso; const ev = booked.find((y) => s(y.kids).toLowerCase() === (x.first + " " + x.last).toLowerCase()); if (booked.length && !ev) continue;
+      const url = await makeLink({ kind: "trial", calendarId: picks[i].cal.id, slot: picks[i].slot.iso, first: a.first, name: full, cid, eventId: s(ev?.eventId), web: !!ev }); if (url && !seen.has(k)) { seen.add(k); out.push({ cls: picks[i].cal.cls, url }); } } return out; };
+  if (!on) return { ok: true, test: true, friends: await links() };
+  const from = await readLink(b.friend); if (from) a.friend = s(from.name) || s(from.first);
 
   // a double tap, or a retry after the phone dropped out, gets the first booking's answer, never a second booking
   const key = "wtrial_once_" + (a.key || crypto.randomUUID());
@@ -99,7 +112,7 @@ export async function wtBook(b: Row, ip: string): Promise<Row> {
       first: s(c?.firstName) || a.first, last: s(c?.firstName) ? s(c?.lastName) : a.last, email: s(c?.email) || a.email, phone: a.mobile, source: s(c?.source) || SOURCE,
       whyCat: (await whyOptions()).includes(a.why) ? a.why : "",
       students: a.students.map((x, i) => ({ name: x.first + " " + x.last, dob: "", calendarId: picks[i].slot.cal, slot: picks[i].slot.iso })),
-      ff: { know: knowLine(a, typedAs), heard: a.heard },
+      ff: { know: knowLine(a, typedAs), heard: a.heard || (from ? "Friend or family" : ""), ref: a.friend ?? "" },
     }, () => Promise.resolve()) as Row;
   } catch (e) { r = { ok: false, error: String((e as Error)?.message ?? e) }; }
   await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${SOURCE}, 'website', 'public', 'trialbook (website)', ${sql.json({ ok: !!r.ok, dup: !!r.dup, n: ((r.bookings as unknown[]) ?? []).length, warn: s(r.warn).slice(0, 200), error: r.ok ? "" : s(r.error).slice(0, 200) } as never)})`.catch((e) => console.log("trial page audit: " + e));
@@ -112,6 +125,7 @@ export async function wtBook(b: Row, ip: string): Promise<Row> {
   // some booked and some not: say exactly who
   const booked = new Set(((r.bookings as Row[]) ?? []).map((x) => s(x.kids).toLowerCase())), missed = a.students.filter((x) => !booked.has((x.first + " " + x.last).toLowerCase())).map((x) => x.first);
   if (missed.length) await callBack(a, school, "Online trial booking: booked, except for " + missed.join(" and ") + ". Please book them in.");
-  const done = { ok: true, missed }; await sql`update ama_os.cache set data = ${sql.json(done as never)} where key = ${key}`.catch(() => {});
+  if (from) await friendBooked(from.code, a.first + " " + a.last, s(r.cid));
+  const done = { ok: true, missed, friends: await links(s(r.cid), (r.bookings as Row[]) ?? [], a.first + " " + a.last) }; await sql`update ama_os.cache set data = ${sql.json(done as never)} where key = ${key}`.catch(() => {});
   return done;
 }
