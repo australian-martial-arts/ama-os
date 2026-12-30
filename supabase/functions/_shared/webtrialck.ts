@@ -13,7 +13,7 @@ export function agesFor(cls: string): { ages: string[]; adult: boolean } {
   if (/women|\badults?\b/i.test(cls)) return { ages: [], adult: true };
   if (/\bkids\b/i.test(cls)) return { ages: yrs(6, 12), adult: false };
   if (/\bteens?\b/i.test(cls)) return { ages: yrs(13, 17), adult: false };
-  return { ages: [...yrs(5, 17), up], adult: false };
+  return { ages: [...yrs(/bjj/i.test(cls) ? 6 : 5, 17), up], adult: false }; // BJJ from 6, Kung Fu from 5 (the website)
 }
 /** A name that can go in a text message: letters, spaces, hyphens and apostrophes only. Anyone can type a name and someone else's
  *  mobile on a public page, so a link, a number or a sentence must never get through into AMA's booked text. */
