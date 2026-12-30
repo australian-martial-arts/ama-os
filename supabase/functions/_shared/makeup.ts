@@ -151,11 +151,18 @@ const work = (f: Fam, C: Cal, H: Awaited<ReturnType<typeof holdsBy>>, keep: numb
   closed: new Set([...C.closed, ...[...f.schools].flatMap((x) => [...(C.shut.get(x) ?? [])])]) });
 const usable = (f: Fam) => f.ids.length > 0 && f.ids.length <= 10 && !f.wait; // a number on more than 10 students is a placeholder, not a family
 
+/** Why a student is on the skip list now (or from the next fortnight): the day they're due back and the Monday their missed classes count from; until "" is no date. null: not on it. */
+export function skipOf(sheet: { kind: string; s: string; e: string; back: string[] }[], hub: Off[], today: string, from: string) {
+  const live = (h: Off) => h.s <= shift(today, 14) && (!h.e || h.e >= today), L = [...sheet.filter((h) => h.kind === "hold").map((h) => ({ s: h.s, e: h.e && shift(h.e, -1), back: h.e })), ...hub.map((h) => ({ ...h, back: h.e }))].filter(live).sort((a, b) => (a.e || "9") < (b.e || "9") ? 1 : -1);
+  if (L.length) { const n = L[0].e ? shift(monday(L[0].e), 7) : ""; return { why: "hold", until: L[0].back, count: n && n < from ? from : n }; }
+  return sheet.some((h) => h.kind === "stop" && live(stopGap(h.s, h.back, monday(today)))) ? { why: "stop", until: "", count: "" } : null;
+}
+
 /** One family's make-up classes, for the family page. null when they aren't a family in EFC now. */
 export async function makeupFor(m9s: string[]) {
   const K = await cfg(), f = (await families(K.from, m9s)).get("one"); if (!f || !f.ids.length) return null;
   const [C, H, E] = await Promise.all([calendar(ymd(), K.from), holdsBy(), sql`select member_id, active, ours, bal, programme, error, op is not null as busy from ama_os.makeup_efc where member_id = any(${f.ids.map((k) => k.id)})`]), row = new Map(E.map((r) => [s(r.member_id), r]));
-  const c = usable(f) ? work(f, C, H, K.keep) : null, kids = f.ids.map((k) => { const r = row.get(k.id); return { id: k.id, name: k.name, n: c?.by[k.id] ?? 0, efc: r?.active ? { n: Number(r.ours), bal: Number(r.bal), prog: s(r.programme), error: s(r.error) || (r.busy ? "Waiting for EFC to answer." : "") } : null }; });
+  const c = usable(f) ? work(f, C, H, K.keep) : null, kids = f.ids.map((k) => { const r = row.get(k.id); return { id: k.id, name: k.name, n: c?.by[k.id] ?? 0, efc: r?.active ? { n: Number(r.ours), bal: Number(r.bal), prog: s(r.programme), error: s(r.error) || (r.busy ? "Waiting for EFC to answer." : "") } : null, skip: skipOf(f.sheet.get(k.id) ?? [], [...f.mobiles].flatMap((m) => H.get(m) ?? []), ymd(), K.from) }; });
   return { credits: c?.credits ?? 0, next: c?.next ?? "", nextN: c?.nextN ?? 0, weeks: c?.weeks.slice(0, 8) ?? [], state: c?.state ?? "reading", keep: K.keep, kids, auto: K.efc, add: K.add, from: K.from, read: C.ready || C.early ? null : { n: C.full.length, of: C.weeks } };
 }
 

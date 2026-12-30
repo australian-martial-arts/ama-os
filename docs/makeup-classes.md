@@ -11,6 +11,7 @@ Code: `_shared/makeup.ts` (the rule is explained at the top), migration 0219, sh
 - A week is closed with two or more days on the Closed dates list, or when a school had nobody on two or more days it usually has classes.
 - Counted from `makeup_from`: Monday 4 Jan 2027, everyone starting at none (Tate, 30 Dec 2026). The first ones show on Wednesday 13 January. It can be set up to three months ahead. AMA OS reads EFC's registers back to that day, newest first (60 school days a minute, `readTick`), and keeps them 800 days. Nothing goes to EFC until they're all in.
 - Holds from before the hub kept them (late October 2026) come from the schools' weekly sheets, in `ama_os.makeup_sheet`: a hold leaves out that student for those weeks, and after a cancel nothing is counted until they're back. Every school's sheet has been checked (to 24 Oct): Marrickville's are all in, and for the others the holds that run into 2027 and the cancels who haven't been back but are still in EFC.
+- The make-up box on the family page shows who is on the skip list: On hold (the day they're back and the Monday counting starts) or Cancelled (`skipOf`).
 - Every student's number: `ama_os.cache` key `makeup_list`, rebuilt hourly.
 
 ## EFC credits

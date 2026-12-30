@@ -51,6 +51,12 @@ Deno.test("a student's own hold leaves out just them, and a cancel stops the cou
   assertEquals(M.stopGap("2026-03-02", ["2026-06-01", "2026-06-08"], far), { s: "2026-03-09", e: "2026-05-31" }); // back in June
   const g = M.stopGap("2026-03-02", ["2026-03-09", "2026-09-07"], far); assert(g.e < g.s); // never stopped coming: no gap
 });
+Deno.test("the family page says who is on the skip list, and until when", () => {
+  const hold = (st: string, e: string) => ({ kind: "hold", s: st, e, back: [] }), stop = (back: string[]) => ({ kind: "stop", s: "2026-08-10", e: "", back }), of = (L: Any[], hub: Any[] = []) => M.skipOf(L, hub, "2026-12-30", "2027-01-04");
+  assertEquals(of([hold("2026-09-25", "2027-01-12")]), { why: "hold", until: "2027-01-12", count: "2027-01-18" }); assertEquals(of([hold("2027-01-04", "2027-02-01"), hold("2026-08-31", "2027-01-04")]), { why: "hold", until: "2027-02-01", count: "2027-02-01" }); // extended; due back on a Monday
+  assertEquals(of([hold("2026-06-03", "2026-07-15")]), null); assertEquals(of([], [{ s: "2026-12-01", e: "" }]), { why: "hold", until: "", count: "" }); assertEquals(of([hold("2026-12-01", "2027-01-01")]), { why: "hold", until: "2027-01-01", count: "2027-01-04" });
+  assertEquals(of([stop([])])?.why, "stop"); assertEquals(of([stop(["2026-12-07", "2026-12-14"])]), null); assertEquals(of([]), null);
+});
 Deno.test("one membership on two children counts once; two memberships add up", () => {
   assertEquals(run([1, 2, 2, 2], { subs: [SUB("Kickstarter"), SUB("Kickstarter")] }).credits, 1); assertEquals(run([1, 4, 4, 4], { subs: [SUB("Kickstarter"), SUB("Kickstarter", "2026-01-05", "", "b")] }).credits, 3);
 });
@@ -87,7 +93,7 @@ Deno.test({ name: "from the database: each child's number, and EFC's credits add
   const F1 = ["400000001"], num = async () => (await M.makeupFor(F1))?.kids.map((k) => [k.id, k.n, k.efc?.n ?? null]);
   assertEquals(await num(), [["k1", 0, null], ["k2", 2, null]]); assertEquals(await M.makeupFor(["400000009"]), null);
   await db`insert into ama_os.mirror (source, key, data) values ('Holds', 'H1', ${db.json({ "Request ID": "H1", Mobile: "0400 000 001", Status: "approved - signed", "Freeze starts": back(2), "Freeze ends": back(2) })})`; assertEquals((await M.makeupFor(F1))?.credits, 0); await db`delete from ama_os.mirror where key = 'H1'`;
-  await db`insert into ama_os.makeup_sheet (kind, school, name, starts, ends, member_id) values ('hold', 'Marrickville', 'Kid k2', ${back(2)}, ${back(1)}, 'k2')`; assertEquals((await M.makeupFor(F1))?.credits, 0); await db`delete from ama_os.makeup_sheet where member_id = 'k2'`;
+  await db`insert into ama_os.makeup_sheet (kind, school, name, starts, ends, member_id) values ('hold', 'Marrickville', 'Kid k2', ${back(2)}, ${back(1)}, 'k2')`; assertEquals((await M.makeupFor(F1))?.credits, 0); await db`update ama_os.makeup_sheet set ends = ${shift(now, 60)} where member_id = 'k2'`; assertEquals((await M.makeupFor(F1))?.kids.map((k) => k.skip?.until ?? null), [null, shift(now, 60)]); await db`delete from ama_os.makeup_sheet where member_id = 'k2'`;
   // a cancel before the count starts: still gone, unless they came back before it
   await db`insert into ama_os.makeup_sheet (kind, school, name, starts, ends, member_id) values ('stop', 'Marrickville', 'Kid k3', ${back(20)}, null, 'k3')`; const k3 = async () => (await M.makeupFor(["400000002"]))?.credits;
   assertEquals(await k3(), 1); await db`update ama_os.settings set value = ${back(2)} where key = 'makeup_from'`; await db`delete from ama_os.efc_classes where member_id = 'k3' and ymd >= ${back(2)}`; await went("k3", back(8), 1, "b"); assertEquals(await k3(), 4);
