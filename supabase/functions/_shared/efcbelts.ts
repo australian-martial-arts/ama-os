@@ -122,3 +122,34 @@ export async function beltTick() {
   if (r.out.some((x) => /EFC 40[13]/.test(s(x.error)))) await sql`update ama_os.settings set value = 'off', set_by = 'AMA OS (EFC refused)', set_at = now() where key = 'efc_belts_auto'`;
   return { plan, auto: "on", done: r.done, failed: r.failed, left: r.left };
 }
+
+/** 30 Dec 2026 (Tate: "enrol them"): put a student who graded in a programme on that programme in EFC, so their belt can follow.
+ *  Only for current members (status "enrolled"). EFC's enrol call replaces the whole programme list, so the student's current programmes
+ *  (with their sessions a week) are sent back with the new one, and the enrolment dates are left as they are (enrolledOn null, the
+ *  current planned end kept). Anyone not a current member is left for a person: adding them would start an enrolment in EFC. */
+export async function addProgrammes(by: string, mids: string[]) {
+  const rows = await sql`select mid, programme, school, name from ama_os.belt_sync where status = 'noprog' and (${mids.length === 0} or mid = any(${mids}))`;
+  const out: { name: string; programme: string; ok: boolean; why: string }[] = [];
+  for (const r of rows) {
+    const school = SCHOOLS[s(r.school).toLowerCase()] ?? s(r.school), mid = s(r.mid), loc = await locOf(school);
+    try {
+      const pid = (await progsOf(school))[progKey(r.programme)] ?? "";
+      if (!pid) { out.push({ name: s(r.name), programme: s(r.programme), ok: false, why: "EFC has no programme called " + s(r.programme) }); continue; }
+      const en = await efcGetFull(school, "/version/1/locations/" + loc + "/members/" + mid + "/enrolment"), b = (en.body ?? {}) as Row;
+      if (en.code !== 200) { out.push({ name: s(r.name), programme: s(r.programme), ok: false, why: "EFC " + en.code }); continue; }
+      if (s(b.status) !== "enrolled") { out.push({ name: s(r.name), programme: s(r.programme), ok: false, why: "not a current member in EFC (" + (s(b.status) || "no enrolment") + ")" }); continue; }
+      const cur = list(b.programmes ?? []);
+      if (cur.some((x) => s(x.programmeId) === pid)) { out.push({ name: s(r.name), programme: s(r.programme), ok: true, why: "already on it" }); }
+      else {
+        const programmes = [...cur.map((x) => ({ programmeId: s(x.programmeId), sessionsPerWeek: x.sessionsPerWeek == null ? null : Number(x.sessionsPerWeek) })), { programmeId: pid, sessionsPerWeek: null }];
+        const w = await efcWrite(school, "PUT", "/version/1/locations/" + loc + "/members/" + mid + "/enrolment/enrol", { enrolledOn: null, expiredOn: b.expiredOn ?? null, programmes });
+        const ok = w.code >= 200 && w.code < 300;
+        out.push({ name: s(r.name), programme: s(r.programme), ok, why: ok ? "added" : "EFC " + w.code + " " + w.text.slice(0, 120) });
+        if (!ok) continue;
+      }
+      await sql`update ama_os.belt_sync set checked_at = null, error = '' where mid = ${mid} and programme = ${s(r.programme)}`;
+      await sql`insert into ama_os.audit (actor, action, detail) values (${by}, 'efc programme added', ${sql.json({ mid, name: s(r.name), programme: s(r.programme), school, before: cur.map((x) => s(x.name)) } as never)})`.catch(() => {});
+    } catch (e) { out.push({ name: s(r.name), programme: s(r.programme), ok: false, why: String((e as Error).message ?? e).slice(0, 120) }); }
+  }
+  return out;
+}
