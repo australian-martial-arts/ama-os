@@ -16,10 +16,10 @@ Code: `_shared/makeup.ts` (the rule is explained at the top), migration 0219, sh
 ## EFC credits
 - They are EFC's own credits on the student's programme ("for booking sessions beyond the weekly allowance"), not notes.
 - EFC's balance is read before every change. If EFC took a credit for a booking, AMA OS counts it and doesn't take another; if it didn't, AMA OS takes it off once the extra class is attended. Credits the family bought are never touched.
-- Only Mark and Tate see make-up classes: the server leaves them out for everyone else, and the Member Hub has none of it. EFC's own family app may show credits (not confirmed), so nothing can be added while `makeup_efc` is off.
+- Only Mark and Tate see make-up classes: the server leaves them out for everyone else, and the Member Hub has none of it. Parents can't see credits in EFC (Tate, 30 Dec 2026). Nothing can be added while `makeup_efc` is off, until the numbers have been checked.
 - `{op: "set", efc: "try"}` turns on the button for one family at a time. "Add as EFC credits" on the family page does one family now and keeps it in step every 10 minutes. "Take out of EFC" undoes it.
 - Every family: Mark or Tate, amaos-dash act `makeup` `{op: "set", efc: "on"}` (off to start). `{op: "set", months: 6}` changes how long they last (1 to 24), `{op: "set", from: "2026-10-05"}` the day they count from.
 - Before that: refresh `makeup:preview` (kept in `ama_os.cache` as `preview:makeup`) counts what would be added, and how many of 20 students have a weekly limit in EFC. Without a limit EFC never takes a credit itself; AMA OS does it.
 - When one on EFC runs out, the credit comes off and a note goes on the student's EFC account: "Makeup credit from 14/12/2026 expired" (the Monday of the week it was missed). `ama_os.makeup_expired`.
 - `ama_os.makeup_efc` is what AMA OS has put in EFC; `ama_os.makeup_log` is every change.
-- AMA OS sends families nothing. Once a credit is in EFC, a family may be able to see it and book with it there.
+- AMA OS sends families nothing.

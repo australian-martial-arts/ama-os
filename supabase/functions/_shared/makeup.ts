@@ -11,8 +11,8 @@
 // EFC: they are real credits on the student's programme (POST .../enrolment/programmes/{id}/credits). EFC may take one itself when an extra class
 // is booked, so the balance is always read first and what EFC took is counted, never taken again (settle). Credits a family bought stay theirs.
 // When one on EFC runs out, a note goes on the student's EFC account.
-// Only Mark and Tate see any of this (Tate, 30 Dec 2026: "visible to us only"). A family may see credits in EFC's own app, so nothing goes to EFC
-// while the setting makeup_efc is off: 'try' lets them add one family by hand (the timer keeps it in step), 'on' does every family. Nothing is sent.
+// Only Mark and Tate see any of this (Tate, 30 Dec 2026: "visible to us only"). Parents can't see credits in EFC (Tate). Nothing goes to EFC while
+// the setting makeup_efc is off: 'try' lets them add one family by hand (the timer keeps it in step), 'on' does every family. Nothing is sent.
 import { sql } from "./amaos.ts";
 import { efcGetFull, efcLoc, efcWrite, SCHOOLS } from "./efc.ts";
 import type { Hist } from "./efcuse.ts";
@@ -219,7 +219,7 @@ const wantOf = (c: Credits | null, id: string): Want => ({ open: c?.state === "o
 
 /** Mark and Tate: put this family's make-up classes on their EFC credits now (on), and keep them in step from here; or take them out again. */
 export async function familyEfc(m9s: string[], on: boolean, who: string): Promise<Row> {
-  const K = await cfg(); if (on && !K.add) return { ok: false, error: "Adding to EFC is switched off, because families might see the credits there." };
+  const K = await cfg(); if (on && !K.add) return { ok: false, error: "Adding to EFC is switched off until the numbers have been checked." };
   const f = m9s.length ? (await families(K.from, m9s)).get("one") : undefined; if (!f || !f.ids.length) return { ok: false, error: "This family isn't in EFC now." };
   const [C, H] = await Promise.all([calendar(ymd(), K.from), holdsBy()]); if (on && !C.ready) return { ok: false, error: "Still reading classes from EFC (" + C.full.length + " of " + C.weeks + " weeks). Try again once they're all in, so the number is right." };
   const c = usable(f) ? work(f, C, H, K.keep) : null; if (on && c?.state !== "ok") return { ok: false, error: "There are no make-up classes to count for this family." };
@@ -244,7 +244,9 @@ export async function readTick(): Promise<Row> {
  *  Only families added by hand, or every family while makeup_efc is on. The preview changes nothing: counts, and 20 students' settings in EFC. */
 export async function makeupTick(o: { preview?: boolean } = {}): Promise<Row> {
   const K = await cfg(), rows = new Map((await sql`select member_id, active, ours, pend, op is not null as busy, checked_at, error from ama_os.makeup_efc`).map((r) => [s(r.member_id), r])), any = [...rows.values()].some((r) => r.active);
-  const tally = !o.preview && await claim("makeup_tally", 55); if (!o.preview && !tally && (!K.add || (!K.efc && !any))) return { ok: true, off: true };
+  // the list: hourly, or every run until the whole year has been read
+  const tally = !o.preview && await claim("makeup_tally", (await sql`select 1 from ama_os.cache where key = 'makeup_list' and data->'ready' = 'true'`).length ? 55 : 8);
+  if (!o.preview && !tally && (!K.add || (!K.efc && !any))) return { ok: true, off: true };
   if (!o.preview && !(await claim("makeup_run", 8))) return { ok: true, busy: true };
   const [C, H, F] = await Promise.all([calendar(ymd(), K.from), holdsBy(), families(K.from)]), due: { k: { id: string; school: string }; want: Want; n: number; rank: number }[] = []; let fams = 0, credits = 0;
   if (tally) await save("makeup_list", tallyOf(F, C, H, K));
