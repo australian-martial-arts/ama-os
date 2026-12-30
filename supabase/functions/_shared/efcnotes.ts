@@ -10,12 +10,12 @@ const s = (v: unknown) => String(v ?? "").trim();
 export function same(expect: Record<string, string[]>, now: Map<string, Row[]>) {
   return Object.entries(expect).every(([id, want]) => JSON.stringify((now.get(id) ?? []).map((x) => s(x.i) + "|" + Number(x.a)).sort()) === JSON.stringify([...want].sort()));
 }
-export async function notesTick(max = 40) {
+export async function notesTick(max = 300) {
   if (s((await sql`select value from ama_os.settings where key = 'efc_pay_notes'`)[0]?.value) !== "on") return { ok: true, off: true };
   const t0 = Date.now(), n: Record<string, number> = { sent: 0, changed: 0, failed: 0 };
   // EFC remembers a key for 24 hours, so an unanswered try is only repeated well inside that; after that it is left for a person
   await sql`update ama_os.efc_pay_notes set status = 'failed', error = 'EFC never answered: check for the note by hand' where status = 'sending' and first_try < now() - interval '20 hours'`;
-  while (n.sent + n.changed + n.failed < max && Date.now() - t0 < 90000) {
+  while (n.sent + n.changed + n.failed < max && Date.now() - t0 < 55000) {
     const x = (await sql`update ama_os.efc_pay_notes set status = 'sending', tries = tries + 1, first_try = coalesce(first_try, now()), at = now()
       where member_id = (select member_id from ama_os.efc_pay_notes where status = 'queued' or (status = 'sending' and at < now() - interval '10 minutes') order by at limit 1 for update skip locked) returning *`)[0];
     if (!x) break;
