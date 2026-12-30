@@ -45,6 +45,17 @@ async function ladderOf(school: string, pid: string) {
   return ladders.get(k)!;
 }
 
+/** 30 Dec 2026 (Tate): the Toolkit says "BJJ" for kids and adults; kids' belts go on EFC's "BJJ Kids". A student on BJJ Kids gets it there,
+ *  one on (adult) BJJ only stays on BJJ, and one on neither is placed by the belt: BJJ Kids when that belt is on BJJ Kids' ladder. */
+async function pidFor(school: string, programme: string, enrolled: string[], belt: string) {
+  const P = await progsOf(school), pid = P[progKey(programme)] ?? "";
+  if (progKey(programme) !== "bjj") return pid;
+  const kids = P["bjj kids"] ?? ""; if (!kids) return pid;
+  if (enrolled.includes(kids)) return kids;
+  if (pid && enrolled.includes(pid)) return pid;
+  return (await ladderOf(school, kids)).some((g) => beltKey(g.name) === beltKey(belt)) ? kids : pid;
+}
+
 /** Step 1: read EFC for the next students not yet checked (or checked over 6 hours ago and not updated). */
 export async function planTick(limit = 40) {
   await sql`insert into ama_os.belt_sync (mid, programme, name, school, belt, grading_date, passed_at)
@@ -60,10 +71,10 @@ export async function planTick(limit = 40) {
     const school = SCHOOLS[s(r.school).toLowerCase()] ?? s(r.school), mid = s(r.mid);
     let status = "", efc = "", gradeId = "", pid = "", err = "";
     try {
-      pid = (await progsOf(school))[progKey(r.programme)] ?? "";
+      const en = await efcGetFull(school, "/version/1/locations/" + await locOf(school) + "/members/" + mid + "/enrolment");
+      pid = await pidFor(school, s(r.programme), list((en.body as Row)?.programmes ?? []).map((x) => s(x.programmeId)), s(r.belt));
       if (!pid) status = "noprog", err = "EFC has no programme called " + s(r.programme);
       else {
-        const en = await efcGetFull(school, "/version/1/locations/" + await locOf(school) + "/members/" + mid + "/enrolment");
         const p = list((en.body as Row)?.programmes ?? []).find((x) => s(x.programmeId) === pid);
         if (en.code !== 200 || !p) status = "noprog", err = en.code !== 200 ? "EFC " + en.code : "not enrolled on " + s(r.programme) + " in EFC";
         // a belt AMA OS set that was since corrected down in the Toolkit is corrected in EFC too
@@ -115,6 +126,7 @@ export async function beltList() {
 /** The timer: check the next students, then, while "keep going" is on (settings efc_belts_auto, pressed by Mark or Tate), update up to
  *  30 of those marked update. A refusal from EFC (not allowed, 401/403) switches keep going off so it never hammers EFC. */
 export async function beltTick() {
+  await bjjKidsFix().catch((e) => console.error("bjj kids fix " + String(e)));
   const plan = await planTick(40);
   const on = s((await sql`select value from ama_os.settings where key = 'efc_belts_auto'`.catch(() => []))[0]?.value) === "on";
   if (!on) return { plan, auto: "off" };
@@ -128,12 +140,13 @@ export async function beltTick() {
  *  (with their sessions a week) are sent back with the new one, and the enrolment dates are left as they are (enrolledOn null, the
  *  current planned end kept). Anyone not a current member is left for a person: adding them would start an enrolment in EFC. */
 export async function addProgrammes(by: string, mids: string[]) {
-  const rows = await sql`select mid, programme, school, name from ama_os.belt_sync where status = 'noprog' and (${mids.length === 0} or mid = any(${mids}))`;
+  const rows = await sql`select mid, programme, school, name, belt from ama_os.belt_sync where status = 'noprog' and (${mids.length === 0} or mid = any(${mids}))`;
   const out: { name: string; programme: string; ok: boolean; why: string }[] = [];
   for (const r of rows) {
     const school = SCHOOLS[s(r.school).toLowerCase()] ?? s(r.school), mid = s(r.mid), loc = await locOf(school);
     try {
-      const pid = (await progsOf(school))[progKey(r.programme)] ?? "";
+      const en0 = await efcGetFull(school, "/version/1/locations/" + loc + "/members/" + mid + "/enrolment");
+      const pid = await pidFor(school, s(r.programme), list((en0.body as Row)?.programmes ?? []).map((x) => s(x.programmeId)), s(r.belt));
       if (!pid) { out.push({ name: s(r.name), programme: s(r.programme), ok: false, why: "EFC has no programme called " + s(r.programme) }); continue; }
       const en = await efcGetFull(school, "/version/1/locations/" + loc + "/members/" + mid + "/enrolment"), b = (en.body ?? {}) as Row;
       if (en.code !== 200) { out.push({ name: s(r.name), programme: s(r.programme), ok: false, why: "EFC " + en.code }); continue; }
@@ -152,4 +165,27 @@ export async function addProgrammes(by: string, mids: string[]) {
     } catch (e) { out.push({ name: s(r.name), programme: s(r.programme), ok: false, why: String((e as Error).message ?? e).slice(0, 120) }); }
   }
   return out;
+}
+
+/** 30 Dec 2026 (Tate: "Yes, BJJ Kids"), runs once: takes adult BJJ off the kids AMA OS added it to (they go on BJJ Kids instead), and
+ *  sends every BJJ grading back to be checked so the belt lands on BJJ Kids where the student is on it. Recorded in the audit. */
+async function bjjKidsFix() {
+  if ((await sql`select 1 from ama_os.audit where action = 'efc bjj kids fix' limit 1`).length) return;
+  const added = await sql`select distinct on (detail->>'mid') detail from ama_os.audit where action = 'efc programme added' and detail->>'programme' = 'BJJ' order by detail->>'mid', at desc`;
+  const out: Row[] = [];
+  for (const a of added) {
+    const d = a.detail as Row, school = SCHOOLS[s(d.school).toLowerCase()] ?? s(d.school), mid = s(d.mid), loc = await locOf(school);
+    const P = await progsOf(school), adult = P["bjj"] ?? "";
+    const en = await efcGetFull(school, "/version/1/locations/" + loc + "/members/" + mid + "/enrolment"), b = (en.body ?? {}) as Row;
+    const cur = list(b.programmes ?? []);
+    if (en.code !== 200 || !adult || !cur.some((x) => s(x.programmeId) === adult)) { out.push({ name: d.name, done: false, why: en.code !== 200 ? "EFC " + en.code : "not on adult BJJ" }); continue; }
+    const programmes = cur.filter((x) => s(x.programmeId) !== adult).map((x) => ({ programmeId: s(x.programmeId), sessionsPerWeek: x.sessionsPerWeek == null ? null : Number(x.sessionsPerWeek) }));
+    const kids = P["bjj kids"] ?? "", belt = s((await sql`select belt from ama_os.belt_sync where mid = ${mid} and programme = 'BJJ'`)[0]?.belt);
+    const toKids = kids && !programmes.some((x) => x.programmeId === kids) && (await ladderOf(school, kids)).some((g) => beltKey(g.name) === beltKey(belt));
+    if (toKids) programmes.push({ programmeId: kids, sessionsPerWeek: null }); // the kids who weren't on any BJJ go on BJJ Kids instead
+    const w = await efcWrite(school, "PUT", "/version/1/locations/" + loc + "/members/" + mid + "/enrolment/enrol", { enrolledOn: null, expiredOn: b.expiredOn ?? null, programmes });
+    out.push({ name: d.name, done: w.code >= 200 && w.code < 300, why: w.code >= 200 && w.code < 300 ? "adult BJJ taken off" + (toKids ? ", put on BJJ Kids" : "") : "EFC " + w.code });
+  }
+  await sql`update ama_os.belt_sync set status = '', checked_at = null where programme = 'BJJ'`;
+  await sql`insert into ama_os.audit (actor, action, detail) values ('AMA OS (for Tate)', 'efc bjj kids fix', ${sql.json({ out } as never)})`;
 }
