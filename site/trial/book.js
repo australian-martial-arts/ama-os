@@ -47,6 +47,7 @@
     const n = near(); if (n && !T.day && !T.slot) { const gap = d => Math.abs(new Date(noon(d)) - new Date(noon(dOf(n.slot)))); T.day = Object.keys(t.days).sort((a, b) => gap(a) - gap(b) || a.localeCompare(b))[0] || ''; } };
   // the class a brother, sister or friend already has: the calendar starts on that day
   const near = () => { const g = T.groups[T.groups.length - 1]; return g ? { slot: g.slot, text: `${names(g.kids.map(k => k.first || 'You'))}: ${nice(g.name)}, ${at(g.slot)}` } : T.f && T.f.slot ? { slot: T.f.slot, text: `${T.f.first}'s class: ${at(T.f.slot)}` } : null; };
+  const sizes = c => c.sizes || I.sizes; // the shirt sizes for this class
   const GO = () => PASS ? 'Go to payment' : 'Book the free trial';
   const total = () => T.groups.reduce((n, g) => n + g.kids.length, 0) + T.kids.length;
   const can = n => n === 1 || (!!school() && (n === 2 || (!!cls() && (n === 3 || (!!T.slot && (!PASS || !!T.slot2 || T.later))))));
@@ -115,7 +116,7 @@
   function details() {
     const c = cls(), v = T.v, n = T.kids.length, mine = c.adult && T.me && !T.groups.some(g => g.me), left = 4 - T.groups.reduce((a, g) => a + g.kids.length, 0);
     const f = (id, l, type, attr) => `<label class="f">${l}<input id="${id}" name="${id}" type="${type}" value="${esc(v[id] || '')}" ${attr}></label>`;
-    const size = i => PASS ? `<label class="f">T-shirt size<select id="kz${i}" data-k="size" data-i="${i}">${opts(I.sizes, T.kids[i].size, 'Choose…')}</select></label>` : '';
+    const size = i => PASS ? `<label class="f">T-shirt size<select id="kz${i}" data-k="size" data-i="${i}">${opts(sizes(c), T.kids[i].size, 'Choose…')}</select></label>` : '';
     const kids = T.kids.map((k, i) => i === 0 && mine ? genF(0, women(c)) + size(0) : `<div class="kid">${n > 1 ? `<h3>Student ${i + 1}</h3>` : ''}<div class="two"><label class="f">Student's first name<input id="kf${i}" data-k="first" data-i="${i}" maxlength="40" value="${esc(k.first)}" autocomplete="off"></label><label class="f">Student's last name<input id="kl${i}" data-k="last" data-i="${i}" maxlength="40" value="${esc(k.last)}" autocomplete="off"></label></div>
       ${c.adult && !(k.d || k.m || k.y) ? '' : `${dobF(i)}<div id="sg${i}" aria-live="polite">${suggest(i)}</div>`}
       ${genF(i, women(c))}
@@ -209,7 +210,7 @@
     const bad = [], c = cls(), v = T.v, me = c.adult && T.me && !T.groups.some(g => g.me), no = (id, w) => bad.push([$(id), w]), nm = (id, x, w) => { x = (x || '').trim(); if (!x) no(id, w); else if (!NAME.test(x)) no(id, 'Please use letters only.'); };
     if (all || me) { nm('first', v.first, 'Please add your first name.'); nm('last', v.last, 'Please add your last name.'); }
     if (all) { if (!MOB(v.mobile || '')) no('mobile', 'Please add a mobile that starts with 04.'); if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test((v.email || '').trim())) no('email', 'Please add your email address.'); }
-    T.kids.forEach((k, i) => { if (i === skip) return; if (!okG(c, k)) no('kg' + i, k.g ? `${esc(nice(c.name))} is for women. Please go back and choose another class.` : 'Please choose a gender. This class is for women.'); if (i === 0 && me) { if (PASS && !k.size) no('kz0', 'Please choose a t-shirt size.'); return; } nm('kf' + i, k.first, "Please add the student's first name."); nm('kl' + i, k.last, "Please add the student's last name."); if ((!c.adult || k.d || k.m || k.y) && !dob(k)) no((k.d ? k.m ? 'dy' : 'dm' : 'dd') + i, k.d && k.m && k.y ? 'Please check their date of birth.' : 'Please add their date of birth.'); else if (dob(k) && !suits(c, ageOf(k))) no('dd' + i, 'Please choose a class that suits this date of birth.'); if (PASS && !k.size) no('kz' + i, 'Please choose a t-shirt size.'); });
+    T.kids.forEach((k, i) => { if (i === skip) return; if (!okG(c, k)) no('kg' + i, k.g ? `${esc(nice(c.name))} is for women. Please go back and choose another class.` : 'Please choose a gender. This class is for women.'); if (i === 0 && me) { if (PASS && !sizes(c).includes(k.size)) no('kz0', 'Please choose a t-shirt size.'); return; } nm('kf' + i, k.first, "Please add the student's first name."); nm('kl' + i, k.last, "Please add the student's last name."); if ((!c.adult || k.d || k.m || k.y) && !dob(k)) no((k.d ? k.m ? 'dy' : 'dm' : 'dd') + i, k.d && k.m && k.y ? 'Please check their date of birth.' : 'Please add their date of birth.'); else if (dob(k) && !suits(c, ageOf(k))) no('dd' + i, 'Please choose a class that suits this date of birth.'); if (PASS && !sizes(c).includes(k.size)) no('kz' + i, 'Please choose a t-shirt size.'); });
     if (all && !$('consent').checked) no('consent', 'Please tick this box to book.');
     bad.sort((a, b) => a[0].compareDocumentPosition(b[0]) & 4 ? -1 : 1);
     bad.forEach(([x, w], i) => { x.setAttribute('aria-invalid', 'true'); (x.closest('.dob') || x.closest('label')).insertAdjacentHTML('beforeend', `<span class="er" id="er${i}">${w}</span>`); x.setAttribute('aria-describedby', 'er' + i); });
