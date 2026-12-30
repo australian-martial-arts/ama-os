@@ -101,11 +101,11 @@ export function buildRaw(b: Row): string | Row {
   if (files.reduce((a, f) => a + s(f.data).length * 0.75, 0) > 18e6) return { ok: false, error: "Attachments are too big (18 MB at most)." };
   const head = ["From: Australian Martial Arts <" + GMAIL_BOX + ">", "To: " + to, ...(s(b.cc).trim() ? ["Cc: " + s(b.cc).trim()] : []), "Subject: " + enc(subject || "(no subject)"),
     ...(s(b.inReplyTo) ? ["In-Reply-To: " + s(b.inReplyTo), "References: " + (s(b.refs) ? s(b.refs) + " " : "") + s(b.inReplyTo)] : []), "MIME-Version: 1.0"];
-  const bnd = "amaos" + Date.now().toString(36), html = s(b.html).trim() ? cleanHtml(s(b.html)) : "";
+  const bnd = "amaos" + Date.now().toString(36), html = s(b.html).trim() ? cleanHtml(s(b.html)) : s(b.sigHtml) ? s(b.sigBody).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br>") : ""; // 30 Dec 2026: the signature card needs the formatted version
   // with formatting: the words as plain text and the formatted version together (multipart/alternative), so every mail app shows one
   const alt = "amaalt" + Date.now().toString(36), bodyPart = html
     ? ['Content-Type: multipart/alternative; boundary="' + alt + '"', "", "--" + alt, "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: base64", "", wrap(b64u(body)),
-      "--" + alt, "Content-Type: text/html; charset=UTF-8", "Content-Transfer-Encoding: base64", "", wrap(b64u('<div style="font-family: Arial, Helvetica, sans-serif; font-size: 14px; line-height: 1.5">' + html + "</div>")), "--" + alt + "--"]
+      "--" + alt, "Content-Type: text/html; charset=UTF-8", "Content-Transfer-Encoding: base64", "", wrap(b64u('<div style="font-family: Arial, Helvetica, sans-serif; font-size: 14px; line-height: 1.5">' + html + s(b.sigHtml) + "</div>")), "--" + alt + "--"]
     : ["Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: base64", "", wrap(b64u(body))];
   const lines = !files.length ? [...head, ...bodyPart]
     : [...head, 'Content-Type: multipart/mixed; boundary="' + bnd + '"', "", "--" + bnd, ...bodyPart,
@@ -119,7 +119,11 @@ export function buildRaw(b: Row): string | Row {
 export async function gmail(me: { name: string; first: string; role: string }, b: Row): Promise<Row> {
   const op = s(b.op);
   try {
-    if (op === "status") { try { const p = await g("/profile"); return { ok: true, connected: true, box: s(p.emailAddress), staff: me.name.split(" ")[0] }; } catch (e) { return { ok: true, connected: false, why: String((e as Error).message) === "NOTCONNECTED" ? "" : String((e as Error).message), canConnect: me.first === "mark" || me.first === "tate" }; } }
+    if (op === "sigsave") { const E = await import("./emailsig.ts"); const first = me.name.split(" ")[0]; if (!E.SIG_ON(first)) return { ok: false, error: "Not switched on for you yet." };
+      await E.sigSave(first, me.name, b); const g2 = await E.sigFor(me.name, first); return { ok: true, sig: { ...g2, html: E.sigHtml(g2) } }; }
+    if (op === "status") { try { const p = await g("/profile"); const first = me.name.split(" ")[0], E = await import("./emailsig.ts");
+      const sg = E.SIG_ON(first) ? await E.sigFor(me.name, first).then((x) => ({ ...x, html: E.sigHtml(x) })).catch(() => null) : null;
+      return { ok: true, connected: true, box: s(p.emailAddress), staff: first, sig: sg }; } catch (e) { return { ok: true, connected: false, why: String((e as Error).message) === "NOTCONNECTED" ? "" : String((e as Error).message), canConnect: me.first === "mark" || me.first === "tate" }; } }
     if (op === "connect") { if (me.first !== "mark" && me.first !== "tate") return { ok: false, error: "Only Mark connects the inbox." }; return await gmailConnectUrl(me.name); }
     if (op === "list") {
       const box = ({ inbox: "in:inbox", unread: "in:inbox is:unread", starred: "is:starred", sent: "in:sent", all: "" } as Record<string, string>)[s(b.box) || "inbox"] ?? "in:inbox";
@@ -167,7 +171,13 @@ export async function gmail(me: { name: string; first: string; role: string }, b
     if (op === "send") {
       const to = s(b.to).trim(), subject = s(b.subject).trim(), body = s(b.body).trim();
       if (!to || !body) return { ok: false, error: "Add who it's to and the message." };
-      const rr = buildRaw(b); if (typeof rr !== "string") return rr; const raw = rr;
+      let bb = b; const first = me.name.split(" ")[0], E = await import("./emailsig.ts");
+      if (E.SIG_ON(first)) { // 30 Dec 2026: the signature card under "Kind regards,"
+        const sg = await E.sigFor(me.name, first), core = E.stripOldSig(s(b.body), first), nm = first.replace(/[^A-Za-z-]/g, "");
+        const h = s(b.html).trim() ? s(b.html).replace(new RegExp("(<br\\s*/?>|</div>\\s*<div>|\\s)*" + nm + "\\s*(<br\\s*/?>|</div>\\s*<div>)\\s*Australian Martial Arts\\s*(</div>)?\\s*(<br\\s*/?>|<div><br\\s*/?></div>|\\s)*$", "i"), "$3") : "";
+        bb = { ...b, body: core + "\n" + E.sigText(sg), sigBody: core, html: h, sigHtml: E.sigHtml(sg) };
+      }
+      const rr = buildRaw(bb); if (typeof rr !== "string") return rr; const raw = rr;
       const r = await g("/messages/send", { method: "POST", body: JSON.stringify({ raw, ...(s(b.threadId) ? { threadId: s(b.threadId) } : {}) }) });
       if (s(b.threadId)) await sql`update ama_os.email_threads set last_in = false, last_at = now(), n = n + 1, handler = case when handler = '' then ${me.name} else handler end, handler_at = coalesce(handler_at, now()) where id = ${s(b.threadId)}`.catch(() => {});
       if (s(b.threadId)) { const W = await import("./emailwork.ts"); await W.setRead([s(b.threadId)], true).catch(() => {}); } // 29 Dec 2026: answered = read, as in Gmail
