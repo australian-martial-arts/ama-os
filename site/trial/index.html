@@ -64,7 +64,7 @@ fieldset{border:0;margin:0;padding:0;min-width:0}legend{padding:0;font-size:15px
 .end{max-width:620px;margin:16px auto 0;text-align:center;padding:32px 20px}.end .tk{width:76px;height:76px;border-radius:50%;background:var(--y);color:var(--g3);display:grid;place-items:center;margin:0 auto 16px;box-shadow:inset 0 0 0 4px rgba(0,61,41,.14)}.end .tk svg{width:36px;height:36px}.end dl{text-align:left;margin:20px 0}
 .load{min-height:180px;display:grid;place-items:center;color:var(--mut)}
 .pop{animation:pop .2s ease-out}@keyframes pop{from{opacity:0;transform:translateY(6px)}}@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-@media (max-width:859px){.side .sum{display:none}.bk[data-s] .side{display:none}.pic{aspect-ratio:2/1}}
+@media (max-width:859px){.side .sum{display:none}.bk[data-s] .side{display:none}.pic{aspect-ratio:2/1}.pic img{object-position:50% 20%}}
 @media (max-width:359px){header b{font-size:13.5px}.row img{width:72px}}
 @media (min-width:860px){main{padding-top:32px}.bk{grid-template-columns:320px 1fr;gap:24px}.side{position:sticky;top:24px;display:grid;gap:16px}.card{padding:28px 32px}.sum.card{padding:16px 20px}h1{font-size:30px}.when{grid-template-columns:minmax(0,1fr) 220px}.tms{grid-template-columns:1fr}.two{grid-template-columns:1fr 1fr}.faq{margin-left:344px}}
 </style>
@@ -91,9 +91,9 @@ fieldset{border:0;margin:0;padding:0;min-width:0}legend{padding:0;font-size:15px
   // what each class is: photo, a line about it, and whether it's one of the main (age group) classes
   const KIND = [[/^mini dragons/i, 'mini', 'A fun class for toddlers, with a parent beside them', 1], [/^little dragons/i, 'little', 'Confidence, focus and getting ready for school', 2], [/^dragons/i, 'dragons', 'High-energy classes that build confidence and focus', 3],
     [/^ninjas/i, 'ninjas', 'Setting goals, getting fit and learning self-defence', 4], [/^teens/i, 'teens', 'Get fit, have fun and learn self-defence', 5], [/^adults/i, 'adults', 'Get fit and learn self-defence', 6], [/^family/i, 'family', 'Parents and children train together', 7],
-    [/bjj/i, 'bjj', 'Brazilian Jiu-Jitsu: grappling and self-defence'], [/kick/i, 'kickboxing', 'A full-body workout with practical combinations'], [/kung fu/i, 'kungfu', 'YiQuan Kung Fu: resilience, confidence and discipline'], [/tricking/i, 'tricking', 'Martial arts kicks with flips and twists'],
+    [/bjj/i, 'bjj', 'Brazilian Jiu-Jitsu: grappling and self-defence'], [/kick/i, 'kickboxing', 'A full-body workout with practical combinations'], [/kung fu/i, 'kungfu', 'YiQuan Kung Fu: resilience, confidence and discipline'], [/tricking/i, 'girl', 'Martial arts kicks with flips and twists'],
     [/women/i, 'women', 'A women-only class, for women 18 and over'], [/recovery/i, 'women', 'Low impact: tai chi, toning and self-defence at your own pace'], [/neuro/i, 'little', '']];
-  const kind = c => { const k = KIND.find(x => x[0].test(c.name)) || [0, 'hero', '']; return { img: k[1], about: k[2], main: k[3] || 0 }; };
+  const kind = c => { const k = KIND.find(x => x[0].test(c.name)) || [0, 'welcome', '']; return { img: k[1], about: k[2], main: k[3] || 0 }; };
   const nice = n => n.replace(/\s*\((?=[^)]*\d)[^)]*\)/g, '').trim();
   const who = c => { const m = /\(([^)]*\d[^)]*)\)/.exec(c.name); return m ? m[1].replace(/^(\d+)\+.*$/, '$1 and over').replace(/(\d)-(\d)/, '$1 to $2').toLowerCase() : c.adult ? '18 and over' : /kids|teens/i.test(c.name) ? c.ages[0] + ' to ' + c.ages[c.ages.length - 1] + ' years' : ''; };
   const img = n => `/trial/img/${n}.webp`;
@@ -168,11 +168,11 @@ fieldset{border:0;margin:0;padding:0;min-width:0}legend{padding:0;font-size:15px
   const FAQ = [['Is the trial really free?', "Yes. It's one full class, and you don't have to sign up to anything."], ['What should we wear and bring?', 'Comfortable clothes, like shorts or trackpants and a t-shirt, and a water bottle. Tie long hair back. Training is barefoot.'],
     ['What happens on the day?', "Arrive 10 minutes early so we can say hello and show you around. Parents are welcome to watch. After class the instructor will tell you how it went and which class would suit best."], ['What happens after I book?', "We'll send you a text and an email with the details. If you can't make it, reply to the text and we'll find another time."], ["We've never done martial arts. Is that OK?", 'Yes. Most people who come to a trial are beginners.']];
   root.innerHTML = `${I.test ? '<p class="test"><b>Preview.</b> You can try the whole page. Nothing is booked and nothing is sent.</p>' : ''}
-    <div class="bk" id="bk"><aside class="side"><div class="pic"><img id="pic" src="${img('hero')}" alt=""></div><div class="card sum" id="sum"></div></aside>
+    <div class="bk" id="bk"><aside class="side"><div class="pic"><img id="pic" src="${img('welcome')}" alt=""></div><div class="card sum" id="sum"></div></aside>
     <section class="card"><ol class="steps" id="steps" aria-label="Steps"></ol><div id="view"></div></section>
     </div><div class="card faq" style="margin-top:16px"><h2>Common questions</h2>${FAQ.map(([a, b]) => `<details><summary>${a}</summary><p>${b}</p></details>`).join('')}</div>`;
   const view = $('view'), STEPS = ['School', 'Class', 'Day', 'Details'];
-  const side = () => { const c = cls(), s = school(), src = img(c ? kind(c).img : 'hero'); if ($('pic').getAttribute('src') !== src) $('pic').src = src;
+  const side = () => { const c = cls(), s = school(), src = img(c ? kind(c).img : 'welcome'); if ($('pic').getAttribute('src') !== src) $('pic').src = src;
     const row = (t, v, none) => `<div><dt>${t}</dt><dd ${v ? '' : 'class="no"'}>${v || none}</dd></div>`;
     $('sum').innerHTML = `<h2>Your free trial</h2><dl>${row('Where', s && `AMA ${esc(s.name)}<small>${esc(s.address)}</small>`, 'Pick a school')}${row('Class', c && esc(nice(c.name)), 'Pick a class')}${row('When', T.slot && `${dayS(T.day)}, ${time(T.slot)}`, 'Pick a day and time')}</dl>`; };
   const draw = focus => { const n = T.step; if (n > 1) $('bk').dataset.s = n; else delete $('bk').dataset.s;

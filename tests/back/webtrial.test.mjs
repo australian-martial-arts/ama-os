@@ -9,6 +9,7 @@ test('ages come from the class name', () => {
   assert.deepEqual(agesFor('Mini Dragons (18-36 months)').ages, ['18 to 23 months', '2', '3']);
   for (const c of ['Adults (18+)', 'Adults (18+ years)', 'Kung Fu Adults', "Women's Only Class", 'BJJ Adults']) assert.deepEqual(agesFor(c), { ages: [], adult: true }, c);
   assert.equal(agesFor('Family Class (6+ years)').ages.at(-1), '18 or over'); assert.equal(agesFor('Kickboxing (Sparring) (13+ years)').ages[0], '13');
+  assert.equal(agesFor('BJJ Family').ages[0], '6'); assert.equal(agesFor('Kung Fu Family').ages[0], '5');
   assert.deepEqual(agesFor('BJJ Teens').ages, ['13', '14', '15', '16', '17']); assert.equal(agesFor('Kick Boxing for Kids (Light Contact)').ages[0], '6');
 });
 test('names that could carry a link or a message into a text are refused', () => {
