@@ -996,7 +996,7 @@ Deno.serve(async (req) => {
     }
     if (b.act === "famplus") { // 29 Dec 2026 (Tate): the new family page: memberships, payments, belts, training, bookings (read only). Payment data only with the pay permission.
       if (!familyOk(me) || hubRole === "instructor") return json({ ok: false, error: "Family details need the Family, Trials, Book or Calls screen (Staff access)." }, 403);
-      try { return json(await (await import("../_shared/famplus.ts")).famPlus(b as unknown as Record<string, unknown>, { name: String(me.name), money })); } catch (e) { console.log("famplus " + String((e as Error).message ?? e).slice(0, 200)); return json({ ok: false, error: "Couldn't get the payments and belts just now." }); }
+      try { return json(await (await import("../_shared/famplus.ts")).famPlus(b as unknown as Record<string, unknown>, { name: String(me.name), money, makeup: ["mark", "tate"].includes(String(me.first)) })); } catch (e) { console.log("famplus " + String((e as Error).message ?? e).slice(0, 200)); return json({ ok: false, error: "Couldn't get the payments and belts just now." }); }
     }
     if (b.act === "makeup") { // 30 Dec 2026 (Tate): make-up classes: put a family's on their EFC credits or take them out, or change the settings (Mark and Tate)
       if (!["mark", "tate"].includes(String(me.first))) return json({ ok: false, error: "Only Mark and Tate can do this for now." }, 403);

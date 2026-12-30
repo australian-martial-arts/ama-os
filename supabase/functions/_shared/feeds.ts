@@ -231,7 +231,7 @@ export async function buildFeeds(only?: string) {
 export async function oldDays(from: string, n: number) {
   const today = ymdNow(), have = (await sql`select school, ymd::text as ymd, at from ama_os.efc_class_scans`) as unknown as { school: string; ymd: string; at: string }[], edge = shift(today, -SCAN_BACK);
   const due = scanDue(today, have, Date.now(), Math.min(STORE - 10, gap(today, from))).filter((x) => x.ymd < edge), t0 = Date.now(), errs: string[] = []; let days = 0;
-  for (let i = 0; i < Math.min(due.length, n) && errs.length < 3 && Date.now() - t0 < 40000; i += 4) await Promise.all(due.slice(i, i + 4).map(async (x) => { try { await scanDay(x.school, x.ymd); days++; } catch (e) { errs.push(s((e as Error).message ?? e).slice(0, 100)); } }));
+  for (let i = 0; i < Math.min(due.length, n) && errs.length < 3 && Date.now() - t0 < 25000; i += 6) await Promise.all(due.slice(i, i + 6).map(async (x) => { try { await scanDay(x.school, x.ymd); days++; } catch (e) { errs.push(s((e as Error).message ?? e).slice(0, 100)); } }));
   return { days, left: due.length - days, errs };
 }
 /** Every 10 minutes: read a few class registers and subscriptions. Building is its own job (feedBuildTick), so neither runs out of CPU time. */

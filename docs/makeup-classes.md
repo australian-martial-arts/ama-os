@@ -9,15 +9,16 @@ Code: `_shared/makeup.ts` (the rule is explained at the top), migration 0219, sh
 - Names: Black Belt Club, Masters Club and Black Sash Club are one class a week each, as on EFC's enrolments (Tate, 30 Dec 2026). The hub's own count, used on other screens, says two.
 - They last 12 months (`makeup_months`), to the end of that week. Holds, unlimited, closed weeks and weeks a membership changed add nothing.
 - A week is closed with two or more days on the Closed dates list, or when a school had nobody on two or more days it usually has classes.
-- Counted from `makeup_from` (29 Dec 2025). AMA OS reads EFC's registers back to that day, newest first (40 school days every 2 minutes, `readTick`), and keeps them 800 days. Nothing goes to EFC until they're all in.
+- Counted from `makeup_from` (29 Dec 2025). AMA OS reads EFC's registers back to that day, newest first (60 school days a minute, `readTick`), and keeps them 800 days. Nothing goes to EFC until they're all in.
 - Holds from before the hub kept them aren't known, so those weeks look missed.
 - Every student's number: `ama_os.cache` key `makeup_list`, rebuilt hourly.
 
 ## EFC credits
 - They are EFC's own credits on the student's programme ("for booking sessions beyond the weekly allowance"), not notes.
 - EFC's balance is read before every change. If EFC took a credit for a booking, AMA OS counts it and doesn't take another; if it didn't, AMA OS takes it off once the extra class is attended. Credits the family bought are never touched.
-- "Add as EFC credits" on the family page does one family now and keeps it in step every 10 minutes. "Take out of EFC" undoes it.
-- Every family: Mark or Tate, amaos-dash act `makeup` `{op: "set", efc: true}` (off to start). `{op: "set", months: 6}` changes how long they last (1 to 24), `{op: "set", from: "2026-10-05"}` the day they count from.
+- Only Mark and Tate see make-up classes: the server leaves them out for everyone else, and the Member Hub has none of it. EFC's own family app may show credits (not confirmed), so nothing can be added while `makeup_efc` is off.
+- `{op: "set", efc: "try"}` turns on the button for one family at a time. "Add as EFC credits" on the family page does one family now and keeps it in step every 10 minutes. "Take out of EFC" undoes it.
+- Every family: Mark or Tate, amaos-dash act `makeup` `{op: "set", efc: "on"}` (off to start). `{op: "set", months: 6}` changes how long they last (1 to 24), `{op: "set", from: "2026-10-05"}` the day they count from.
 - Before that: refresh `makeup:preview` (kept in `ama_os.cache` as `preview:makeup`) counts what would be added, and how many of 20 students have a weekly limit in EFC. Without a limit EFC never takes a credit itself; AMA OS does it.
 - When one on EFC runs out, the credit comes off and a note goes on the student's EFC account: "Makeup credit from 14/12/2026 expired" (the Monday of the week it was missed). `ama_os.makeup_expired`.
 - `ama_os.makeup_efc` is what AMA OS has put in EFC; `ama_os.makeup_log` is every change.
