@@ -11,7 +11,13 @@ type Row = Record<string, unknown>;
 const s = (v: unknown) => (v == null ? "" : String(v)).trim();
 const list = (b: unknown): Row[] => { const x = b as Row; for (const k of ["records", "items", "data", "grades", "programmes"]) if (Array.isArray(x?.[k])) return x[k] as Row[]; return Array.isArray(b) ? b as Row[] : []; };
 /** "Green" and "Green Belt", "Red Two Belt" and "red two": the same belt. */
-export const beltKey = (v: unknown) => s(v).toLowerCase().replace(/\bbelt\b/g, "").replace(/[^a-z0-9/]+/g, " ").replace(/\s+/g, " ").trim();
+// 30 Dec 2026: black belts are written differently: the Toolkit "1st Dan Level 1" / "1st Dan Black Belt", EFC "Black Belt: First Dan Level 1"
+const ORD: Record<string, string> = { "1st": "first", "2nd": "second", "3rd": "third", "4th": "fourth", "5th": "fifth", "6th": "sixth", "7th": "seventh", "8th": "eighth", "9th": "ninth" };
+export const beltKey = (v: unknown) => {
+  let k = s(v).toLowerCase().replace(/\bbelt\b/g, "").replace(/[^a-z0-9/]+/g, " ").replace(/\s+/g, " ").trim();
+  if (/\bdan\b/.test(k)) k = k.replace(/\b(\d+(?:st|nd|rd|th))\b/g, (m) => ORD[m] ?? m).replace(/\bblack\b/g, "").replace(/\s+/g, " ").trim();
+  return k;
+};
 const progKey = (v: unknown) => s(v).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 const SCHOOLS: Record<string, string> = { west: "Auburn", auburn: "Auburn", marrickville: "Marrickville", concord: "Concord", sydenham: "Sydenham", sylvania: "Sylvania" };
 
