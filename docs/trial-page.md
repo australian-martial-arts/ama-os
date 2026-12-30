@@ -1,0 +1,17 @@
+# Book a free trial page (30 Dec 2026, Tate)
+
+`site/trial/` (https://ama-os.train-ama.com/trial/), modelled on ADA's. School, class, day and time, details. Up to 4 students in one
+go, in the same or different classes. Links can choose for people: `/trial/?school=Marrickville&class=dragons`.
+
+- Function: `amaos-trial` (public). Checks: `_shared/webtrialck.ts`. Times and booking: `_shared/webtrial.ts`, which books through
+  `trialBook` in `_shared/trials.ts`, the same as staff.
+- Classes come from GHL: every active "Book a Trial | school | class" calendar (the AI receptionist's list). Closed days, the Christmas
+  days in `voicebreak.ts` and anything within an hour are left out.
+- **Off until switched on.** It shows "Preview" and books nothing until `ama_os.settings` has `trial_page` = `on`. Mark's OK first:
+  a real booking sends the usual trial texts and email (`trialmsg.ts`, and GHL's own confirmation).
+- Staff see a booking under "Online bookings to confirm" on My Day. If a booking doesn't finish, or the family already has a trial, it
+  goes on "Calls to return" instead.
+- A family already in GHL keeps its own name, email and source; what they typed goes in the note.
+- Not done: the website, ads and texts still link to the GHL page (train.australianmartialarts.com.au/book). This page has no Google or
+  Meta ad tracking, so add that before ads point here.
+- Tests: `tests/back/webtrial.test.mjs`, `tests/back/trial-page.test.mjs`, `supabase/tests/security/tabwebtrial.test.ts`.

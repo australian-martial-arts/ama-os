@@ -1,0 +1,117 @@
+// 30 Dec 2026 (Tate): the public Book a free trial page (site/trial/), served by the amaos-trial function.
+// The classes and free times are the ones the AI receptionist books from: "Book a Trial | school | class" calendars in GHL, less AMA's
+// closed days and each school's Christmas days, with an hour's notice. A booking is made by trialBook, the same as a staff booking, so
+// GHL and AMA OS send the usual trial texts and email; this file sends nothing.
+// The booking is NOT added to "Hub trial bookings": as with GHL's own booking page, that is what puts it on My Day's "Online bookings
+// to confirm" until a staff member rings and does the fact finding.
+// Test mode until ama_os.settings 'trial_page' = 'on' (Mark's OK first): everything is checked and nothing is booked.
+import { sql } from "./amaos.ts";
+import { ghl } from "./ghl.ts";
+import { closedMap } from "./deputy.ts";
+import { hitLimit } from "./seclimit.ts";
+import { ghlSend, receptionistCalendars, slotsFor, trialBook, whyOptions } from "./trials.ts";
+import { ADDRESS, PARKING } from "./trialmsg.ts";
+import { BREAK_EXTRA, breakOn } from "./voicebreak.ts";
+import { tab } from "./wave1.ts";
+import { agesFor, type Ask, knowLine, readAsk } from "./webtrialck.ts";
+
+type Row = Record<string, unknown>;
+type Slots = { ok: boolean; failed?: number; days?: { ymd: string; slots: { iso: string; cal: string }[] }[] };
+const s = (v: unknown) => String(v ?? "").trim(), TZ = "Australia/Sydney", WHO = "the website trial page", SOURCE = "Website trial page";
+const CALL = "Please call us on (02) 9569 1943.";
+const ymd = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(d);
+const hour = (iso: string) => Number(new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", hour12: false }).format(new Date(iso))) % 24;
+const isOn = async () => (await sql`select value from ama_os.settings where key = 'trial_page'`)[0]?.value === "on";
+
+/** The schools, their classes and who each is for. */
+export async function wtInfo() {
+  const [cals, why, on] = await Promise.all([receptionistCalendars(), whyOptions(), isOn()]);
+  return { ok: true, test: !on, why, schools: Object.keys(ADDRESS).map((name) => ({ name, address: ADDRESS[name], parking: PARKING[name] ?? "",
+    classes: cals.filter((c) => c.loc === name).map((c) => ({ id: c.id, name: c.cls, ...agesFor(c.cls) })) })).filter((x) => x.classes.length) };
+}
+async function closed(loc: string): Promise<Record<string, string>> {
+  const own = Object.fromEntries((BREAK_EXTRA[loc] ?? []).map((d) => [d, "Closed"]));
+  try { return { ...own, ...await closedMap(tab, (v) => ymd(new Date(s(v)))) }; } catch (e) { console.log("trial page closed dates: " + e); return own; }
+}
+async function free(cal: { ids: string[]; loc: string }, fresh: boolean) {
+  const k = "voice_slots_" + [...cal.ids].sort().join(",").slice(0, 180); // shared with the AI receptionist (60 seconds)
+  const get = async (): Promise<Slots> => {
+    if (!fresh) { const hit = (await sql`select data from ama_os.cache where key = ${k} and at > now() - interval '60 seconds'`)[0]; if (hit) return hit.data as Slots; }
+    const r = await slotsFor(cal.ids) as Slots;
+    if (r.ok && !r.failed) await sql`insert into ama_os.cache (key, data, at) values (${k}, ${sql.json(r as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`.catch(() => {});
+    return r;
+  };
+  const [r, off] = await Promise.all([get(), closed(cal.loc)]), soonest = Date.now() + 3600000, seen = new Set<number>();
+  const days = (r.days ?? []).filter((d) => !off[d.ymd]).map((d) => ({ d: d.ymd, slots: d.slots.filter((x) => { const t = new Date(x.iso).getTime(); if (t < soonest || seen.has(t) || !breakOn(cal.loc, d.ymd, hour(x.iso))) return false; seen.add(t); return true; }) })).filter((d) => d.slots.length);
+  return { failed: !!r.failed, days };
+}
+export async function wtTimes(b: Row) {
+  const cal = (await receptionistCalendars()).find((c) => c.id === s(b.calendarId)); if (!cal) return { ok: false, error: "That class isn't open for trials just now. Please choose another." };
+  const r = await free(cal, false);
+  if (r.failed && !r.days.length) return { ok: false, error: "We couldn't load the times just now. Please try again." };
+  return { ok: true, days: r.days.map((d) => ({ d: d.d, slots: d.slots.map((x) => x.iso) })) };
+}
+
+/** The GHL contact with this mobile, if there is one. Throws if GHL can't say: a booking must never write over a family by accident. */
+async function known(m: string): Promise<Row | null> {
+  const r = await ghlSend("GET", "/contacts/search/duplicate?locationId=mJHWOMMUzCTf7U6UVESA&number=" + encodeURIComponent("+61" + m.slice(1)), undefined); if (r.code !== 200) throw new Error("GHL contact check " + r.code);
+  const c = JSON.parse(r.body).contact as Row | null; if (!c || !s(c.id)) return null;
+  const d = await ghl("/contacts/" + s(c.id)); return (d.contact ?? d) as Row;
+}
+/** On My Day, under Calls to return, when the page couldn't finish: nobody is left thinking they are booked. */
+async function callBack(a: Ask, school: string, why: string) {
+  const who = a.first + " " + a.last, d9 = a.mobile.slice(-9);
+  await sql`insert into ama_os.callbacks (name, mobile, school, topic, students, details, source) select ${who}, ${a.mobile}, ${school}, 'trial', ${a.students.map((x) => x.first + " " + x.last).join(", ").slice(0, 120)}, ${why.slice(0, 600)}, ${SOURCE}
+    where not exists (select 1 from ama_os.callbacks where status = 'open' and source = ${SOURCE} and right(regexp_replace(mobile, '\\D', '', 'g'), 9) = ${d9} and at > now() - interval '1 day')`.catch((e) => console.log("trial page callback: " + e));
+}
+
+export async function wtBook(b: Row, ip: string): Promise<Row> {
+  if (s(b.website)) return { ok: false, error: "Please try again." }; // spam trap
+  const got = readAsk(b); if ("error" in got) return { ok: false, error: got.error };
+  const a = got.ask, on = await isOn(), cals = await receptionistCalendars();
+  // every class, age and time is checked again here, against GHL's live calendar
+  const picks: { cal: (typeof cals)[0]; slot: { iso: string; cal: string } }[] = [];
+  const lists = new Map<string, Awaited<ReturnType<typeof free>>>();
+  if (!await hitLimit(sql, "wtrial_ip_" + ip, 12, 3600) || !await hitLimit(sql, "wtrial_m_" + a.mobile, 6, 86400) || !await hitLimit(sql, "wtrial_all", 80, 3600)) return { ok: false, error: "We've had a few tries from you already. " + CALL };
+  for (const st of a.students) {
+    const cal = cals.find((c) => c.id === st.calendarId); if (!cal) return { ok: false, gone: true, error: "That class isn't open for trials just now. Please choose another." };
+    const g = agesFor(cal.cls); if (g.adult) st.age = ""; else if (!g.ages.includes(st.age)) return { ok: false, error: "Please choose " + st.first + "'s age." };
+    if (!lists.has(cal.id)) lists.set(cal.id, await free(cal, true));
+    const l = lists.get(cal.id)!, t = new Date(st.slot).getTime(), slot = l.days.flatMap((d) => d.slots).find((x) => new Date(x.iso).getTime() === t);
+    if (!slot) return l.failed ? { ok: false, error: "We couldn't check the calendar just now. Please try again in a minute." } : { ok: false, gone: true, calendarId: cal.id, error: "Sorry, that time has just gone. Please choose another." };
+    picks.push({ cal, slot });
+  }
+  if (!on) return { ok: true, test: true };
+
+  // a double tap, or a retry after the phone dropped out, gets the first booking's answer, never a second booking
+  const key = "wtrial_once_" + (a.key || crypto.randomUUID());
+  if (!(await sql`insert into ama_os.cache (key, data, at) values (${key}, '{"wait": true}'::jsonb, now()) on conflict (key) do nothing returning key`).length) {
+    const was = (await sql`select data from ama_os.cache where key = ${key}`)[0]?.data as Row | undefined;
+    return was && !was.wait ? was : { ok: false, error: "We're still saving your booking. Give it a few seconds, then try again." };
+  }
+  const school = picks[0].cal.loc, again = async () => { await sql`delete from ama_os.cache where key = ${key}`.catch(() => {}); };
+  let r: Row;
+  try {
+    // A family we already know keeps its own name, email and source: anyone can type a mobile into a public page.
+    const c = await known(a.mobile), typed = a.first + " " + a.last, had = c ? [s(c.firstName), s(c.lastName)].filter(Boolean).join(" ") : "";
+    const typedAs = c ? [had && had.toLowerCase() !== typed.toLowerCase() ? "Name typed: " + typed + "." : "", s(c.email) && s(c.email).toLowerCase() !== a.email ? "Email typed: " + a.email + "." : ""].filter(Boolean).join(" ") : "";
+    r = await trialBook({ name: WHO }, {
+      first: s(c?.firstName) || a.first, last: s(c?.firstName) ? s(c?.lastName) : a.last, email: s(c?.email) || a.email, phone: a.mobile, source: s(c?.source) || SOURCE,
+      whyCat: (await whyOptions()).includes(a.why) ? a.why : "",
+      students: a.students.map((x, i) => ({ name: x.first + " " + x.last, dob: "", calendarId: picks[i].slot.cal, slot: picks[i].slot.iso })),
+      ff: { know: knowLine(a, typedAs), heard: a.heard },
+    }, () => Promise.resolve()) as Row;
+  } catch (e) { r = { ok: false, error: String((e as Error)?.message ?? e) }; }
+  await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${SOURCE}, 'website', 'public', 'trialbook (website)', ${sql.json({ ok: !!r.ok, dup: !!r.dup, n: ((r.bookings as unknown[]) ?? []).length, warn: s(r.warn).slice(0, 200), error: r.ok ? "" : s(r.error).slice(0, 200) } as never)})`.catch((e) => console.log("trial page audit: " + e));
+  if (r.dup) { await again(); await callBack(a, school, "Tried to book a trial online, but already has one booked. They may want to change it."); return { ok: false, dup: true, error: "There's already a trial booked with this mobile number, so we haven't booked another. We'll call you to sort it out, or call us on (02) 9569 1943." }; }
+  if (!r.ok) { console.log("trial page not booked: " + s(r.error).slice(0, 300)); // the key is kept: GHL may have saved it before it dropped out
+    const wanted = a.students.map((x, i) => x.first + ": " + picks[i].cal.cls + ", " + new Intl.DateTimeFormat("en-AU", { timeZone: TZ, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(picks[i].slot.iso))).join("; ");
+    await callBack(a, school, "Online trial booking didn't finish. Check GHL first in case it saved. They wanted " + wanted + ".");
+    const no = { ok: false, call: true, error: "We couldn't finish your booking. We have your details and will call you to book it in." };
+    await sql`update ama_os.cache set data = ${sql.json(no as never)} where key = ${key}`.catch(() => {}); return no; }
+  // some booked and some not: say exactly who
+  const booked = new Set(((r.bookings as Row[]) ?? []).map((x) => s(x.kids).toLowerCase())), missed = a.students.filter((x) => !booked.has((x.first + " " + x.last).toLowerCase())).map((x) => x.first);
+  if (missed.length) await callBack(a, school, "Online trial booking: booked, except for " + missed.join(" and ") + ". Please book them in.");
+  const done = { ok: true, missed }; await sql`update ama_os.cache set data = ${sql.json(done as never)} where key = ${key}`.catch(() => {});
+  return done;
+}
