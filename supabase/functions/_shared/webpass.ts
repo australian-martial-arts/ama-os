@@ -65,7 +65,7 @@ async function bookPaid(id: string, a: Saved, cents: number): Promise<string> {
     const typedAs = c ? [had && had.toLowerCase() !== typed.toLowerCase() ? "Name typed: " + typed + "." : "", s(c.email) && s(c.email).toLowerCase() !== a.email ? "Email typed: " + a.email + "." : ""].filter(Boolean).join(" ") : "";
     r = await trialBook({ name: WHO }, { ...label, first: s(c?.firstName) || a.first, last: s(c?.firstName) ? s(c?.lastName) : a.last, email: s(c?.email) || a.email, phone: a.mobile, source: s(c?.source) || SOURCE,
       whyCat: (await whyOptions()).includes(a.why) ? a.why : "",
-      students: a.students.map((x) => ({ name: x.first + " " + x.last, dob: "", calendarId: x.cal, slot: x.slot, more: x.slot2 ? [{ calendarId: x.cal2, slot: x.slot2 }] : [] })),
+      students: a.students.map((x) => ({ name: x.first + " " + x.last, dob: x.dob, calendarId: x.cal, slot: x.slot, more: x.slot2 ? [{ calendarId: x.cal2, slot: x.slot2 }] : [] })),
       ff: { know: (paid + " Shirts: " + a.students.map((x) => x.first + " " + x.size).join(", ") + ". " + knowLine(a as unknown as Ask, typedAs)).slice(0, 600), heard: a.heard || (a.from ? "Friend or family" : ""), ref: a.friend ?? "" } }, () => Promise.resolve()) as Row; // not on Hub trial bookings: My Day then shows it as an online booking to confirm
   } catch (e) { r = { ok: false, error: String((e as Error)?.message ?? e) }; }
   const missed = r.ok ? passMissed(a.students, ((r.bookings as Row[]) ?? []).map((x) => s(x.kids))) : a.students.map((x) => x.first), st = r.ok ? "booked" : "problem";
