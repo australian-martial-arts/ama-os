@@ -89,7 +89,7 @@ export async function tmNoted(limit = 40) { return await sql`select key, kind, c
 
 // ---- Live sending (once AMA OS owns trial_family_texts; Mark's OK 12 Dec 2026) ----
 const PHONE = "02 9569 1943";
-const PARKING: Record<string, string> = { Auburn: "Street parking on Queen Street.", Concord: "Parking at the community centre.", Marrickville: "Parking inside the Addison Road Centre grounds.", Sydenham: "Street parking nearby.", Sylvania: "Parking on site." };
+export const PARKING: Record<string, string> = { Auburn: "Street parking on Queen Street.", Concord: "Parking at the community centre.", Marrickville: "Parking inside the Addison Road Centre grounds.", Sydenham: "Street parking nearby.", Sylvania: "Parking on site." };
 const PHOTO = "https://www.australianmartialarts.com.au/wp-content/uploads/2026/09/Marrickville-Martial-Arts-Students-with-their-broken-boards-celebrating.png";
 const LOGO = "https://www.australianmartialarts.com.au/wp-content/uploads/2019/12/logo1.png";
 export const ADDRESS: Record<string, string> = { Auburn: "27 Queen Street, Auburn", Concord: "Concord Community Centre, Gipps Street, Concord", Marrickville: "Studio 35, 142 Addison Road, Marrickville", Sydenham: "47-51 Unwins Bridge Road, Sydenham", Sylvania: "17 Bellingara Road, Sylvania" };
