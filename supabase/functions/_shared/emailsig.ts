@@ -7,7 +7,7 @@ import { tab } from "./wave1.ts";
 
 type Row = Record<string, unknown>;
 const s = (v: unknown) => String(v ?? "").trim();
-export const SIG_ON = (first: string) => ["mark", "tate"].includes(first.toLowerCase()); // preview: Mark and Tate, then everyone once Mark OKs it
+export const SIG_ON = (_first: string) => true; // 30 Dec 2026: everyone (Mark OK'd, via Tate)
 const IMG = "https://ama-os.train-ama.com/img/sig/", GREEN = "#0b5a3c", LIGHT = "#1f8a5b", PHONE = "(02) 9569 1943", SITE = "https://www.australianmartialarts.com.au";
 const REVIEW: Record<string, string> = {
   Marrickville: "https://search.google.com/local/writereview?placeid=ChIJAYmrgGmwEmsRV7zK2w9Miy4", Auburn: "https://search.google.com/local/writereview?placeid=ChIJX1fvSbC8EmsR5fewOuSa0UU",
