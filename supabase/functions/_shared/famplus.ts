@@ -185,7 +185,7 @@ async function extras(m9s: string[], money: boolean, bad: string[]) {
 
 export const famMobiles = (key: unknown, mobile: unknown) => [...new Set((s(key) + "|" + s(mobile)).split("|").filter((k) => !/^[cn]:/.test(k)).map((x) => x.replace(/\D/g, "")).filter((d) => d.length >= 9).map((d) => d.slice(-9)))];
 
-export async function famPlus(b: Row, me: { name: string; money: boolean }) {
+export async function famPlus(b: Row, me: { name: string; money: boolean; makeup?: boolean }) {
   const m9s = famMobiles(b.key, b.mobile), today = sydDay(new Date()), bad: string[] = [];
   if (!m9s.length) return { ok: true, money: me.money, kids: [], extras: [], bad, today };
   const rows = await sql`select x as r, c.at from ama_os.cache c, jsonb_array_elements(c.data->'rows') x where c.key like 'efc_school_%' and right(regexp_replace(coalesce(x->>'Mobile', ''), '\\D', '', 'g'), 9) = any(${m9s})`;
@@ -207,7 +207,7 @@ export async function famPlus(b: Row, me: { name: string; money: boolean }) {
       const enr = new Set((await sql`select x->>'Member ID' as id from ama_os.cache c, jsonb_array_elements(c.data->'rows') x where c.key like 'efc_school_%' and x->>'Member ID' = any(${L.map((a) => a.id)})`).map((r) => s(r.id)));
       return (await Promise.all(L.map(async (a) => { const E = await efcOne(a.id, a.school, today, b.fresh === true, true).catch(() => ({ subs: [], pays: [], books: [], bad: ["memberships", "payments"], at: "" } as Efc));
         return { mid: a.id, name: a.name, overdue: a.overdue, from: a.from, enrolled: enr.has(a.id), subs: tidySubs(E.subs, today), pays: tidyPays(E.pays), bad: E.bad }; }))).filter((a) => a.subs.length || a.pays.length || a.overdue || a.bad.length); }, []),
-    past ? Promise.resolve(null) : soft("make-up classes", () => makeupFor(m9s), null), // 30 Dec 2026
+    past || !me.makeup ? Promise.resolve(null) : soft("make-up classes", () => makeupFor(m9s), null), // 30 Dec 2026
   ]);
   const full = mem.map((m, i) => { const id = s(m["Member ID"]), g = grading.find((r) => s(r["Member ID"]) === id), k = ld.find((x) => x.id === id), E = efc[i], name = s(m["Student"]);
     const own = passes.filter((p) => p.mid === id), hist = own.map((p) => ({ d: p.date, from: bare(p.from), belt: bare(p.belt), prog: progOf(p.programme) }));
