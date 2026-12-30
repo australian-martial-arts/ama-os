@@ -38,8 +38,15 @@ export const plain = (d: unknown) => s(d).toLowerCase().replace(/\s+/g, " ").rep
   .replace(/(?<=\dx)(ks|bbc|mc)(?![a-z])/g, " $1").replace(/kic+k ?(?:s?tar|s?tat|sart)[a-z]*/g, "kickstarter");
 /** Classes a week from a package. A club (Black Belt, Masters, Black Sash) is one a week, as on EFC's enrolments (Tate, 30 Dec 2026); perWeek and the hub say two. */
 export const classes = (d: unknown, a: unknown) => { const p = perWeek(plain(d), a); return { ...p, up: p.up / 2 }; };
+type Off = { s: string; e: string };
+const offIn = (L: Off[] | undefined, w: string, sun: string) => !!L?.some((h) => h.s <= sun && (!h.e || h.e >= w));
+/** After a cancel (the week starting stop): nothing until the week they next came, or for good if they only came within 5 weeks of it (notice). */
+export function stopGap(stop: string, weeks: string[], now: string): Off {
+  const after = weeks.filter((w) => w > stop).sort(), last = after.at(-1); if (!last) return { s: shift(stop, 7), e: "" };
+  return last <= shift(stop, 35) && last < shift(now, -28) ? { s: shift(last, 7), e: "" } : { s: shift(stop, 7), e: after[0] > shift(stop, 7) ? shift(after[0], -1) : stop };
+}
 /** n: the student's classes a week on EFC's enrolments, all programmes together; null: not read, or a programme with no number. */
-type Kid = { id: string; n?: number | null; went: Map<string, number> };
+type Kid = { id: string; n?: number | null; /** this student's own holds, and the time after they cancelled */ off?: Off[]; went: Map<string, number> };
 type In = { subs: Hist[]; went: Map<string, number>; kids: Kid[]; holds: { s: string; e: string }[]; closed: Set<string>; weeks: string[]; now: string; keep: number; };
 
 const group = (L: (Lot & { kid: string })[]) => { const o: Record<string, Lot[]> = {}; for (const { kid, ...l } of [...L].sort((a, b) => a.exp.localeCompare(b.exp))) (o[kid] ??= []).push(l); return o; };
@@ -56,12 +63,14 @@ export function creditsOf(x: In): Credits {
     const paid = byEfc ? efcN : Math.floor(sum(all)), most = byEfc ? efcN : Math.ceil(sum(on)), r: Week = { w, paid, went, add: 0, used: 0, why: "" };
     if (!on.length) continue;
     weeks.push(r);
-    if (x.holds.some((h) => h.s <= sun && (!h.e || h.e >= w))) { r.why = "On hold"; continue; }
+    // a student's own hold leaves out just them when EFC says what each one has; from a package's name a family can't be split, so it's left out
+    const off = x.kids.map((k) => offIn(k.off, w, sun)); if (byEfc) r.paid = x.kids.reduce((t, k, i) => t + (off[i] ? 0 : k.n!), 0);
+    if (offIn(x.holds, w, sun) || (off.length && off.every((v) => v)) || (!byEfc && off.some((v) => v))) { r.why = "On hold"; continue; }
     if (on.some((a) => a.p.unl)) { r.why = "Unlimited"; continue; }
     if (!byEfc && on.some((a) => a.p.unknown)) { r.why = "Package not recognised"; continue; }
     // how far each child is under (+) or over (-) their own classes; an even share of the family's when a child has no membership of their own
     const own = x.kids.map((k) => sum(on.filter((a) => a.m === k.id))), each = own.every((n) => n > 0), short = x.kids.map((k, i) => (each ? own[i] : most / x.kids.length) - (k.went.get(w) ?? 0));
-    if (byEfc) for (const k of x.kids) for (let over = (k.went.get(w) ?? 0) - k.n!; over > 0; over--) { // each student against their own number, and their own make-up classes
+    if (byEfc) for (const [i, k] of x.kids.entries()) for (let over = (k.went.get(w) ?? 0) - k.n!; over > 0 && !off[i]; over--) { // each student against their own number, and their own make-up classes
       const l = lots.find((l) => l.n > 0 && l.exp >= w && l.kid === k.id); if (!l) break; l.n--; r.used++; const u = usedBy[k.id] ??= {}; u[w] = (u[w] ?? 0) + 1; }
     else for (let over = went - most; over > 0; over--) {
       const i = short.indexOf(Math.min(...short)), open = lots.filter((l) => l.n > 0 && l.exp >= w), l = open.find((l) => l.kid === x.kids[i]?.id) ?? open[0]; if (!l) break;
@@ -69,7 +78,7 @@ export function creditsOf(x: In): Credits {
     }
     if (w === x.now) { r.why = "This week so far"; continue; }
     if (all.length !== on.length) { r.why = "Membership changed that week"; continue; }
-    const miss = byEfc ? x.kids.map((k) => Math.max(0, k.n! - (k.went.get(w) ?? 0))) : [], owed = byEfc ? miss.reduce((t, n) => t + n, 0) : paid - went; if (owed <= 0) continue;
+    const miss = byEfc ? x.kids.map((k, i) => off[i] ? 0 : Math.max(0, k.n! - (k.went.get(w) ?? 0))) : [], owed = byEfc ? miss.reduce((t, n) => t + n, 0) : paid - went; if (owed <= 0) continue;
     if (x.closed.has(w)) { r.why = "Closed that week"; continue; }
     if (!x.kids.length) continue;
     r.add = owed; const exp = lastDay(w, x.keep);
@@ -99,7 +108,7 @@ export function settle(k: Kept, bal: number, open: Lot[], used: Record<string, n
 }
 
 // ---------- the database ----------
-type Fam = { ids: { id: string; school: string; name: string }[]; subs: Hist[]; went: Map<string, number>; by: Map<string, Map<string, number>>; schools: Set<string>; mobiles: Set<string>; wait: boolean; enrol: Map<string, Enrol[]> };
+type Fam = { ids: { id: string; school: string; name: string }[]; subs: Hist[]; went: Map<string, number>; by: Map<string, Map<string, number>>; schools: Set<string>; mobiles: Set<string>; wait: boolean; enrol: Map<string, Enrol[]>; sheet: Map<string, { kind: string; s: string; e: string }[]> };
 type Enrol = { name: string; n: number | null };
 const cfg = async () => { const r = Object.fromEntries((await sql`select key, value from ama_os.settings where key in ('makeup_efc', 'makeup_months', 'makeup_from')`).map((x) => [s(x.key), s(x.value)])); return { efc: r.makeup_efc === "on", add: r.makeup_efc === "on" || r.makeup_efc === "try", keep: Math.max(1, Math.min(24, Math.round(Number(r.makeup_months)) || 12)), from: monday(/^\d{4}-\d{2}-\d{2}$/.test(r.makeup_from) ? r.makeup_from : "2025-12-29") }; };
 /** The finished weeks EFC's registers have been read for in full (every school, every day, after the day was over) and have settled: late sign-ins
@@ -126,10 +135,11 @@ async function holdsBy() {
 /** Families by mobile (all of them, or the one these numbers belong to). People who left are read too, so earlier weeks add up. */
 async function families(from: string, m9s?: string[]) {
   const P = await sql`select p.member_id, p.school, p.student, p.m9, p.left_on is null as here, x.hist from ama_os.efc_people p left join ama_os.efc_subs x using (member_id) where ${m9s ? sql`p.m9 = any(${m9s})` : sql`true`} order by p.member_id`, F = new Map<string, Fam>(), of = new Map<string, Fam>();
-  for (const p of P) { const k = m9s ? "one" : s(p.m9) || "id" + s(p.member_id); let f = F.get(k); if (!f) F.set(k, f = { ids: [], subs: [], went: new Map(), by: new Map(), schools: new Set(), mobiles: new Set(), wait: false, enrol: new Map() });
+  for (const p of P) { const k = m9s ? "one" : s(p.m9) || "id" + s(p.member_id); let f = F.get(k); if (!f) F.set(k, f = { ids: [], subs: [], went: new Map(), by: new Map(), schools: new Set(), mobiles: new Set(), wait: false, enrol: new Map(), sheet: new Map() });
     of.set(s(p.member_id), f); if (s(p.m9)) f.mobiles.add(s(p.m9)); f.subs.push(...((p.hist ?? []) as Hist[])); if (p.here) { f.ids.push({ id: s(p.member_id), school: s(p.school), name: s(p.student) }); f.schools.add(s(p.school)); if (!p.hist) f.wait = true; } }
   const ids = [...of.keys()]; if (!ids.length) return F;
   for (const r of await sql`select member_id, progs from ama_os.makeup_enrol where progs is not null and ${m9s ? sql`member_id = any(${ids})` : sql`true`}`) of.get(s(r.member_id))?.enrol.set(s(r.member_id), r.progs as Enrol[]);
+  for (const r of await sql`select member_id, kind, starts::text as s, coalesce(ends::text, '') as e from ama_os.makeup_sheet where ${m9s ? sql`member_id = any(${ids})` : sql`member_id is not null`}`) { const g = of.get(s(r.member_id))?.sheet, k = s(r.member_id); g?.set(k, [...(g.get(k) ?? []), { kind: s(r.kind), s: s(r.s), e: s(r.e) }]); }
   for (const r of await sql`select member_id, json_object_agg(w, n) as j from (select member_id, date_trunc('week', ymd)::date::text as w, count(*)::int as n from ama_os.efc_classes where ymd >= ${from} and ${m9s ? sql`member_id = any(${ids})` : sql`true`} group by 1, 2) x group by 1`) { const f = of.get(s(r.member_id)); if (!f) continue;
     const g = new Map(Object.entries(r.j as Record<string, number>)); f.by.set(s(r.member_id), g); for (const [w, n] of g) f.went.set(w, (f.went.get(w) ?? 0) + n); }
   return F;
@@ -137,7 +147,7 @@ async function families(from: string, m9s?: string[]) {
 /** A student's classes a week on EFC's enrolments; null when one of their programmes has no number, or they haven't been read. */
 const enrolOf = (L: Enrol[] | undefined) => !L?.length || L.some((p) => p.n === null) ? null : L.reduce((t, p) => t + p.n!, 0);
 type Cal = Awaited<ReturnType<typeof calendar>>;
-const work = (f: Fam, C: Cal, H: Awaited<ReturnType<typeof holdsBy>>, keep: number) => creditsOf({ subs: f.subs, went: f.went, kids: f.ids.map((k) => ({ id: k.id, went: f.by.get(k.id) ?? new Map(), n: enrolOf(f.enrol.get(k.id)) })), holds: [...f.mobiles].flatMap((m) => H.get(m) ?? []), weeks: C.full, now: C.now, keep,
+const work = (f: Fam, C: Cal, H: Awaited<ReturnType<typeof holdsBy>>, keep: number) => creditsOf({ subs: f.subs, went: f.went, kids: f.ids.map((k) => ({ id: k.id, went: f.by.get(k.id) ?? new Map(), n: enrolOf(f.enrol.get(k.id)), off: (f.sheet.get(k.id) ?? []).map((h) => h.kind === "stop" ? stopGap(h.s, [...(f.by.get(k.id)?.keys() ?? [])], C.now) : { s: h.s, e: h.e ? shift(h.e, -1) : "" }) })), holds: [...f.mobiles].flatMap((m) => H.get(m) ?? []), weeks: C.full, now: C.now, keep,
   closed: new Set([...C.closed, ...[...f.schools].flatMap((x) => [...(C.shut.get(x) ?? [])])]) });
 const usable = (f: Fam) => f.ids.length > 0 && f.ids.length <= 10 && !f.wait; // a number on more than 10 students is a placeholder, not a family
 

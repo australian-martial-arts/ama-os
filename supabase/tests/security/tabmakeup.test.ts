@@ -42,6 +42,15 @@ Deno.test("classes a week come from EFC's enrolments, each student on their own"
   const two = M.creditsOf({ subs: [SUB("2x Kickstarter")], went: wk([4, 4, 5, 4]), kids: [{ id: "a", n: 2, went: wk([3, 2, 2, 2]) }, { id: "b", n: 2, went: wk([1, 2, 3, 2]) }], holds: [], closed: new Set<string>(), weeks: W, now: NOW, keep: 12 });
   assertEquals([two.credits, two.usedBy], [0, { b: { [W[2]]: 1 } }]); // a's extra class doesn't cover the one b missed; b's own extra later does
 });
+Deno.test("a student's own hold leaves out just them, and a cancel stops the count until they're back", () => {
+  const kids = (offA: Any[], n: number | null = 2) => ({ subs: [SUB("2x Kickstarter")], went: wk([0, 0, 0, 0]), kids: [{ id: "a", n, went: wk([0, 0, 0, 0]), off: offA }, { id: "b", n, went: wk([0, 0, 0, 0]) }] });
+  const hold = [{ s: shift(W[1], 2), e: W[2] }]; assertEquals(run([], kids(hold)).by, { a: 4, b: 8 }); assertEquals(run([], kids(hold, null)).credits, 8); // by name the whole family is left out
+  assertEquals(run([], kids([{ s: W[1], e: "" }])).by, { a: 2, b: 8 });
+  const far = "2026-12-28"; assertEquals(M.stopGap("2026-03-02", ["2026-02-23"], far), { s: "2026-03-09", e: "" }); // gone
+  assertEquals(M.stopGap("2026-03-02", ["2026-03-09", "2026-03-23"], far), { s: "2026-03-30", e: "" }); // came in the notice weeks, then gone
+  assertEquals(M.stopGap("2026-03-02", ["2026-06-01", "2026-06-08"], far), { s: "2026-03-09", e: "2026-05-31" }); // back in June
+  const g = M.stopGap("2026-03-02", ["2026-03-09", "2026-09-07"], far); assert(g.e < g.s); // never stopped coming: no gap
+});
 Deno.test("one membership on two children counts once; two memberships add up", () => {
   assertEquals(run([1, 2, 2, 2], { subs: [SUB("Kickstarter"), SUB("Kickstarter")] }).credits, 1); assertEquals(run([1, 4, 4, 4], { subs: [SUB("Kickstarter"), SUB("Kickstarter", "2026-01-05", "", "b")] }).credits, 3);
 });
@@ -65,7 +74,7 @@ type Any = any; // deno-lint-ignore-line no-explicit-any
 Deno.test({ name: "from the database: each child's number, and EFC's credits added, used, retried and taken out", ...o, fn: async () => {
   await hubSchema(db, ["0200_tab_owner", "0202_feeds", "0207_hub_timers"]);
   await db.unsafe("create table if not exists ama_os.settings (key text primary key, value text, set_by text, set_at timestamptz); create table if not exists ama_os.audit (id bigserial, actor text, action text, detail jsonb); create table if not exists ama_os.connections (name text primary key, value text, set_by text, set_at timestamptz)");
-  for (const f of ["0219_makeup", "0220_makeup_year", "0221_makeup_enrol"]) await db.unsafe(Deno.readTextFileSync(new URL(`../../migrations/${f}.sql`, import.meta.url)).replace(/^\s*(revoke|grant) [^;]*;/gm, "").replace(/do \$\$[\s\S]*?end \$\$;/, ""));
+  for (const f of ["0219_makeup", "0220_makeup_year", "0221_makeup_enrol", "0225_makeup_sheet"]) await db.unsafe(Deno.readTextFileSync(new URL(`../../migrations/${f}.sql`, import.meta.url)).replace(/^\s*(revoke|grant) [^;]*;/gm, "").replace(/do \$\$[\s\S]*?end \$\$;/, ""));
   const schools = ["Marrickville", "Concord", "Sydenham", "Auburn", "Sylvania"], now = M.monday(ymd()), back = (n: number) => shift(now, -7 * n);
   await db`insert into ama_os.efc_class_scans (school, ymd, present) select s, ${now}::date - g, 5 from unnest(${schools}::text[]) s, generate_series(1, 28) g`;
   for (const s of schools) { await db`insert into ama_os.cache (key, data) values (${"efc_loc_" + s}, ${db.json({ id: "L" })}) on conflict (key) do update set data = excluded.data, at = now()`; await db`insert into ama_os.connections (name, value) values (${"EFC_KEY_" + s.toUpperCase()}, 'test') on conflict (name) do nothing`; }
@@ -74,9 +83,11 @@ Deno.test({ name: "from the database: each child's number, and EFC's credits add
   const went = (id: string, w: string, n: number, t = "") => db`insert into ama_os.efc_classes (school, ymd, session_id, member_id) select 'Marrickville', ${w}::date, ${id + w + t} || g, ${id} from generate_series(1, ${n}::int) g`;
   for (const w of [1, 2, 3, 4]) { await went("k3", back(w), w === 3 ? 1 : 2); await went("k1", back(w), 2); await went("k2", back(w), w === 2 ? 0 : 2); }
   await db`update ama_os.settings set value = ${back(4)} where key = 'makeup_from'`;
+  await db`insert into ama_os.makeup_sheet (kind, school, name, starts, ends, member_id) values ('hold', 'Marrickville', 'Someone Unmatched', ${back(2)}, null, null)`;
   const F1 = ["400000001"], num = async () => (await M.makeupFor(F1))?.kids.map((k) => [k.id, k.n, k.efc?.n ?? null]);
   assertEquals(await num(), [["k1", 0, null], ["k2", 2, null]]); assertEquals(await M.makeupFor(["400000009"]), null);
   await db`insert into ama_os.mirror (source, key, data) values ('Holds', 'H1', ${db.json({ "Request ID": "H1", Mobile: "0400 000 001", Status: "approved - signed", "Freeze starts": back(2), "Freeze ends": back(2) })})`; assertEquals((await M.makeupFor(F1))?.credits, 0); await db`delete from ama_os.mirror where key = 'H1'`;
+  await db`insert into ama_os.makeup_sheet (kind, school, name, starts, ends, member_id) values ('hold', 'Marrickville', 'Kid k2', ${back(2)}, ${back(1)}, 'k2')`; assertEquals((await M.makeupFor(F1))?.credits, 0); await db`delete from ama_os.makeup_sheet where member_id = 'k2'`;
   // a small EFC: balances, and one key runs once
   const real = globalThis.fetch, bal: Record<string, number> = { k1: 0, k2: 5, k3: 0 }, keys = new Set<string>(), posts: string[] = [], notes: string[] = []; let mode = "";
   globalThis.fetch = ((u: string, i?: RequestInit) => { const id = /members\/(k\d)/.exec(u)?.[1] ?? "", prog = (n: number) => ({ programmeId: "P", name: "Taekwondo", credits: n, sessionsPerWeek: 2 }), J = (x: unknown, c = 200) => Promise.resolve(new Response(JSON.stringify(x), { status: c }));
