@@ -22,12 +22,17 @@ export function splitOf(body: string, changed: boolean): Split {
   }
   o.week = Math.round(kids.reduce((a, k) => a + k.week, 0) * 100) / 100; return o;
 }
+/** Still paying the same: the amounts on each account, and EFC's label for each. EFC can re-issue a payment under a new id (seen 30 Dec 2026), which is no change. */
+export function stillPays(body: string, expect: Record<string, string[]>, now: Map<string, Row[]>) {
+  const amts = (L: unknown[]) => JSON.stringify(L.map(Number).sort((a, b) => a - b));
+  return Object.entries(expect).every(([id, want]) => { const L = now.get(id) ?? []; return amts(L.map((x) => x.a)) === amts(want.map((w) => w.split("|")[1])) && L.every((x) => body.includes(s(x.d))); });
+}
 /** The breakdowns for these students (a family's shared one once). changed = EFC's daily copy no longer has the payments it was worked out from. */
 export async function splitsFor(ids: string[]): Promise<Split[]> {
   const rows = ids.length ? await sql`select distinct on (body) body, expect from ama_os.efc_pay_notes where member_id in ${sql(ids)} order by body` : []; if (!rows.length) return [];
   const all = [...new Set(rows.flatMap((r) => Object.keys(r.expect as Row)))];
   const now = new Map((await sql`select member_id, subs from ama_os.efc_subs where member_id in ${sql(all)}`).map((r) => [s(r.member_id), (r.subs ?? []) as Row[]]));
-  return rows.map((r) => splitOf(s(r.body), !same(r.expect as Record<string, string[]>, now)));
+  return rows.map((r) => splitOf(s(r.body), !stillPays(s(r.body), r.expect as Record<string, string[]>, now)));
 }
 export async function notesTick(max = 300) {
   if (s((await sql`select value from ama_os.settings where key = 'efc_pay_notes'`)[0]?.value) !== "on") return { ok: true, off: true };
