@@ -31,8 +31,13 @@ Deno.test("weeks that earn nothing: hold, closed, unlimited, not recognised, mem
 Deno.test("package names: OPW is one class a week, Kickstarter two, however it's spelt", () => {
   const n = (d: string, a = 58) => { const p = perWeek(M.plain(d), a); return p.unknown ? -1 : p.base + p.up; };
   for (const [d, k] of [["OPW", 1], ["opw", 1], ["1x OPW", 1], ["2x OPW (29)", 2], ["2 X OPW", 2], ["3x OPW", 3], ["OPW X1 (Sophia", 1], ["OPW X2 (Sophia + Leo", 2], ["OPW + Bbc", 3], ["2x Opw 2x BBC Jai+ Kiran Old Rates", 6], ["1x Kickstarter + BBC + Mady OPW", 5], ["BJJ OPW", 1], ["BJJ OPW + Gold Michael", 4], ["Once P/w", 1], ["David 1 per week", 1], ["2x 1 Per Week", 2],
-    ["Kicckstarter", 2], ["Kick Startr", 2], ["Kickstart", 2], ["2x Kickstarer", 4], ["Kickstater", 2], ["Kicktarter + Bbc", 4], ["Kicksarter + BBC", 4], ["2XKS + 2XBBC", 8], ["Kickstarter", 2], ["2 x Kickstarters", 4], ["Kick starter (Maeve)", 2], ["KS", 2], ["Kickboxing", -1], ["Md Package", -1]] as [string, number][]) assertEquals([d, n(d)], [d, k]);
+    ["Kicckstarter", 2], ["Kick Startr", 2], ["Kickstart", 2], ["2x Kickstarer", 4], ["Kickstater", 2], ["Kicktarter + Bbc", 4], ["Kicksarter + BBC", 4], ["2XKS + 2XBBC", 8], ["Kickstarter", 2], ["2 x Kickstarters", 4], ["Kick starter (Maeve)", 2], ["KS", 2], ["2XKS + 2XBCC", 8], ["2x OPW + BSC (madeline + Sebatian)", 4], ["KC X2", 4], ["1x Once Pw", 1], ["1x Once Pw Judy", 1], ["2p/w Kungfu", 2], ["4/wk Program", 4], ["Once P + BB CLUBer Week", 3], ["Mini Dragons", -1], ["Kickboxing", -1], ["Md Package", -1]] as [string, number][]) assertEquals([d, n(d)], [d, k]);
   for (const d of ["Kickstarter + BBC", "Gold + BBC", "Once per week", "3x KS (family)", "8 classes per month", "Prestige", "Online Sign Up"]) assertEquals(perWeek(M.plain(d), 53), perWeek(d, 53)); // names already known read the same
+});
+Deno.test("a package that can't be read uses the classes a week on EFC's enrolments", () => {
+  const go = (d: string, enrol: number) => { const c = run([1, 2, 1, 2], { subs: [SUB(d)], enrol }); return [c.state, c.credits]; };
+  assertEquals([go("Mini Dragons", 0), go("Mini Dragons", 2), go("Kickstarter", 9)], [["unknown", 0], ["ok", 2], ["ok", 2]]); // a name that reads wins
+  assertEquals(run([1, 2, 1, 2], { subs: [SUB("Mini Dragons"), SUB("Kickstarter")], enrol: 4 }).state, "unknown"); // one of each: not guessed
 });
 Deno.test("one membership on two children counts once; two memberships add up", () => {
   assertEquals(run([1, 2, 2, 2], { subs: [SUB("Kickstarter"), SUB("Kickstarter")] }).credits, 1); assertEquals(run([1, 4, 4, 4], { subs: [SUB("Kickstarter"), SUB("Kickstarter", "2026-01-05", "", "b")] }).credits, 3);
@@ -57,7 +62,7 @@ type Any = any; // deno-lint-ignore-line no-explicit-any
 Deno.test({ name: "from the database: each child's number, and EFC's credits added, used, retried and taken out", ...o, fn: async () => {
   await hubSchema(db, ["0200_tab_owner", "0202_feeds", "0207_hub_timers"]);
   await db.unsafe("create table if not exists ama_os.settings (key text primary key, value text, set_by text, set_at timestamptz); create table if not exists ama_os.audit (id bigserial, actor text, action text, detail jsonb); create table if not exists ama_os.connections (name text primary key, value text, set_by text, set_at timestamptz)");
-  for (const f of ["0219_makeup", "0220_makeup_year"]) await db.unsafe(Deno.readTextFileSync(new URL(`../../migrations/${f}.sql`, import.meta.url)).replace(/^\s*(revoke|grant) [^;]*;/gm, "").replace(/do \$\$[\s\S]*?end \$\$;/, ""));
+  for (const f of ["0219_makeup", "0220_makeup_year", "0221_makeup_enrol"]) await db.unsafe(Deno.readTextFileSync(new URL(`../../migrations/${f}.sql`, import.meta.url)).replace(/^\s*(revoke|grant) [^;]*;/gm, "").replace(/do \$\$[\s\S]*?end \$\$;/, ""));
   const schools = ["Marrickville", "Concord", "Sydenham", "Auburn", "Sylvania"], now = M.monday(ymd()), back = (n: number) => shift(now, -7 * n);
   await db`insert into ama_os.efc_class_scans (school, ymd, present) select s, ${now}::date - g, 5 from unnest(${schools}::text[]) s, generate_series(1, 28) g`;
   for (const s of schools) { await db`insert into ama_os.cache (key, data) values (${"efc_loc_" + s}, ${db.json({ id: "L" })}) on conflict (key) do update set data = excluded.data, at = now()`; await db`insert into ama_os.connections (name, value) values (${"EFC_KEY_" + s.toUpperCase()}, 'test') on conflict (name) do nothing`; }
@@ -77,7 +82,7 @@ Deno.test({ name: "from the database: each child's number, and EFC's credits add
   const tick = async () => { await db`update ama_os.cache set at = now() - interval '1 hour' where key = 'makeup_run'`; await db`update ama_os.makeup_efc set checked_at = checked_at - interval '13 hours'`; return await M.makeupTick(); };
   try {
     const t0 = await M.makeupTick(); assertEquals([t0.tally, t0.off, posts.length], [true, true, 0]); assertEquals(await M.makeupTick(), { ok: true, off: true }); assertEquals((await M.setMakeup({ months: 99 }, "Tate")).ok, false);
-    const list = (await db`select data from ama_os.cache where key = 'makeup_list'`)[0].data; assertEquals(list.rows.map((r: Any) => [r.id, r.n, r.state]), [["k1", 0, "ok"], ["k2", 2, "ok"], ["k3", 1, "ok"]]); assertEquals(list.ready, true);
+    const list = (await db`select data from ama_os.cache where key = 'makeup_list'`)[0].data; assertEquals(list.rows.map((r: Any) => [r.id, r.n, r.state]), [["k1", 0, "ok"], ["k2", 2, "ok"], ["k3", 1, "ok"]]); assertEquals(list.ready, true); assertEquals([list.rows[0].enrol, list.rows[0].pack, list.rows[0].paid, list.rows[0].enrolled], [[{ name: "Taekwondo", n: 2 }], ["2 x Kickstarter"], 4, 4]);
     await db`delete from ama_os.efc_class_scans where school = 'Concord' and ymd = ${back(4)}`; assertStringIncludes(String((await M.familyEfc(F1, true, "Tate")).error), "Still reading"); await db`insert into ama_os.efc_class_scans (school, ymd, present) values ('Concord', ${back(4)}, 5)`; // never from part of the year
     const pv = await M.makeupTick({ preview: true }) as Any; assertEquals([pv.students, pv.credits, pv.sample.limit, pv.sample.haveCredits, posts.length], [2, 3, 2, 1, 0]); // looks only
     mode = "refuse"; assertStringIncludes(String((await M.familyEfc(F1, true, "Tate")).error), "insufficientRole"); assertEquals(bal.k2, 5); assertEquals((await db`select ours, bal from ama_os.makeup_efc where member_id = 'k2'`)[0], { ours: 0, bal: 5 });
