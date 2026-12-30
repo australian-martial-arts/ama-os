@@ -186,6 +186,12 @@ async function extras(m9s: string[], money: boolean, bad: string[]) {
 
 export const famMobiles = (key: unknown, mobile: unknown) => [...new Set((s(key) + "|" + s(mobile)).split("|").filter((k) => !/^[cn]:/.test(k)).map((x) => x.replace(/\D/g, "")).filter((d) => d.length >= 9).map((d) => d.slice(-9)))];
 
+/** What this family's students pay for, a week (efcnotes.ts), found by the family's mobiles. */
+export async function famSplits(key: unknown, mobile: unknown) {
+  const m9s = famMobiles(key, mobile); if (!m9s.length) return [];
+  const rows = await sql`select x->>'Member ID' as id from ama_os.cache c, jsonb_array_elements(c.data->'rows') x where c.key like 'efc_school_%' and right(regexp_replace(coalesce(x->>'Mobile', ''), '\\D', '', 'g'), 9) = any(${m9s})`;
+  return await splitsFor([...new Set(rows.map((r) => s(r.id)))]);
+}
 export async function famPlus(b: Row, me: { name: string; money: boolean; makeup?: boolean }) {
   const m9s = famMobiles(b.key, b.mobile), today = sydDay(new Date()), bad: string[] = [];
   if (!m9s.length) return { ok: true, money: me.money, kids: [], extras: [], bad, today };

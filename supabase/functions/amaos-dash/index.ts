@@ -8,7 +8,7 @@ import { famPhotos, photosFor, syncPhotos } from "../_shared/photos.ts";
 import { AU } from "../_shared/au.ts";
 import { closedList, coverList, coverSet, extraTime, payWeek, staffTab, leaveAct, leaveApprovalItems, leaveScreen, RAW1, rosterWeek, shiftDelete, shiftSave, shiftsList } from "../_shared/deputy.ts";
 import { can, cors, effectivePerms, getUser, PERMS, requireStaff, SCREENS, sql } from "../_shared/amaos.ts";
-import { familyOk, famMailOk, mgmtOk, scriptSmsOk } from "../_shared/gates.ts";
+import { familyOk, famMailOk, mgmtOk, scriptSmsOk, splitOk } from "../_shared/gates.ts";
 import { hitLimit } from "../_shared/seclimit.ts";
 import { canEdit, EDITABLE, editFree, editOn, editSet, hubWriteScreens, nativeWriteScreens, VIEW_ONLY } from "../_shared/editperm.ts";
 import { ghlConnected, ghlMediaList, ghlProbe, lastMessages, trialsFromGhl } from "../_shared/ghl.ts";
@@ -998,6 +998,10 @@ Deno.serve(async (req) => {
     if (b.act === "famplus") { // 29 Dec 2026 (Tate): the new family page: memberships, payments, belts, training, bookings (read only). Payment data only with the pay permission.
       if (!familyOk(me) || hubRole === "instructor") return json({ ok: false, error: "Family details need the Family, Trials, Book or Calls screen (Staff access)." }, 403);
       try { return json(await (await import("../_shared/famplus.ts")).famPlus(b as unknown as Record<string, unknown>, { name: String(me.name), money, makeup: ["mark", "tate"].includes(String(me.first)) })); } catch (e) { console.log("famplus " + String((e as Error).message ?? e).slice(0, 200)); return json({ ok: false, error: "Couldn't get the payments and belts just now." }); }
+    }
+    if (b.act === "famsplit") { // 31 Dec 2026 (Tate): only "What they pay for", for admins on the current family page (read only)
+      if (!splitOk(me)) return json({ ok: false, error: "Only admins can see what a family pays for." }, 403);
+      try { const x = b as unknown as Record<string, unknown>; return json({ ok: true, splits: await (await import("../_shared/famplus.ts")).famSplits(x.key, x.mobile) }); } catch (e) { console.log("famsplit " + String((e as Error).message ?? e).slice(0, 200)); return json({ ok: false, error: "Couldn't get what they pay for just now." }); }
     }
     if (b.act === "makeup") { // 30 Dec 2026 (Tate): make-up classes: put a family's on their EFC credits or take them out, or change the settings (Mark and Tate)
       if (!["mark", "tate"].includes(String(me.first))) return json({ ok: false, error: "Only Mark and Tate can do this for now." }, 403);

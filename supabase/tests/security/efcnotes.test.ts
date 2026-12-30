@@ -1,5 +1,6 @@
 import { assertEquals } from "jsr:@std/assert@1";
 import { same, splitOf, stillPays } from "../../functions/_shared/efcnotes.ts";
+import { splitOk } from "../../functions/_shared/gates.ts";
 Deno.test("payment notes: skipped when the family's payments changed", () => {
   const e = { a: ["p1|70"], b: [] as string[] };
   assertEquals(same(e, new Map([["a", [{ i: "p1", a: 70 }]], ["b", []]])), true);
@@ -16,4 +17,9 @@ Deno.test("payment notes: a stored note back into each student's items", () => {
 Deno.test("payment notes: the family page only warns on a real change", () => {
   const b = 'Paid as $70 a week on Bob\'s account (EFC label: "KS + BBC").', e = { a: ["p1|70"] }, n = (i: string, a: number, d: string) => new Map([["a", [{ i, a, d }]]]);
   assertEquals([stillPays(b, e, n("p1", 70, "KS + BBC")), stillPays(b, e, n("p2", 70, "KS + BBC ")), stillPays(b, e, n("p1", 75, "KS + BBC")), stillPays(b, e, n("p1", 70, "Gold")), stillPays(b, e, new Map())], [true, true, false, false, false]);
+});
+Deno.test("what they pay for: admins and up only, and only with the family page", () => {
+  const ok = (role: string, perms: string[]) => splitOk({ role, perms });
+  assertEquals([ok("admin", ["s.family"]), ok("full", ["admin"]), ok("instructor", ["admin"])], [true, true, true]);
+  assertEquals([ok("admin", []), ok("junior", ["s.family"]), ok("instructor", ["s.family"]), ok("marketing", ["s.family"])], [false, false, false, false]);
 });
