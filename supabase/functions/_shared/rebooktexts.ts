@@ -6,7 +6,7 @@
 // From the after-trial follow-up list, so a family who has enrolled, booked another trial, said not interested, or has a call
 // booked by staff ("Call again") is never texted. Sent 10am to 7pm, once each (ama_os.flow_sends, flow 'trialrebook'), through GHL
 // (which respects do not disturb). Owned by AMA OS (automation trial_rebook_texts); the hub never sent these.
-import { sql } from "./amaos.ts";
+import { m9, passMobiles } from "./friendlink.ts";
 import { deliver, owns, sendSms } from "./send.ts";
 
 type Row = Record<string, unknown>;
@@ -26,6 +26,15 @@ export function rebookText(step: "day3" | "day14" | "monthly" | "cancelled", chi
   if (step === "monthly") return "Hi " + n.first + ", it's AMA " + loc + ". If " + (n.self ? "you'd" : n.kids + " would") + " still like to try martial arts, " + (n.self ? "your" : "the") + " free trial is still waiting. Reply anytime and we'll book a class that suits.";
   return "Hi " + n.first + ", we saw " + poss + " trial at AMA " + loc + " was cancelled. No problem at all. Would you like to book another time? Just reply here and we'll find a class that suits.";
 }
+// 30 Dec 2026 (Tate): the same steps for a family who paid for a class pass (2 classes and a t-shirt) online: never "free trial". Nobody can
+// have one until the class pass page is switched on, which needs Mark's OK on these words.
+export function passRebookText(step: "day3" | "day14" | "monthly" | "cancelled", child: unknown, parent: unknown, loc: string) {
+  const n = names(child, parent), poss = n.self ? "your" : n.kids + "'s", has = n.self ? "you still have" : n.kids + (/ and /.test(n.kids) ? " still have" : " still has");
+  if (step === "day3") return "Hi " + n.first + ", just checking in after " + poss + " missed class at AMA " + loc + ". Would you like another time? Just reply here and we'll book one in.";
+  if (step === "day14") return "Hi " + n.first + ", " + has + " a class to use at AMA " + loc + ". Just reply and we'll find a time that suits.";
+  if (step === "monthly") return "Hi " + n.first + ", it's AMA " + loc + ". " + has[0].toUpperCase() + has.slice(1) + " a class to use. Reply anytime and we'll book it in.";
+  return "Hi " + n.first + ", we saw " + poss + " class at AMA " + loc + " was cancelled. No problem at all. Would you like to book another time? Just reply here and we'll find one that suits.";
+}
 function stepFor(kind: string, days: number): { step: "day3" | "day14" | "monthly" | "cancelled"; tag: string } | null {
   if (kind === "cancelled") return days >= 1 && days <= 6 ? { step: "cancelled", tag: "cancelled" } : null;
   if (kind !== "rebook") return null; // only trials staff marked Absent
@@ -39,14 +48,12 @@ export async function rebookTick(opt: { preview?: boolean } = {}) {
   if (!opt.preview && (hr < 10 || hr >= 19)) return [];
   if (!opt.preview && !(await owns("trialrebook"))) return []; // nothing noted until it is switched on, so nothing is held back afterwards
   const W2 = await import("./wave2.ts"), L = await W2.followupList({ name: "AMA OS" }, { dry: true }) as Row, out: string[] = [];
-  // 30 Dec 2026: these texts offer a free trial, so never to a family who paid for a class pass online (staff ring them from the follow-up list)
-  const paid = new Set((await sql`select ask->>'mobile' m from ama_os.class_passes where paid_at is not null`.catch(() => [])).map((r) => s(r.m).slice(-9)));
+  const paid = await passMobiles();
   for (const x of (L.items ?? []) as Row[]) {
-    if (paid.has(s(x.mobile).replace(/\D/g, "").slice(-9))) continue;
     if (s(x.last) && !/no answer/i.test(s(x.last))) continue; // staff have it in hand (a call booked, or an outcome recorded)
     const st = stepFor(s(x.kind), Number(x.days) || 0); if (!st || !s(x.mobile) || !s(x.loc)) continue;
     if (st.step === "day3" && /Absent text sent/i.test(s(x.notes)) && Number(x.days) <= 4) continue; // marked absent late: the missed-trial text has only just gone
-    const body = rebookText(st.step, x.child, x.parent, s(x.loc));
+    const body = (paid.has(m9(x.mobile)) ? passRebookText : rebookText)(st.step, x.child, x.parent, s(x.loc));
     if (opt.preview) { out.push(st.tag + " | " + body); continue; }
     const r = await deliver("tr:" + s(x.id) + ":" + st.tag, { flow: "trialrebook", record: s(x.id), kind: st.step, channel: "sms", to: names(x.child, x.parent).first, body }, () => sendSms(x.mobile, body));
     out.push(st.tag + ": " + r.split(" - ")[0]);

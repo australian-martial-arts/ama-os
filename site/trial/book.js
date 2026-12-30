@@ -11,7 +11,8 @@
   const ic = p => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>`, LEFT = ic('M15 5l-7 7 7 7'), RIGHT = ic('M9 5l7 7-7 7'), TICK = ic('M5 12.5l4.5 4.5L19 7.5');
   const down = `<div class="card end"><h1>Online booking isn't available right now</h1><p class="lead">Please call us on <a href="tel:+61295691943">02 9569 1943</a> and we'll book you in.</p><button class="ghost" onclick="location.reload()">Try again</button></div>`;
 
-  let I; try { I = await api({ act: PASS ? 'passinfo' : 'info' }); } catch { /* shown below */ }
+  const FC = PAID ? '' : q.get('f') || ''; // a bring-a-friend link: opens on the same school, class and time
+  let I, F; try { [I, F] = await Promise.all([api({ act: PASS ? 'passinfo' : 'info' }), FC ? api({ act: 'friend', code: FC }).catch(() => null) : null]); } catch { /* shown below */ }
   if (!PAID && (!I || !I.ok || !I.schools.length)) { root.innerHTML = down; return; }
 
   // what each class is: photo, a line about it, and whether it's one of the main (age group) classes
@@ -90,7 +91,7 @@
       ${c.adult ? '' : `<label class="f">Age<select id="ka${i}" data-k="age" data-i="${i}"><option value="">Choose…</option>${c.ages.map(a => `<option value="${esc(a)}" ${k.age === a ? 'selected' : ''}>${esc(ageL(a))}</option>`).join('')}</select></label>`}
       ${size(i)}
       <label class="f">Anything the instructor should know? <em>(optional)</em><input id="km${i}" data-k="medical" data-i="${i}" maxlength="100" value="${esc(k.medical)}" placeholder="Allergies, injuries, a bit shy" autocomplete="off"></label></div>`).join('');
-    return `${back(3)}<h1 tabindex="-1">Your details</h1><p class="lead">${esc(nice(c.name))} at AMA ${esc(T.school)}, ${both(T)}</p>${BACK ? '<p class="note" role="status">No payment was taken. Your booking is still here if you want to finish it.</p>' : ''}
+    return `${back(3)}<h1 tabindex="-1">Your details</h1><p class="lead">${esc(nice(c.name))} at AMA ${esc(T.school)}, ${both(T)}</p>${T.f && T.f.slot && T.f.slot === T.slot ? `<div class="grp inv"><span><b>${esc(T.f.first)} invited you</b><small>${PASS ? 'You have the same classes and times.' : 'You have the same class and time.'} Just add your details.</small></span><button type="button" class="lk" data-back="3">Change</button></div>` : ''}${BACK ? '<p class="note" role="status">No payment was taken. Your booking is still here if you want to finish it.</p>' : ''}
     <form id="f" novalidate>
       ${T.groups.map((g, i) => `<div class="grp"><span><b>${esc(g.kids.map(k => k.first).join(' and ') || 'You')}</b><small>${esc(nice(g.name))} at AMA ${esc(g.school)}, ${both(g)}</small></span><button type="button" class="lk" data-drop="${i}">Remove</button></div>`).join('')}
       <div class="two">${f('first', 'Your first name', 'text', 'autocomplete="given-name" maxlength="40"')}${f('last', 'Your last name', 'text', 'autocomplete="family-name" maxlength="40"')}</div>
@@ -134,6 +135,11 @@
   if (!school()) T.school = T.cls = ''; if (!cls()) { T.cls = ''; clear(); }
   if (!T.school && wantS) { T.school = wantS.name; T.step = 2; const c = byLink(); if (c) { T.cls = c.id; T.step = 3; } }
   if (T.slot && new Date(T.slot) < new Date()) clear();
+  if (F && F.ok && F.kind === (PASS ? 'pass' : 'trial') && (T.f || {}).code !== FC) { // the first time this link is opened: a fresh booking, already filled in
+    const s = I.schools.find(x => x.classes.some(c => c.id === F.calendarId)); T = blank(); T.f = { code: FC, first: F.first, slot: '' };
+    if (s) { T.school = s.name; T.cls = F.calendarId; await load(T.cls); const t = times[T.cls], all = t.days ? Object.values(t.days).flat() : null, find = x => x && (all ? all.find(y => +new Date(y) === +new Date(x)) || '' : +new Date(x) > Date.now() ? x : '');
+      T.slot = find(F.slot); T.slot2 = PASS ? find(F.slot2) : ''; if (!T.slot && T.slot2) { T.slot = T.slot2; T.slot2 = ''; }
+      if (T.slot) { T.f.slot = T.slot; T.day = dOf(T.slot); T.later = PASS && !T.slot2; T.step = 4; } else { T.step = 3; gone = `${F.first}'s class is full or has already been. Choose another time below.`; } } }
   T.groups = T.groups.filter(g => new Date(g.slot) > new Date());
   while (!can(T.step)) T.step--; history.replaceState({ n: T.step }, ''); enter(); draw();
 
@@ -174,7 +180,7 @@
   let sending = false;
   view.addEventListener('submit', async e => { e.preventDefault(); if (sending || !check(true)) return;
     const f = e.target, btn = f.querySelector('.big'), msg = $('msg'), v = T.v, groups = [...T.groups, here()];
-    const body = { first: v.first, last: v.last, mobile: v.mobile, email: v.email, why: v.why || '', heard: v.heard || '', website: f.website.value, consent: true, utm, students: groups.flatMap(g => g.kids.map(k => ({ first: k.first, last: k.last, age: k.age, medical: k.medical, calendarId: g.cls, slot: g.slot, ...(PASS ? { slot2: g.slot2 || '', size: k.size } : {}) }))) };
+    const body = { first: v.first, last: v.last, mobile: v.mobile, email: v.email, why: v.why || '', heard: v.heard || '', website: f.website.value, consent: true, utm, ...(T.f ? { friend: T.f.code } : {}), students: groups.flatMap(g => g.kids.map(k => ({ first: k.first, last: k.last, age: k.age, medical: k.medical, calendarId: g.cls, slot: g.slot, ...(PASS ? { slot2: g.slot2 || '', size: k.size } : {}) }))) };
     const sig = JSON.stringify(body); if (T.sig !== sig) { T.sig = sig; T.key = newId(); save(); } body.key = T.key; // the same booking sent twice is only booked once
     sending = true; btn.disabled = true; btn.textContent = PASS ? 'Opening the payment page…' : 'Booking…'; msg.textContent = ''; let r;
     try { r = await api({ act: PASS ? 'passbook' : 'book', ...body }); } catch { r = { ok: false, error: "We couldn't reach our booking system. Please check your internet and try again. You won't be " + (PASS ? 'charged' : 'booked') + ' twice.' }; }
@@ -190,6 +196,9 @@
       ${miss.length ? `<p class="note" role="alert">We couldn't save ${esc(names(miss))}'s spot. We'll call you to book it in.</p>` : ''}
       <dl>${groups.map(g => { const ok = g.kids.filter(k => !miss.includes(k.first)); return ok.length ? `<div><dt>Class</dt><dd>${esc(nice(g.name))}<small>${esc(names(ok.map(k => k.first)))}, AMA ${esc(g.school)}, ${day(dOf(g.slot))} at ${time(g.slot)}${g.slot2 ? `, and ${day(dOf(g.slot2))} at ${time(g.slot2)}` : PASS ? ". We'll book the second class with you later." : ''}</small></dd></div>` : ''; }).join('')}
       ${[...new Set(groups.map(g => g.school))].map(n => ((I && I.schools) || []).find(x => x.name === n)).filter(Boolean).map(s => `<div><dt>Where</dt><dd>AMA ${esc(s.name)}<small>${esc(s.address)}. ${esc(s.parking)}<br><a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('Australian Martial Arts Academy ' + s.address + ' NSW')}">Get directions</a></small></dd></div>`).join('')}
-      <div><dt>Bring</dt><dd>Comfortable clothes and a water bottle<small>Arrive 10 minutes early. Training is barefoot.</small></dd></div>${PASS ? "<div><dt>Shirt</dt><dd>Free AMA t-shirt<small>We'll give it to you at the first class.</small></dd></div>" : ''}</dl></div>`;
+      <div><dt>Bring</dt><dd>Comfortable clothes and a water bottle<small>Arrive 10 minutes early. Training is barefoot.</small></dd></div>${PASS ? "<div><dt>Shirt</dt><dd>Free AMA t-shirt<small>We'll give it to you at the first class.</small></dd></div>" : ''}</dl></div>${!all && (r.friends || []).length ? `<div class="card end fr"><h2>Bring a friend</h2><p class="lead">If you both join, you'll each get $50 off sign up. This link opens on the same class and time, so they only add their details.</p>${r.friends.map((x, i) => `<div class="rows">${r.friends.length > 1 ? `<h3>${esc(nice(x.cls))}</h3>` : ''}${navigator.share ? `<button type="button" class="big" data-share="${i}">Send the link</button>` : ''}<button type="button" class="${navigator.share ? 'ghost' : 'big'}" data-copy="${i}">Copy the link</button></div>`).join('')}<p class="msg" id="cp" role="status"></p></div>` : ''}`;
+    root.querySelector('.fr')?.addEventListener('click', async e => { const b = e.target.closest('button'); if (!b) return; const x = r.friends[b.dataset.share ?? b.dataset.copy];
+      if (b.dataset.share) { try { await navigator.share({ text: PASS ? "I'm doing two classes at AMA. Come with me:" : "I've booked a free trial class at AMA. Come with me:", url: x.url }); } catch { /* closed */ } return; }
+      try { await navigator.clipboard.writeText(x.url); $('cp').textContent = 'Copied. Paste it in a message to your friend.'; } catch { $('cp').textContent = x.url; } });
     scrollTo(0, 0); root.querySelector('h1').focus({ preventScroll: true }); history.replaceState({ n: 1 }, '', PAID ? '/class-pass/' : undefined); }
 })();

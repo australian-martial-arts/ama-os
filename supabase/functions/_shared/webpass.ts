@@ -5,6 +5,7 @@
 // A paid family is never left hanging: anything that doesn't book goes on Calls to return, saying it is paid.
 // Preview until ama_os.settings 'class_pass' = 'on' (Mark's OK first): no Stripe session is made and nothing is booked.
 import { sql } from "./amaos.ts";
+import { friendBooked, friendUrl, makeLink, readLink } from "./friendlink.ts";
 import { hitLimit } from "./seclimit.ts";
 import { stripe } from "./shoptick.ts";
 import { receptionistCalendars, trialBook, whyOptions } from "./trials.ts";
@@ -13,7 +14,7 @@ import { type Ask, knowLine, PASS_CENTS, PASS_LABEL, type PassAsk, passMissed, r
 
 type Row = Record<string, unknown>;
 type Kid = PassAsk["students"][0] & { loc: string; cls: string; cal: string; cal2: string };
-type Saved = Omit<PassAsk, "students"> & { students: Kid[] };
+type Saved = Omit<PassAsk, "students"> & { from?: string; students: Kid[] };
 const s = (v: unknown) => String(v ?? "").trim(), SOURCE = "Website class pass", WHO = "the website class pass page", PAGE = "https://ama-os.train-ama.com/class-pass/";
 const money = (c: number) => "$" + (c / 100).toFixed(2), when = (iso: string) => new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso));
 
@@ -31,10 +32,11 @@ export async function wpBook(b: Row, ip: string): Promise<Row> {
     if (had.status !== "pending" || x?.body.payment_status === "paid") return { ok: true, paid: s(had.id) };
     if (x?.ok && x.body.status === "expired") await sql`update ama_os.class_passes set status = 'expired' where id = ${had.id} and status = 'pending'`; else return { ok: false, error: "We're still setting up your payment. Give it a few seconds, then try again." }; }
   const ck = await picksFor(a.students, await receptionistCalendars()); if (!ck.picks) return ck.no; const picks = ck.picks;
-  if (!on) return { ok: true, test: true };
+  if (!on) { const url = await makeLink({ kind: "pass", calendarId: picks[0].cal.id, slot: picks[0].slots[0].iso, slot2: picks[0].slots[1]?.iso, first: a.first }); return { ok: true, test: true, friends: url ? [{ cls: picks[0].cal.cls, url }] : [] }; }
+  const from = await readLink(b.friend);
 
   const id = crypto.randomUUID(), cents = PASS_CENTS * a.students.length;
-  const saved: Saved = { ...a, students: a.students.map((x, i) => ({ ...x, slot: picks[i].slots[0].iso, cal: picks[i].slots[0].cal, slot2: picks[i].slots[1]?.iso ?? "", cal2: picks[i].slots[1]?.cal ?? "", loc: picks[i].cal.loc, cls: picks[i].cal.cls })) };
+  const saved: Saved = { ...a, friend: from ? s(from.name) || s(from.first) : "", from: s(from?.code), students: a.students.map((x, i) => ({ ...x, slot: picks[i].slots[0].iso, cal: picks[i].slots[0].cal, slot2: picks[i].slots[1]?.iso ?? "", cal2: picks[i].slots[1]?.cal ?? "", loc: picks[i].cal.loc, cls: picks[i].cal.cls })) };
   await sql`delete from ama_os.class_passes where key = ${key} and status = 'expired'`;
   if (!(await sql`insert into ama_os.class_passes (id, key, ask, cents) values (${id}, ${key}, ${sql.json(saved as never)}, ${cents}) on conflict (key) do nothing returning id`).length) return { ok: false, error: "We're still setting up your payment. Give it a few seconds, then try again." };
   const x = await stripe("POST", "/checkout/sessions", { mode: "payment", payment_method_types: { 0: "card" }, submit_type: "pay", customer_email: a.email, client_reference_id: id, metadata: { class_pass: id }, expires_at: Math.floor(Date.now() / 1000) + 31 * 60,
@@ -64,11 +66,14 @@ async function bookPaid(id: string, a: Saved, cents: number): Promise<string> {
     r = await trialBook({ name: WHO }, { ...label, first: s(c?.firstName) || a.first, last: s(c?.firstName) ? s(c?.lastName) : a.last, email: s(c?.email) || a.email, phone: a.mobile, source: s(c?.source) || SOURCE,
       whyCat: (await whyOptions()).includes(a.why) ? a.why : "",
       students: a.students.map((x) => ({ name: x.first + " " + x.last, dob: "", calendarId: x.cal, slot: x.slot, more: x.slot2 ? [{ calendarId: x.cal2, slot: x.slot2 }] : [] })),
-      ff: { know: (paid + " Shirts: " + a.students.map((x) => x.first + " " + x.size).join(", ") + ". " + knowLine(a as unknown as Ask, typedAs)).slice(0, 600), heard: a.heard } }, () => Promise.resolve()) as Row; // not on Hub trial bookings: My Day then shows it as an online booking to confirm
+      ff: { know: (paid + " Shirts: " + a.students.map((x) => x.first + " " + x.size).join(", ") + ". " + knowLine(a as unknown as Ask, typedAs)).slice(0, 600), heard: a.heard || (a.from ? "Friend or family" : ""), ref: a.friend ?? "" } }, () => Promise.resolve()) as Row; // not on Hub trial bookings: My Day then shows it as an online booking to confirm
   } catch (e) { r = { ok: false, error: String((e as Error)?.message ?? e) }; }
   const missed = r.ok ? passMissed(a.students, ((r.bookings as Row[]) ?? []).map((x) => s(x.kids))) : a.students.map((x) => x.first), st = r.ok ? "booked" : "problem";
   await sql`update ama_os.class_passes set status = ${st}, missed = ${sql.json(missed as never)} where id = ${id}`;
   if (r.ok && r.cid) for (const x of a.students) await sql`insert into ama_os.trial_programs (cid, student, program, size, booked_by) values (${s(r.cid)}, ${(x.first + " " + x.last).slice(0, 80)}, ${PASS_LABEL}, 2, ${SOURCE})`.catch((e) => console.log("class pass program: " + e)); // Book a trial then shows the class they have left
+  if (r.ok) { // one bring-a-friend link for each class and time, kept with the booking for its text and email
+    for (const x of a.students) { const ev = ((r.bookings as Row[]) ?? []).find((y) => s(y.kids).toLowerCase() === (x.first + " " + x.last).toLowerCase()); if (ev) await makeLink({ kind: "pass", calendarId: x.calendarId, slot: x.slot, slot2: x.slot2, first: a.first, name: a.first + " " + a.last, cid: s(r.cid), eventId: s(ev.eventId), src: id, web: true }); }
+    if (a.from) await friendBooked(a.from, a.first + " " + a.last, s(r.cid)); }
   if (missed.length) { console.log("class pass " + id + " not all booked: " + s(r.error || r.warn).slice(0, 300)); await callBack(a, a.students[0].loc, paid + " NOT all booked: " + missed.join(" and ") + ". Check GHL, then book in: " + wanted(a), SOURCE + " (paid) " + id.slice(0, 8)); }
   await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${SOURCE}, 'website', 'public', 'class pass paid', ${sql.json({ id, cents, ok: !!r.ok, n: a.students.length, missed: missed.length, error: r.ok ? s(r.warn).slice(0, 200) : s(r.error).slice(0, 200) } as never)})`.catch((e) => console.log("class pass audit: " + e));
   return st;
@@ -78,7 +83,8 @@ export async function wpDone(b: Row): Promise<Row> {
   const id = s(b.id); if (!/^[0-9a-f-]{36}$/.test(id)) return { ok: false, error: "We can't find that booking. Please call us on (02) 9569 1943." };
   const status = await settle(id); if (!status) return { ok: false, error: "We can't find that booking. Please call us on (02) 9569 1943." };
   const r = (await sql`select ask, missed from ama_os.class_passes where id = ${id}`)[0], a = r.ask as Saved;
-  return { ok: true, status, missed: r.missed, first: a.first, groups: a.students.map((x) => ({ school: x.loc, name: x.cls, slot: x.slot, slot2: x.slot2, kids: [{ first: x.first }] })) };
+  const friends: { cls: string; url: string }[] = []; for (const l of await sql`select distinct on (calendar_id, slot) code, calendar_id from ama_os.friend_links where src = ${id}`) friends.push({ cls: a.students.find((x) => x.calendarId === l.calendar_id)?.cls ?? "", url: friendUrl("pass", s(l.code)) });
+  return { ok: true, status, friends, missed: r.missed, first: a.first, groups: a.students.map((x) => ({ school: x.loc, name: x.cls, slot: x.slot, slot2: x.slot2, kids: [{ first: x.first }] })) };
 }
 /** On the usual timer: people who paid and closed the page, and a booking that stopped half way (never booked again: staff check). */
 export async function passTick(): Promise<string[]> {

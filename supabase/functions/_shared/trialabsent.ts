@@ -3,6 +3,7 @@
 // the Activity log. It is a staff button, not an automation, and it has its own switch in Messages ("trialfu:absent").
 import { rows, writeRecord } from "./holds.ts";
 import { sql } from "./amaos.ts";
+import { m9, passMobiles } from "./friendlink.ts";
 
 type Row = Record<string, unknown>;
 const s = (v: unknown) => String(v ?? "").trim(), TZ = "Australia/Sydney";
@@ -29,7 +30,7 @@ export async function tcAbsentNative(me: { name: string }, b: Row) {
   const notes = s(r["Notes"]);
   if (/Absent text sent/.test(notes) && !b.again) return { ok: false, error: "Already sent: " + ((notes.match(/Absent text sent[^|]*/) || [""])[0]).trim() };
   const mob = e164(r["Mobile"]); if (!mob) return { ok: false, error: "No mobile on this trial." };
-  const txt = absentTextFor(r);
+  const txt = (await passMobiles()).has(m9(mob)) ? absentTextFor(r).replace(" trial class at AMA ", " class at AMA ") : absentTextFor(r); // paid for a class pass: not a trial
   if (b.preview) return { ok: true, preview: txt, to: mob };
   const MC = await import("./msgcat.ts"); if (!(await MC.msgOn("trialfu:absent"))) return { ok: false, error: "This text is switched off in Messages." };
   const S = await import("./send.ts"), res = await S.sendSms(mob, txt);
@@ -55,7 +56,7 @@ export async function absentOnSave(me: { name: string }, id: string, tr: Row, da
     const mob = s(c.phone); if (!mob) return "no mobile";
     const first = s(c.firstName); let kids = kidsOf(tr.kidsFull ?? tr.child);
     if (isSelf(first, kids, tr.cls)) kids = "";
-    const txt = "Hi " + (first || "there") + ", sorry we missed " + (kids || "you") + " today. No problem at all. Would you like another time? Book here: train.australianmartialarts.com.au/book AMA " + s(tr.loc);
+    const txt = "Hi " + (first || "there") + ", sorry we missed " + (kids || "you") + " today. No problem at all. Would you like another time? " + ((await passMobiles()).has(m9(mob)) ? "Just reply and we'll book it in." : "Book here: train.australianmartialarts.com.au/book") + " AMA " + s(tr.loc);
     const S = await import("./send.ts"), res = await S.sendSms(mob, txt), ok = res === "sent";
     await ghlPost("/contacts/" + cid + "/notes", { body: "Absent rebook text " + (ok ? "sent" : "NOT sent") + ": " + txt }).catch(() => {});
     await sql`insert into ama_os.flow_sends (key, flow, record_id, kind, channel, to_who, body, status) values (${"tfs:" + id}, 'trialfu', ${id}, 'absent-sameday', 'sms', ${mob}, ${txt}, ${ok ? "sent" : String(res)}) on conflict do nothing`.catch(() => {});

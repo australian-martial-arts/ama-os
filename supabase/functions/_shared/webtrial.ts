@@ -8,6 +8,7 @@
 import { sql } from "./amaos.ts";
 import { ghl } from "./ghl.ts";
 import { closedMap } from "./deputy.ts";
+import { friendBooked, makeLink, readLink } from "./friendlink.ts";
 import { hitLimit } from "./seclimit.ts";
 import { ghlSend, receptionistCalendars, slotsFor, trialBook, whyOptions } from "./trials.ts";
 import { ADDRESS, PARKING } from "./trialmsg.ts";
@@ -89,7 +90,11 @@ export async function wtBook(b: Row, ip: string): Promise<Row> {
   const a = got.ask, on = await isOn(), cals = await receptionistCalendars();
   if (!await hitLimit(sql, "wtrial_ip_" + ip, 12, 3600) || !await hitLimit(sql, "wtrial_m_" + a.mobile, 6, 86400) || !await hitLimit(sql, "wtrial_all", 80, 3600)) return { ok: false, error: "We've had a few tries from you already. " + CALL };
   const ck = await picksFor(a.students, cals); if (!ck.picks) return ck.no; const picks = ck.picks.map((x) => ({ cal: x.cal, slot: x.slots[0] }));
-  if (!on) return { ok: true, test: true };
+  const links = async (cid = "", booked: Row[] = [], full = "") => { const out: { cls: string; url: string }[] = [], seen = new Set<string>(); // one bring-a-friend link for each class and time booked
+    for (const [i, x] of a.students.entries()) { const k = picks[i].cal.id + picks[i].slot.iso; const ev = booked.find((y) => s(y.kids).toLowerCase() === (x.first + " " + x.last).toLowerCase()); if (booked.length && !ev) continue;
+      const url = await makeLink({ kind: "trial", calendarId: picks[i].cal.id, slot: picks[i].slot.iso, first: a.first, name: full, cid, eventId: s(ev?.eventId), web: !!ev }); if (url && !seen.has(k)) { seen.add(k); out.push({ cls: picks[i].cal.cls, url }); } } return out; };
+  if (!on) return { ok: true, test: true, friends: await links() };
+  const from = await readLink(b.friend); if (from) a.friend = s(from.name) || s(from.first);
 
   // a double tap, or a retry after the phone dropped out, gets the first booking's answer, never a second booking
   const key = "wtrial_once_" + (a.key || crypto.randomUUID());
@@ -107,7 +112,7 @@ export async function wtBook(b: Row, ip: string): Promise<Row> {
       first: s(c?.firstName) || a.first, last: s(c?.firstName) ? s(c?.lastName) : a.last, email: s(c?.email) || a.email, phone: a.mobile, source: s(c?.source) || SOURCE,
       whyCat: (await whyOptions()).includes(a.why) ? a.why : "",
       students: a.students.map((x, i) => ({ name: x.first + " " + x.last, dob: "", calendarId: picks[i].slot.cal, slot: picks[i].slot.iso })),
-      ff: { know: knowLine(a, typedAs), heard: a.heard },
+      ff: { know: knowLine(a, typedAs), heard: a.heard || (from ? "Friend or family" : ""), ref: a.friend ?? "" },
     }, () => Promise.resolve()) as Row;
   } catch (e) { r = { ok: false, error: String((e as Error)?.message ?? e) }; }
   await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${SOURCE}, 'website', 'public', 'trialbook (website)', ${sql.json({ ok: !!r.ok, dup: !!r.dup, n: ((r.bookings as unknown[]) ?? []).length, warn: s(r.warn).slice(0, 200), error: r.ok ? "" : s(r.error).slice(0, 200) } as never)})`.catch((e) => console.log("trial page audit: " + e));
@@ -120,6 +125,7 @@ export async function wtBook(b: Row, ip: string): Promise<Row> {
   // some booked and some not: say exactly who
   const booked = new Set(((r.bookings as Row[]) ?? []).map((x) => s(x.kids).toLowerCase())), missed = a.students.filter((x) => !booked.has((x.first + " " + x.last).toLowerCase())).map((x) => x.first);
   if (missed.length) await callBack(a, school, "Online trial booking: booked, except for " + missed.join(" and ") + ". Please book them in.");
-  const done = { ok: true, missed }; await sql`update ama_os.cache set data = ${sql.json(done as never)} where key = ${key}`.catch(() => {});
+  if (from) await friendBooked(from.code, a.first + " " + a.last, s(r.cid));
+  const done = { ok: true, missed, friends: await links(s(r.cid), (r.bookings as Row[]) ?? [], a.first + " " + a.last) }; await sql`update ama_os.cache set data = ${sql.json(done as never)} where key = ${key}`.catch(() => {});
   return done;
 }

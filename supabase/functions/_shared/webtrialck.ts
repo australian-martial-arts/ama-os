@@ -28,7 +28,7 @@ export const emailOk = (x: unknown) => /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[a-z]{2,}$
 const line = (x: unknown, n: number) => s(x).replace(/\s+/g, " ").slice(0, n);
 
 export type Student = { first: string; last: string; age: string; medical: string; calendarId: string; slot: string };
-export type Ask = { first: string; last: string; mobile: string; email: string; why: string; heard: string; utm: string; key: string; students: Student[] };
+export type Ask = { friend?: string; first: string; last: string; mobile: string; email: string; why: string; heard: string; utm: string; key: string; students: Student[] };
 /** What the page sent, checked and tidied, or what to tell the parent. */
 export function readAsk(b: Row): { ask: Ask } | { error: string } {
   const first = line(b.first, 60), last = line(b.last, 60), m = mobile(b.mobile), email = line(b.email, 121).toLowerCase();
@@ -52,7 +52,7 @@ export function readAsk(b: Row): { ask: Ask } | { error: string } {
 /** The "good to know" line staff read on the GHL note. */
 export function knowLine(a: Ask, typedAs = ""): string {
   return ["Booked online by the family.", ...a.students.map((x) => x.first + (x.age ? ": age " + x.age : ": adult") + (x.medical ? ". " + x.medical.replace(/\.$/, "") : "") + "."),
-    typedAs, "Agreed to the privacy policy.", a.utm ? "Came from: " + a.utm : ""].filter(Boolean).join(" ").slice(0, 600);
+    a.friend ? "Used " + a.friend + "'s bring-a-friend link: $50 off sign up each if they both join." : "", typedAs, "Agreed to the privacy policy.", a.utm ? "Came from: " + a.utm : ""].filter(Boolean).join(" ").slice(0, 600);
 }
 
 // ---- The class pass page (site/class-pass/): 2 classes and an AMA t-shirt ----

@@ -27,7 +27,7 @@ globalThis.fetch = async (input: string | URL | Request, init?: RequestInit) => 
   return j({}, 404);
 };
 const db = testDb(), o = { sanitizeOps: false, sanitizeResources: false };
-await hubSchema(db, ["0222_class_passes"]); await db.unsafe(`create table if not exists ama_os.settings (key text primary key, value text); create table if not exists ama_os.connections (name text, value text);
+await hubSchema(db, ["0222_class_passes", "0223_friend_links"]); await db.unsafe(`create table if not exists ama_os.settings (key text primary key, value text); create table if not exists ama_os.connections (name text, value text);
   create table if not exists ama_os.audit (id bigserial, actor text not null, actor_login text, role text, action text not null, detail jsonb);
   create table if not exists ama_os.callbacks (id bigserial, at timestamptz default now(), name text, mobile text, school text, topic text, students text, details text, source text, status text default 'open')`);
 await db`insert into ama_os.mirror (source, key, data) values ('Closed dates', 'r1', ${db.json({ Date: D2, Reason: "Test" })})`;
@@ -40,14 +40,14 @@ const reset = async () => { calls = []; contact = null; appts = []; bookCode = 2
 const booked = () => calls.filter((c) => c.p === "/calendars/events/appointments"), row = async () => (await db`select * from ama_os.class_passes order by at desc limit 1`)[0], backs = async () => (await db`select details from ama_os.callbacks`).map((x) => String(x.details));
 const pay = async () => { const r = await row(); Object.assign(cs[r.session_id], { status: "complete", payment_status: "paid" }); return String(r.id); };
 
-Deno.test({ name: "preview: everything is checked, no payment page is made and nothing is booked", ...o, fn: async () => { await reset(); assertEquals(await ask(), { ok: true, test: true }); assertEquals([posts.length, calls.length, (await db`select 1 from ama_os.class_passes`).length], [0, 0, 0]); } });
+Deno.test({ name: "preview: everything is checked, no payment page is made and nothing is booked", ...o, fn: async () => { await reset(); const r = await ask(); assertEquals([r.ok, r.test, (r.friends as unknown[]).length], [true, true, 1]); assertEquals([posts.length, calls.length, (await db`select 1 from ama_os.class_passes`).length], [0, 0, 0]); } });
 Deno.test({ name: "the price is the server's, and nothing is booked before it is paid", ...o, fn: async () => {
   await db`insert into ama_os.settings values ('class_pass', 'on')`; await reset(); const r = await ask({ cents: 1, students: [kid(), kid({ first: "Mia", size: "Kids 4-6" })] }); assertMatch(String(r.url), /^https:\/\/checkout\.stripe\.com\//);
   assertEquals([posts[0].get("line_items[0][quantity]"), posts[0].get("line_items[0][price_data][unit_amount]"), posts[0].get("line_items[0][price_data][currency]")], ["2", "2995", "aud"]); const id = String((await row()).id);
   assertEquals((await W.wpDone({ id })).status, "pending"); assertEquals(booked().length, 0);
 } });
 Deno.test({ name: "paid: both classes booked once, however many times it is checked", ...o, fn: async () => {
-  await reset(); await ask({ students: [kid(), kid({ first: "Mia", size: "Kids 4-6", slot2: "" })] }); const id = await pay(); await Promise.all([W.wpDone({ id }), W.wpDone({ id }), W.passTick()]); const r = await W.wpDone({ id }); assertEquals([r.status, r.missed], ["booked", []]);
+  await reset(); await ask({ students: [kid(), kid({ first: "Mia", size: "Kids 4-6", slot2: "" })] }); const id = await pay(); await Promise.all([W.wpDone({ id }), W.wpDone({ id }), W.passTick()]); const r = await W.wpDone({ id }); assertEquals([r.status, r.missed], ["booked", []]); assertMatch(String((r.friends as { url: string }[])[0].url), /\/class-pass\/\?f=/);
   assertEquals(booked().map((c) => c.b.title).sort(), ["Leo Ng - Dragons (6-8 years) (2 classes + shirt 1 of 2) trial", "Leo Ng - Dragons (6-8 years) (2 classes + shirt 2 of 2) trial", "Mia Ng - Dragons (6-8 years) (2 classes + shirt 1 of 2) trial"]);
   assert(booked().every((c) => c.b.toNotify === false), "GHL's own trial texts stay quiet"); assertMatch(calls.find((c) => c.p.endsWith("/notes"))!.b.body, /PAID \$59\.90 online.*Shirts: Leo Kids 6-8, Mia Kids 4-6/);
   assertEquals((await db`select student, size from ama_os.trial_programs order by id`).map((x) => [x.student, x.size]), [["Leo Ng", 2], ["Mia Ng", 2]]); assertEquals(await backs(), []); const p = await row(); assertEquals([p.payment, p.cents], ["pi_" + p.session_id, 5990]);
