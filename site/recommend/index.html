@@ -403,11 +403,7 @@ body{background:#eceee8 !important}
     // family's EFC link charges them as the sign-up fee and the first week as its own payment ("due today" can be out of step with weekly)
     try { if (typeof state !== 'undefined' && state && state.codes && typeof TIERS !== 'undefined') { var fees = state.codes.reduce(function (s, c) { return s + (TIERS[c] ? Number(TIERS[c].uniform || 0) + Number(TIERS[c].joining || 0) : 0); }, 0);
       fees = Math.max(0, fees + (Number(window.SP_FEE_DELTA) || 0)); // a member's special joining or uniform
-      if (isFinite(fees) && out.joining_link_params) out.joining_link_params += '&f=' + fees.toFixed(2);
-      // 31 Dec 2026 (Tate): the joining fee on its own, paid on the spot when they start more than 2 weeks away
-      var ov = window.SP_OVR || {}, jf = state.codes.reduce(function (s, c, i) { return s + (TIERS[c] ? Number(TIERS[c].joining || 0) : 0); }, 0);
-      Object.keys(ov).forEach(function (i) { var o = ov[i]; if (o && o.joining != null && TIERS[o.code]) jf += Number(o.joining) - Number(TIERS[o.code].joining || 0); });
-      if (isFinite(jf) && out.joining_link_params) out.joining_link_params += '&jf=' + Math.max(0, jf).toFixed(2); } } catch (e) {}
+      if (isFinite(fees) && out.joining_link_params) out.joining_link_params += '&f=' + fees.toFixed(2); } } catch (e) {}
     // and each member's martial art (scripts/rec_art.js), so AMA OS enrols each child on the right EFC program and class group
     try { if (window.amaArts && out.joining_link_params) { var ar = window.amaArts(); if (ar.some(Boolean)) out.joining_link_params += '&a=' + ar.join(','); } } catch (e) {}
     // and "Start at a later date": the day, so the link's first payment falls on it
