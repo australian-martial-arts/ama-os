@@ -197,7 +197,7 @@ Deno.serve(async (req) => {
     } catch (e) { console.log("join pdf " + e); }
     const ins = await sql`insert into ama_os.joins (cid, data, sig_path, pdf_path, result, ip, ua) values (${cid}, ${sql.json({ ...v, summary, terms_version: T.version } as never)}, ${sigOk ? sigPath : ""}, ${pdfPath}, 'saving', ${ip}, ${ua}) returning id`;
     const id = ins[0].id as number;
-    let result = "ok", warn = "", firstPay: { amount: number; date: string } | null = null;
+    let result = "ok", warn = "", firstPay: { amount: number; date: string; today: number } | null = null;
     try {
       try { await ghl("/contacts/" + cid, "PUT", { ...top, customFields }); }
       catch (e) { // GHL keeps one contact per mobile and per email: save everything else, keep the contact's own mobile and email
@@ -208,7 +208,7 @@ Deno.serve(async (req) => {
       try {
         const cf = (await contact(cid)).cf;
         const L = await joinLink(cid, cf, { first: v.first_name, last: v.last_name, phone: mobile(v.phone), email: v.email, student: v.names[0] ?? "", dob: v.dobs[0] ?? "", location: v.location, names: v.names.slice(0, v.count), dobs: v.dobs.slice(0, v.count) });
-        if ("link" in L && L.link && "terms" in L && L.terms) firstPay = { amount: Number((L.terms as Row).firstPaymentAmount), date: s((L.terms as Row).firstPaymentDate) };
+        if ("link" in L && L.link && "terms" in L && L.terms) firstPay = { amount: Number((L.terms as Row).firstPaymentAmount), date: s((L.terms as Row).firstPaymentDate), today: Number((L.terms as Row).signUpFee) || 0 };
         if ("link" in L && L.link) await ghl("/contacts/" + cid, "PUT", { customFields: [{ id: F.efc, field_value: L.link }, { id: F.manual, field_value: "No" }] });
         else if ("fail" in L && L.fail) warn = (warn ? warn + "; " : "") + "own EFC link failed, kept the usual link (" + String(L.fail).slice(0, 100) + ")";
       } catch (e) { console.log("join efc link " + cid + " " + e); }

@@ -45,7 +45,7 @@ Deno.test("joining form link: a promotion makes the first week free, so debits s
 });
 Deno.test("joining form link: a later start moves the first debit to that day (a week after it on a promotion)", () => {
   const a = termsOf({ [JF.combo]: "W", [JF.weekly]: "35", [JF.dueToday]: "240", [JF.promotion]: "None" }, PK, today, "Sydenham", "2027-02-02");
-  assertEquals(a.ok && [a.body.signUpFee, a.body.firstPaymentAmount, a.body.firstPaymentDate, a.later], [0, 240, "2027-02-02", "2027-02-02"]);
+  assertEquals(a.ok && [a.body.signUpFee, a.body.firstPaymentAmount, a.body.firstPaymentDate, a.later], [75, 165, "2027-02-02", "2027-02-02"]);
   const b = termsOf({ [JF.combo]: "W", [JF.weekly]: "35", [JF.dueToday]: "75", [JF.promotion]: "Registration Week" }, PK, today, "Sydenham", "2027-02-02");
   assertEquals(b.ok && b.body.firstPaymentDate, "2027-02-09");
   const past = termsOf({ [JF.combo]: "W", [JF.weekly]: "35", [JF.dueToday]: "240" }, PK, today, "Sydenham", "2026-12-01");
@@ -79,7 +79,7 @@ Deno.test("joining form link: the fees saved on their own win when 'due today' i
 
 Deno.test("joining form link: the later start saved with the recommendation (ls) moves the first debit", () => {
   const a = termsOf({ [JF.combo]: "W", [JF.weekly]: "35", [JF.dueToday]: "240", [JF.promotion]: "None", [JF.params]: "loc=Sydenham&w=35.00&u=240.00&m=&f=205.00&ls=2027-02-02" }, PK, today, "Sydenham");
-  assertEquals(a.ok && [a.body.signUpFee, a.body.firstPaymentAmount, a.body.firstPaymentDate, a.later], [0, 240, "2027-02-02", "2027-02-02"]);
+  assertEquals(a.ok && [a.body.signUpFee, a.body.firstPaymentAmount, a.body.firstPaymentDate, a.later], [75, 165, "2027-02-02", "2027-02-02"]);
 });
 
 Deno.test("the EFC note: a special-rate child is never the one marked with the family discount", () => {
@@ -89,6 +89,20 @@ Deno.test("the EFC note: a special-rate child is never the one marked with the f
   const t = termsOf(cf, PK3, today, "Concord"); if (!t.ok) throw new Error(t.why);
   const n = noteOf(cf, t, ["Ava", "Leo", "Mia"], "Concord", today);
   if (!n.includes("- Ava: Kickstarter, $44.25/week (25% family discount, normally $59.00)") || /Leo[^\n]*family discount/.test(n)) throw new Error(n);
+});
+
+Deno.test("joining form link: a start more than 2 weeks away pays the joining fee at sign-up; within 2 weeks it stays in the first debit", () => {
+  const T = (ls: string, x = "", combo = "W", f = "205.00") => { const t = termsOf({ [JF.combo]: combo, [JF.weekly]: "35", [JF.dueToday]: "240", [JF.promotion]: "None", [JF.params]: "f=" + f + x + "&ls=" + ls }, PK, today, "Sydenham"); if (!t.ok) throw new Error(t.why); return t; };
+  const p = (t: { body: Record<string, unknown> }) => [t.body.signUpFee, t.body.firstPaymentAmount, t.body.firstPaymentDate];
+  assertEquals(p(T("2027-01-12", "&jf=75.00")), [0, 240, "2027-01-12"]); // exactly 14 days
+  assertEquals(p(T("2027-01-13", "&jf=75.00")), [75, 165, "2027-01-13"]); // 15 days
+  assertEquals(p(T("2027-01-13", "&jf=50.00")), [50, 190, "2027-01-13"]); // a special joining fee
+  assertEquals(p(T("2027-01-13", "&jf=0.00")), [0, 240, "2027-01-13"]); // joining waived
+  assertEquals(p(T("2027-01-13", "", "W,K", "410.00")), [150, 295, "2027-01-13"]); // two members, sent before jf was saved
+  assertEquals(p(T("2027-01-13", "", "U", "0.00")), [0, 35, "2027-01-13"]); // Unlimited has no joining fee
+  assertEquals(p(T("2027-01-13", "&jf=75.00", "W", "40.00")), [40, 35, "2027-01-13"]); // never more than the fees agreed
+  const n = noteOf({}, T("2027-01-13", "&jf=75.00"), ["Ava"], "Sydenham", today);
+  for (const w of ["First debit: $165.00 on 2027-01-13 = uniform and other fees $130.00 + first week $35.00. Joining fee $75.00 is paid at sign-up", "sign-up $75.00, first debit $165.00"]) if (!n.includes(w)) throw new Error("missing: " + w + "\n" + n);
 });
 
 // 29 Dec 2026: enrolling each child once the family has paid (_shared/efcenrol.ts)

@@ -21,6 +21,7 @@ export const JF = { combo: "iXw03xG7y7ZMEzF2HVnH", promotion: "cS1VKS2J3Lu9USdNy
 // The recommendation page (Part 5): "due today" = uniform + joining + the first week, except on a promotion, where the first week is free
 // and debits start 7 days later. One package still takes the first week on a promotion (single Unlimited).
 const PROMO_STILL_CHARGES_FIRST_WEEK = ["U"];
+const ON_SPOT_AFTER_DAYS = 14; // a start later than this pays the joining fee at sign-up
 
 export async function joinMode(): Promise<"off" | "test" | "on"> {
   const v = s((await sql`select value from ama_os.settings where key = 'join_efc_links'`.catch(() => []))[0]?.value);
@@ -59,7 +60,12 @@ export function termsOf(cf: Row, pkg: Record<string, string>, today: Date, schoo
   const start = /^\d{4}-\d{2}-\d{2}$/.test(later) && later > sydDate(today) ? new Date(later + "T02:00:00Z") : today;
   // 29 Dec 2026 (Tate): "put the joining fee in the first payment": nothing is taken at sign-up; the first debit is the uniform and joining
   // fees plus a week (on a promotion the free week is skipped by the date, as before), then the weekly amount
-  const body: Row = { packageId, signUpFee: 0, firstPaymentDate: sydDate(weekToday ? start : new Date(start.getTime() + 7 * 864e5)), firstPaymentAmount: r2(signUp + weekly), followingPaymentAmount: r2(weekly) };
+  // 31 Dec 2026 (Tate): "if they pick start at a later date, the joining fee must be paid on the spot unless the start date is within 2 weeks":
+  // it goes in EFC's own joining fee (signUpFee, taken as they sign up); the uniform and the first week stay in the first debit
+  const far = start !== today && later > sydDate(new Date(today.getTime() + ON_SPOT_AFTER_DAYS * 864e5));
+  const jf = money(q.get("jf")), joining = Number.isFinite(jf) && jf >= 0 ? jf : key.split(",").filter((c) => c !== "U").length * 75; // sends before today didn't save it: $75 each, none on Unlimited
+  const now = far ? r2(Math.min(joining, signUp)) : 0;
+  const body: Row = { packageId, signUpFee: now, firstPaymentDate: sydDate(weekToday ? start : new Date(start.getTime() + 7 * 864e5)), firstPaymentAmount: r2(signUp - now + weekly), followingPaymentAmount: r2(weekly) };
   return { ok: true as const, key, promo, weekToday, later: start === today ? "" : later, body };
 }
 
@@ -71,13 +77,13 @@ export function noteOf(cf: Row, t: { promo: string; weekToday: boolean; later?: 
   const disc = Math.max(0, rows.length - 2); // 25% off from the third member, on the cheapest (the page's rule)
   const off = new Set(rows.map((r, i) => i).filter((i) => !/special rate/i.test(rows[i].pkg)).sort((a, b) => (rows[a].rate || 0) - (rows[b].rate || 0)).slice(0, disc));
   const special = (s(sum).match(/SPECIAL RATE approved by[^\n]*/) ?? [""])[0].replace(/\s*(MANUAL BILLING - do not use the standard EFC package\.|Payment: the family gets their own EFC link[^\n]*)$/, "").trim();
-  const b = t.body, wk = Number(b.followingPaymentAmount), fee = Math.round((Number(b.firstPaymentAmount) - wk + Number(b.signUpFee || 0)) * 100) / 100; // the fees ride in the first debit
+  const b = t.body, wk = Number(b.followingPaymentAmount), spot = Number(b.signUpFee || 0), fee = Math.round((Number(b.firstPaymentAmount) - wk) * 100) / 100; // the fees in the first debit
   const out = ["AMA OS: membership breakdown (" + school + ", joining form " + sydDate(today) + ")", ""];
   out.push("Students:");
   for (const [i, r] of rows.entries()) out.push("- " + r.name + ": " + r.pkg + (Number.isFinite(r.rate) ? ", " + $(r.rate) + "/week" : "") + (off.has(i) && Number.isFinite(r.rate) ? " (25% family discount, normally " + $(r.rate / 0.75) + ")" : "") + (/special rate/i.test(r.pkg) ? " (special rate)" : ""));
   if (!rows.length && line("Members:")) out.push("- " + line("Members:"));
   out.push("", "Family weekly: " + $(wk) + (disc ? " (family discount applied)" : ""));
-  out.push("First debit: " + $(Number(b.firstPaymentAmount)) + " on " + s(b.firstPaymentDate) + " = uniform and joining " + $(fee) + " + " + (t.weekToday ? "first week " : "second week (first week free) ") + $(wk) + ". Nothing is taken at sign-up.");
+  out.push("First debit: " + $(Number(b.firstPaymentAmount)) + " on " + s(b.firstPaymentDate) + " = " + (spot ? fee ? "uniform and other fees " + $(fee) + " + " : "" : "uniform and joining " + $(fee) + " + ") + (t.weekToday ? "first week " : "second week (first week free) ") + $(wk) + ". " + (spot ? "Joining fee " + $(spot) + " is paid at sign-up, as they start more than 2 weeks away." : "Nothing is taken at sign-up."));
   if (t.later) out.push("Starts later: " + t.later + ". First debit " + s(b.firstPaymentDate) + ".");
   if (t.promo) out.push("Promotion: " + t.promo + " (free uniform, first week free; debits start " + s(b.firstPaymentDate) + ")");
   if (special) out.push("Special rate: " + special.replace(/^SPECIAL RATE /, ""));
