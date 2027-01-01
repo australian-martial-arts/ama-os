@@ -4,7 +4,7 @@
 // forms, EFC feed) are filled in from the hub's own record in the background and kept for an hour.
 import { sql } from "./amaos.ts";
 import { tab } from "./wave1.ts";
-import { newBelts } from "./newbelts.ts";
+import { beltEdits, decide, newBelts } from "./newbelts.ts";
 
 type Row = Record<string, unknown>;
 const TZ = "Australia/Sydney";
@@ -91,8 +91,10 @@ export async function stuCardNative(name0: string, noMoney: boolean, school: str
   for (const b of passes) { const d = new Date(b.date + "T12:00:00Z");
     timeline.push({ t: d.getTime(), d: new Intl.DateTimeFormat("en-AU", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" }).format(d),
       what: "Passed grading: " + (b.from ? b.from.replace(/ Belt$/i, "") + " to " : "") + b.belt + (b.programme ? " (" + b.programme + ")" : "") }); }
+  const rule = decide(passes, (await beltEdits()).filter((e) => mids.has(e.mid))).filter((b) => !b.since || /^taekwondo$/i.test(b.programme)); // 2 Jan 2027: a belt changed by hand beats the gradings before it
+  if (rule.length) { const b = rule[0];
+    if (low(String(facts.Belt ?? "")).replace(/ belt$/, "") !== low(b.belt).replace(/ belt$/, "")) { facts.Belt = b.belt; delete facts["Next belt"]; delete facts["Classes since belt"]; delete facts["Classes needed"]; }  }
   if (passes.length) { const b = passes[0];
-    if (low(String(facts.Belt ?? "")).replace(/ belt$/, "") !== low(b.belt).replace(/ belt$/, "")) { facts.Belt = b.belt; delete facts["Next belt"]; delete facts["Classes since belt"]; delete facts["Classes needed"]; }
     facts["Last graded"] = new Intl.DateTimeFormat("en-AU", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" }).format(new Date(b.date + "T12:00:00Z")); }
   timeline.sort((a, b) => b.t - a.t);
   const cx = (sections["Cancellations"] ?? []).slice(-1)[0], ho = (sections["Holds"] ?? []).slice(-1)[0];

@@ -40,8 +40,10 @@
   /* the programme is named when there's more than one belt, or the one belt isn't Taekwondo or Little Dragons */
   function bProg(k, b) { return b.prog && (k.belts.length > 1 || !/^(Taekwondo|Little Dragons)$/.test(b.prog)) ? '<small class="f3-bp">' + esc(b.prog) + '</small>' : ''; }
   function belt(k) { return k.belts.map(function (b) { return oneBelt(k, b); }).join(''); }
-  var EDIT = false; // may this person change Little Dragons belts (the others come from gradings and EFC)
-  function bEdit(k, b) { return EDIT && k.mid && b && b.prog === 'Little Dragons' && b.unit === 'stripes' ? ' <button type="button" class="f3-link" data-f3belt="' + esc(k.mid) + '" aria-label="Change ' + esc(first(k.name)) + '\u2019s belt">Change belt</button>' : ''; }
+  var EDIT = false, EDIT2 = false; // EDIT2: the belts EFC holds (every other program)
+  // may this person change Little Dragons belts (the others come from gradings and EFC)
+  function bEdit(k, b) { if (EDIT2 && k.mid && k.efc && b && b.prog && b.prog !== 'Little Dragons') return ' <button type="button" class="f3-link" data-f3efc="' + esc(k.mid) + '" data-prog="' + esc(b.prog) + '" aria-label="Change ' + esc(first(k.name)) + '\u2019s ' + esc(b.prog) + ' belt">Change belt</button>';
+    return EDIT && k.mid && b && b.prog === 'Little Dragons' && b.unit === 'stripes' ? ' <button type="button" class="f3-link" data-f3belt="' + esc(k.mid) + '" aria-label="Change ' + esc(first(k.name)) + '\u2019s belt">Change belt</button>' : ''; }
   function oneBelt(k, b) { if (!b || !b.name) return ''; var w = bName(b);
     var sub = b.need ? (b.ready ? 'Has the ' + b.unit + ' for ' + (b.next || 'the next belt') : b.done + ' of ' + b.need + ' ' + b.unit + (b.next ? ' to ' + b.next : '')) : b.since ? 'Since ' + day(b.since, 1) + (b.done ? ', ' + b.done + (b.done === 1 ? ' class' : ' classes') : '') : '';
     return '<div class="f3-bw">' + bProg(k, b) + beltSvg(b) + '<span><b>' + esc(w) + '</b>' + (sub ? '<small' + (b.ready ? ' class="f3-ready"' : '') + '>' + esc(sub) + '</small>' : '') + '</span>' + bEdit(k, b) + '</div>'; }
@@ -167,7 +169,7 @@
 
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
   /** Draw into three places: the strip, the views and (with the pay permission) the Payments tab. o: {strip, view, pay, get(fresh), student(name), openPay(), drawn()} */
-  function mount(f, o) { css(); EDIT = !!o.belt; var p = null, err = '', busy = true, st = { v: ls('amaosFamView') || 'sum', kind: 'All' }, V = { sum: vSum, kids: vKids, list: vList, time: vTime }; if (!V[st.v]) st.v = 'sum';
+  function mount(f, o) { css(); EDIT = !!o.belt; EDIT2 = !!o.efcBelt; var p = null, err = '', busy = true, st = { v: ls('amaosFamView') || 'sum', kind: 'All' }, V = { sum: vSum, kids: vKids, list: vList, time: vTime }; if (!V[st.v]) st.v = 'sum';
     function draw() { var kids = kidsOf(f, p); o.strip.innerHTML = strip(f, p, kids);
       var note = busy ? 'Getting belts, classes and bookings from EFC\u2026' : err ? '' : p && p.bad.length ? '' : p && p.at ? 'From EFC at ' + new Date(p.at).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit', timeZone: 'Australia/Sydney' }) : '';
       o.view.innerHTML = '<div class="f3-bar0"><div class="f3-vs" role="group" aria-label="View">' + VIEWS.map(function (x) { return '<button type="button" data-f3v="' + x[0] + '" aria-pressed="' + (x[0] === st.v) + '">' + x[1] + '</button>'; }).join('') + '</div><span class="f3-note" aria-live="polite">' + esc(note) + (busy ? '' : ' <button type="button" class="f3-link" data-f3re>Refresh</button>') + '</span></div>' +
@@ -177,6 +179,9 @@
     function click(e) { var x = e.target.closest && e.target.closest('button'), d = x && x.dataset; if (!d) return; var was = document.activeElement === x;
       if (d.f3v) { st.v = d.f3v; ls('amaosFamView', st.v); draw(); if (was) { var n = o.view.querySelector('[data-f3v="' + st.v + '"]'); if (n) n.focus(); } } else if (d.f3kind) { st.kind = d.f3kind; st.all = false; draw(); } else if ('f3all' in d) { st.all = true; draw(); } else if (d.f3fail) { st.failed = d.f3fail === '1'; draw(); } else if ('f3allpay' in d) { st.allPay = true; draw(); }
       else if ('f3mkall' in d) { st.allMk = true; draw(); } else if (d.f3mk && o.makeup) { var op = d.f3mk; st.mk = op; st.mkMsg = ''; draw(); var mk = function (r) { st.mk = ''; st.mkBad = !(r && r.ok); if (r && r.makeup && p) p.makeup = r.makeup; st.mkMsg = r && r.ok ? op === 'in' ? 'EFC\u2019s credits are up to date, and AMA OS keeps them that way.' : 'Taken out of EFC.' : (r && r.error) || 'Couldn\u2019t reach AMA OS.'; draw(); }; o.makeup(op).then(mk, function () { mk(null); }); }
+      else if (d.f3efc && o.efcBelt) { var ke = ((p && p.kids) || []).filter(function (c) { return c.mid === d.f3efc; })[0]; if (ke) o.efcBelt({ id: ke.mid, name: ke.name, school: ke.school || f.school }, d.prog, function (n) { return beltSvg({ name: n }); }, function (r) {
+        var fam = function (t) { return String(t).replace(/^BJJ Kids$/, 'BJJ'); }, L = ke.belts && ke.belts.length ? ke.belts : ke.belts = ke.belt ? [ke.belt] : [], y = L.filter(function (z) { return z.prog === r.prog; })[0] || L.filter(function (z) { return fam(z.prog) === fam(r.prog); })[0]; if (!y) L.push(y = {});
+        y.prog = r.prog; y.name = r.belt.replace(/ Belt$/i, ''); y.since = r.since; y.next = ''; y.need = y.done = 0; y.unit = 'classes'; y.ready = false; ke.belt = L[0]; draw(); var nb = o.view.querySelector('[data-f3efc="' + d.f3efc + '"][data-prog="' + r.prog + '"]'); if (nb) nb.focus(); }); }
       else if (d.f3belt && o.belt) { var kd = ((p && p.kids) || []).filter(function (c) { return c.mid === d.f3belt; })[0]; if (kd) o.belt({ id: kd.mid, name: kd.name, school: kd.school || f.school }, function (k) { // the card changes at once; EFC isn't asked again
         (kd.belts || []).concat(kd.belt || []).forEach(function (y) { if (y.unit === 'stripes') { y.name = k.beltName; y.next = k.next; y.done = k.stripes; y.need = k.need; y.ready = k.ready; } }); draw(); var nb = o.view.querySelector('[data-f3belt="' + d.f3belt + '"]'); if (nb) nb.focus(); }); }
       else if ('f3re' in d) load(true); else if ('f3pay' in d) { if (o.openPay) o.openPay(); } else if (d.f3stu && o.student) o.student(d.f3stu); }
