@@ -183,7 +183,7 @@
     if (dd) { var inner = dd.querySelector('span'); if (inner) { sub = inner.textContent.trim(); inner.remove(); } }
     return { t: dd ? dd.textContent.replace(/\s+/g, ' ').trim().replace(/ \u2014 /, ' \u00b7 ') : '', sub: sub, v: sp[sp.length - 1] ? sp[sp.length - 1].textContent.trim() : '' }; }); }
   // 2 Jan 2027 (Tate): a later start, shown as what's paid today and what's paid on the day. More than 2 weeks away: the joining and uniform fees
-  // today, the first week on the start date. Within 2 weeks: nothing today, all of it on the start date (the same rule as their EFC link, efcjoin.ts).
+  // today, the first week on the start date. Within 2 weeks: all of it on the start date, and no Today box (the same rule as their EFC link, efcjoin.ts).
   function later() {
     var c = $('amaLaterChk'), d = val('amaLaterDate'); if (!c || !c.checked || !/^\d{4}-\d{2}-\d{2}$/.test(d) || val('promoSel') === 'Black Friday') return null; // Black Friday has its own wording
     var now = new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Sydney' }).format(new Date()), plus = function (x, n) { var q = new Date(x + 'T12:00:00Z'); q.setUTCDate(q.getUTCDate() + n); return q.toISOString().slice(0, 10); };
@@ -200,7 +200,7 @@
     var fees = up.filter(function (x) { return moneyOf(x.v) > 0; }).map(function (x) { return ln(x.t, x.v, x.sub); }).join('') + (Math.abs(adj) > 0.004 ? ln(adj < 0 ? 'Discount' : 'Other items', (adj < 0 ? '-' : '') + usd(Math.abs(adj))) : '');
     var box = function (h, body, n) { return '<div class="amaDue"><div class="tt amaDay"><span>' + esc(h) + '</span><span>' + usd(n) + '</span></div>' + body + '</div>'; };
     return '<div class="sub" style="margin-top:14px">Starts ' + esc(L.start) + (L.free ? '. First week free, so payments start ' + esc(L.pay) : '') + '</div>' +
-      box('Today', L.today ? fees : ln(L.fees ? 'Nothing to pay until they start' : 'No joining or uniform fee', ''), L.today) +
+      (L.today ? box('Today', fees, L.today) : '') + // nothing to pay today: no Today box
       box(L.pay, (L.far ? '' : fees) + ln(L.free ? 'First weekly payment' : 'First week', usd(L.week)), L.then) +
       '<div class="sub" style="margin-top:8px">Then ' + usd(L.week) + ' each week.</div>';
   }
@@ -231,7 +231,7 @@
       '<p class="lead">' + (why ? 'You told us: ' + esc((why.length > 140 ? why.slice(0, 137) + '…' : why).replace(/([^.!?…])$/, '$1.')) : '') + (tf && !/no fixed/i.test(tf) ? (why ? ' ' : '') + 'You’d like to see a change within ' + esc(tf) + '.' : '') + '</p>' +
       '<div class="plans">' + plans + '</div>' +
       '<div class="money"><div class="wk"><div class="s">Each week, by direct debit</div><div class="big">' + esc(wk) + '</div><div class="s">Paid in advance. 30 days’ notice to stop.</div></div>' +
-      (L ? '<div class="td"><div class="s">Today</div><div class="big">' + usd(L.today) + '</div><div class="s">' + (L.today ? 'Joining and uniform fees.' : 'Nothing to pay today.') + '</div></div>' +
+      (L ? (L.today ? '<div class="td"><div class="s">Today</div><div class="big">' + usd(L.today) + '</div><div class="s">Joining and uniform fees.</div></div>' : '') +
         '<div class="td"><div class="s">' + esc(L.pay) + '</div><div class="big">' + usd(L.then) + '</div><div class="s">' + (L.far || !L.fees ? (L.free ? 'First weekly payment.' : 'First week.') : 'Joining and uniform fees, plus the first ' + (L.free ? 'weekly payment.' : 'week.')) + '</div></div></div>' :
       '<div class="td"><div class="s">To get started today</div><div class="big">' + esc(td === 'Nothing' ? '$0.00' : td) + '</div><div class="s">' + esc(($('upsub') || {}).textContent || 'Joining fees and uniforms.') + '</div></div></div>') +
       '<div class="steps"><span><b>1</b>We text you a link now</span><span>→</span><span><b>2</b>2-minute joining form</span><span>→</span><span><b>3</b>Set up payments</span><span>→</span><span><b>4</b>First class</span></div></div>';
