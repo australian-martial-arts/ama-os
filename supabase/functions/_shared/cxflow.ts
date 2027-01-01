@@ -13,6 +13,7 @@ import { appendRecord, rows, stamp, writeRecord } from "./holds.ts";
 import { dLong, dShort, signUrl } from "./holdflow.ts";
 import { askDecided, deliver, INFO_EMAIL, owns, routeTo, sendEmail, sendSms, staffQueueFlush, staffTell, uploadPdf } from "./send.ts";
 import { lastMessages } from "./ghl.ts";
+import { famHtml, type FamMail } from "./cxmail.ts";
 
 type Row = Record<string, unknown>;
 const TZ = "Australia/Sydney";
@@ -70,6 +71,34 @@ function earlyStopText(d: D) {
     "Your updated dates are:", "• Last class: " + (d.lastClass || d.noticeEnds), "• Final payment: " + d.noticeEnds, "",
     "These dates replace those in your earlier confirmation. " + d.uniform, "", "If any of these details are incorrect, please reply to this email or call us on 02 9569 1943.", "",
     "Kind regards,", "Australian Martial Arts Academy"].join("\n");
+}
+/** 2 Jan 2027 (Tate): the same three emails as designed emails (cxmail.ts). Same words as the plain text above: change both together (cxmail.test.ts checks). */
+export function cxMail(kind: "link" | "signed" | "earlystop", d: D, x: { url?: string; attached?: boolean } = {}): FamMail {
+  const kid = d.students || "your child", wrong = "If anything isn't right, reply to this email or call us on 02 9569 1943.", bye = { p: "Thank you for training with us,\nAustralian Martial Arts Academy" }, base = { school: d.location };
+  if (kind === "link") return { ...base, subject: "Please confirm your AMA cancellation", label: "Cancellation", title: "Please check and sign", blocks: [{ p: "Hi " + (d.first || "there") + "," },
+    { p: "Thanks for talking with " + (d.staff || "us") + " about " + kid + " finishing up at AMA " + d.location + "." }, { p: "Please open the link below to check the details, agree to the dates and sign. It takes about a minute." },
+    { button: "Check and sign", url: x.url ?? "" },
+    { box: d.pending ? "Your 30 days' notice starts on the day you sign, and payments continue until 30 days after that." : "Your 30 days' notice started on " + d.noticeFrom + ", so payments continue until " + d.noticeEnds + "." },
+    { p: "Once you have signed, we will email you a copy for your records." }, { p: "If anything isn't right, just reply to this email or call us on 02 9569 1943." }, bye] };
+  if (kind === "signed") return { ...base, subject: "Your signed AMA cancellation (" + d.id + ")", label: "Cancellation " + d.id, title: "Your notice is confirmed", blocks: [{ p: "Hi " + (d.first || "there") + "," },
+    { p: "Thank you for signing. This email confirms your cancellation notice for " + kid + " at AMA " + d.location + "." }, { rows: [["Notice started", d.noticeFrom], ["Payments continue until", d.noticeEnds], ["Last class", d.lastClass || d.noticeEnds]] },
+    { p: d.uniform }, { p: x.attached ? "Your signed copy is attached." : "We have saved your signed copy. Just reply if you would like it sent through." }, { p: wrong }, bye] };
+  return { ...base, subject: "Updated cancellation dates – AMA reference " + d.id, label: "Cancellation " + d.id, title: "Your updated dates", blocks: [{ p: "Dear " + (d.first || "parent") + "," },
+    { p: "Further to your cancellation notice, we have approved your request for " + kid + " to finish at AMA " + d.location + " before the end of the 30-day notice period." }, { p: "Your updated dates are:" },
+    { rows: [["Last class", d.lastClass || d.noticeEnds], ["Final payment", d.noticeEnds]] }, { p: "These dates replace those in your earlier confirmation. " + d.uniform },
+    { p: "If any of these details are incorrect, please reply to this email or call us on 02 9569 1943." }, { p: "Kind regards,\nAustralian Martial Arts Academy" }] };
+}
+/** The designed email while the setting cxmail_design is 'on'; "" (plain text, as before) otherwise or if anything goes wrong. */
+async function designed(m: FamMail): Promise<{ html?: string }> {
+  try { const r = await sql`select value from ama_os.settings where key = 'cxmail_design'`; return s(r[0]?.value) === "on" ? { html: famHtml(m) } : {}; } catch (e) { console.log("cxmail " + String(e).slice(0, 150)); return {}; }
+}
+/** Made-up family, for the Messages screen: the exact words, and "Email me a sample". */
+export function cxSample(kind: string) {
+  const d = cxDetails({ "Request ID": "C1234", "Account holder": "Morgan Sampleton", Students: "Ruby Sampleton", "Trains at": "Marrickville", "Taken by": "Sam", Status: "notice running", "Uniform balance": "No", "Notice email received": "2027-01-04",
+    "Notice ends": kind === "earlystop" ? "2027-01-20" : "2027-02-03", "Last class": kind === "earlystop" ? "2027-01-20" : "2027-02-03" });
+  const url = "https://ama-os.train-ama.com/sign/?sample=1"; // opens no family's form
+  if (kind !== "link" && kind !== "signed" && kind !== "earlystop") return null;
+  const m = cxMail(kind, d, { url, attached: true }); return { m, html: famHtml(m), text: kind === "link" ? signLinkText(d, url) : kind === "signed" ? signedText(d, true) : earlyStopText(d) };
 }
 function careOffer(reason: string, k: string) {
   const r = reason.toLowerCase();
@@ -132,7 +161,7 @@ export async function cxTick(id = "") {
       let linkRes = s(v["Sign link sent"]);
       if (logged && !/^saved|^withdrawn/i.test(st) && !s(v["Signed at"]) && (!linkRes || !live)) {
         const url = await signUrl("cancels", rid), body = signLinkText(d, url), subj = "Please confirm your AMA cancellation";
-        const r = await deliver(k("link"), { ...fam, record: rid, kind: "link", channel: "email", to: s(v["Email"]), subject: subj, body }, () => sendEmail(v["Mobile"], v["Email"], subj, body));
+        const r = await deliver(k("link"), { ...fam, record: rid, kind: "link", channel: "email", to: s(v["Email"]), subject: subj, body }, async () => sendEmail(v["Mobile"], v["Email"], subj, body, await designed(cxMail("link", d, { url }))));
         out.push(rid + " link: " + r); if (live && !r.startsWith("already")) { await write(rid, { "Sign link sent": r }); linkRes = r; }
       }
       // 2. a complaint with the cancellation
@@ -158,7 +187,7 @@ export async function cxTick(id = "") {
           const t = (co ? by : who) + (yes ? " approved the early stop for " : " held to 30 days: ") + rid + " - " + holder + ". Nothing needed from you.";
           for (const p of await routeTo("cx_others")) await staffTell(k("decided-" + p), "cancels", rid, "decided", p, t, byFirst, { title: yes ? "Early stop approved" : "Held to 30 days", url: LIST_URL });
           if (yes && wanted) { const subj = "Updated cancellation dates – AMA reference " + rid, body = earlyStopText(d);
-            out.push(rid + " early stop email: " + await deliver(k("earlystop"), { ...fam, record: rid, kind: "earlystop", channel: "email", to: s(v["Email"]), subject: subj, body }, () => sendEmail(v["Mobile"], v["Email"], subj, body))); }
+            out.push(rid + " early stop email: " + await deliver(k("earlystop"), { ...fam, record: rid, kind: "earlystop", channel: "email", to: s(v["Email"]), subject: subj, body }, async () => sendEmail(v["Mobile"], v["Email"], subj, body, await designed(cxMail("earlystop", d))))); }
           let told = false;
           for (const p of await routeTo("cx_staff", staff)) told = await staffTell(k("decided-staff" + (p === staff.toLowerCase().split(" ")[0] ? "" : "-" + p)), "cancels", rid, "decided", p,
             "AMA: " + who + (yes ? " approved the early stop for " : " said no to stopping early for ") + holder + " (" + rid + "). Last class and last payment: " + lastTxt + ". Please let " + first + " know.", byFirst, { title: (yes ? "Early stop approved: " : "Held to 30 days: ") + holder, url: LIST_URL }) || told;
@@ -175,7 +204,7 @@ export async function cxTick(id = "") {
           const r = await deliver(k("signed"), { ...fam, record: rid, kind: "signed", channel: "email", to: s(v["Email"]), subject: subj, body: signedText(d, true) }, async () => {
             let att = hubUrl ? [hubUrl] : [];
             if (!att.length && pdf.startsWith("amaos:")) { const { pdfBytes } = await import("./holdflow.ts"); const b = await pdfBytes(pdf.slice(6)); if (b) { const u = await uploadPdf(v["Mobile"], s(v["Email"]), b, "AMA cancellation " + rid + " - " + holder + ".pdf"); if (u) att = [u]; } }
-            return await sendEmail(v["Mobile"], v["Email"], subj, signedText(d, att.length > 0), { cc: [INFO_EMAIL], attachments: att });
+            return await sendEmail(v["Mobile"], v["Email"], subj, signedText(d, att.length > 0), { cc: [INFO_EMAIL], attachments: att, ...await designed(cxMail("signed", d, { attached: att.length > 0 })) });
           });
           out.push(rid + " signed copy: " + r);
           if (live && !r.startsWith("already")) await write(rid, { "Parent email": "Signed copy: " + r });
@@ -264,7 +293,7 @@ export async function cxDecide(me: { name: string; first: string }, b: Row) {
 export async function cxResend(me: { name: string }, id: string) {
   const v = (await rows("cancellations", "Cancellations")).find((r) => s(r["Request ID"]) === id); if (!v) return { ok: false, error: "Not found" };
   const d = cxDetails(v), url = await signUrl("cancels", id), body = signLinkText(d, url), subj = "Please confirm your AMA cancellation";
-  const r = await deliver("cx:" + id + ":link-again-" + Date.now(), { flow: "cancels", record: id, kind: "link", channel: "email", to: s(v["Email"]), subject: subj, body }, () => sendEmail(v["Mobile"], v["Email"], subj, body));
+  const r = await deliver("cx:" + id + ":link-again-" + Date.now(), { flow: "cancels", record: id, kind: "link", channel: "email", to: s(v["Email"]), subject: subj, body }, async () => sendEmail(v["Mobile"], v["Email"], subj, body, await designed(cxMail("link", d, { url }))));
   if (!/^sent|^would/.test(r)) return { ok: false, error: "Not sent: " + r };
   if (/^sent/.test(r)) await writeRecord("Cancellations", "cancellations", id, { "Sign link sent": r }, me.name);
   return { ok: true, native: true };

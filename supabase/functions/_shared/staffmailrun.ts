@@ -131,6 +131,9 @@ export function sampleOf(k: Kind): StaffMail[] {
 export const sampleText = (k: Kind) => sampleOf(k).map((m) => "Subject: " + m.subject + "\n\n" + staffText(m)).join("\n\n----------\n\n");
 /** "Email me a sample" on the Messages screen: made-up families, only to the person who pressed it. */
 export async function staffSample(key: string, email: string): Promise<Row> {
+  const cx = key.startsWith("cancels:") ? (await import("./cxflow.ts")).cxSample(key.slice(8)) : null; // 2 Jan 2027 (Tate): the cancellation emails families get
+  if (cx && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) && !/\.local$/i.test(email)) { const r = await (await import("./gmail.ts")).gmailSendHtml(email, "SAMPLE: " + cx.m.subject, cx.html, cx.text);
+    return /^sent/.test(r) ? { ok: true, msg: "Sent to " + email + "." } : { ok: false, error: "The sample did not send (" + r.slice(0, 120) + ")." }; }
   const k = KINDS.find((x) => "staffmail:" + x === key); if (!k) return { ok: false, error: "No sample for that one." };
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || /\.local$/i.test(email)) return { ok: false, error: "Your AMA OS login has no email address." };
   const { gmailSendHtml } = await import("./gmail.ts"), R: string[] = [];

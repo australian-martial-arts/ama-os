@@ -89,7 +89,7 @@ export async function contactForAddress(email: string): Promise<string> { return
 export async function ghlPost(path: string, body: unknown) { return await gh("POST", path, body); }
 const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 /** One email to a family through GHL, exactly as the hub's cxGhlEmail_ (plain text with links made clickable). */
-export async function sendEmail(mobile: unknown, email: unknown, subject: string, text: string, extra: { cc?: string[]; attachments?: string[] } = {}): Promise<string> {
+export async function sendEmail(mobile: unknown, email: unknown, subject: string, text: string, extra: { cc?: string[]; attachments?: string[]; html?: string } = {}): Promise<string> {
   let to = s(email);
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) return "not sent - no email";
   const who = await contactForEmail(mobile, to);
@@ -99,7 +99,7 @@ export async function sendEmail(mobile: unknown, email: unknown, subject: string
   }
   if (!who.id) return "not sent - no GHL contact for that mobile or email";
   if (!who.match) to = "";
-  const html = text.split("\n").map((l) => l ? esc(l).replace(/(https:\/\/[^\s<]+)/g, '<a href="$1">$1</a>') : "").join("<br>");
+  const html = extra.html || text.split("\n").map((l) => l ? esc(l).replace(/(https:\/\/[^\s<]+)/g, '<a href="$1">$1</a>') : "").join("<br>");
   const payload: Row = { type: "Email", contactId: who.id, subject, html, message: text };
   if (to) payload.emailTo = to;
   if (extra.cc?.length) payload.emailCc = extra.cc;
