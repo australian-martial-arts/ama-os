@@ -528,6 +528,7 @@ async function refresh(what: string, school: string) {
   if (what === "ghlcallread") return await (await import("../_shared/ghlcallread.ts")).ghlCallsRead(); // 21 Dec 2026 (Tate): finished calls marked read in GHL
   if (what === "beltplan") return await (await import("../_shared/efcbelts.ts")).beltTick(); // 29 Dec 2026 (Tate): Toolkit belts against EFC (read only)
   if (what === "efcnotes") return await (await import("../_shared/efcnotes.ts")).notesTick(); // 30 Dec 2026 (Tate): payment breakdowns onto EFC notes (off unless the setting efc_pay_notes is on)
+  if (what === "staffmail") return await (await import("../_shared/staffmailrun.ts")).staffMailTick(); // 2 Jan 2027 (Tate): staff emails in the new layout (each off until switched on in Messages)
   if (what === "efcverify") return await (await import("../_shared/efcverify.ts")).verifyTick(); // 29 Dec 2026 (Tate): holds and cancellations, does EFC match
   if (what === "joinenrol") return await (await import("../_shared/efcenrol.ts")).enrolTick(); // 29 Dec 2026 (Tate): enrol each child once the family has paid
   if (what === "xmassms") return await (await import("../_shared/xmashours.ts")).xmasTick(); // 21 Dec 2026 (Tate): Christmas closed-day text, 10am Sydney
@@ -1314,9 +1315,10 @@ Deno.serve(async (req) => {
       if (x.add) return json(await C.campDepAdd(me, x));
       return json({ ok: true, can: C.campDepCan(me), list: C.campDepList ? await C.campDepList() : {} });
     }
-    if (b.act === "msgcat" || b.act === "msgset") { // 22 Dec 2026 (Mark): every automatic text, email and staff alert in one place, each with its own switch
+    if (b.act === "msgcat" || b.act === "msgset" || b.act === "msgsample") { // 22 Dec 2026 (Mark): every automatic text, email and staff alert in one place, each with its own switch
       if (!["mark", "tate"].includes(me.first)) return json({ ok: false, error: "Only Mark or Tate can open Messages." });
       const MC = await import("../_shared/msgcat.ts");
+      if (b.act === "msgsample") return json(await (await import("../_shared/staffmailrun.ts")).staffSample(String((b as { key?: string }).key ?? ""), String(me.email ?? "")));
       if (b.act === "msgset") { const x = b as { key?: string; on?: boolean }; return json(await MC.msgSet(String(x.key ?? ""), !!x.on, String(me.name))); }
       const sw = await sql`select value from ama_os.settings where key = 'sending'`;
       return json({ ok: true, sending: String(sw[0]?.value ?? "off"), list: await MC.msgList() });

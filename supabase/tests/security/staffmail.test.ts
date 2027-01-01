@@ -13,3 +13,26 @@ Deno.test("staff emails: the on-the-spot fees are asked for only when the start 
   const T = (far: boolean) => staffText(manualMail({ name: "A B" }, { start: "Mon 1 Feb", far, fees: "$205.00" }));
   assert(/Take the joining and uniform fees \(\$205\.00\) now/.test(T(true)) && !/Take the joining/.test(T(false)));
 });
+
+import { ageText, agreed, type Con, firstOne, joinOf, KINDS, recOf, sampleText, trialTitle } from "../../functions/_shared/staffmailrun.ts";
+import { JF } from "../../functions/_shared/efcjoin.ts";
+const T = "2027-01-02", con = (cf: Record<string, unknown>): Con => ({ id: "c", name: "Morgan Sampleton", phone: "0400 000 000", email: "m@example.com", post: "", address: "", cf, attr: {} });
+const CFS = { [JF.combo]: "W,K", [JF.pkg[0]]: "1 Per Week", [JF.pkg[1]]: "Kickstarter", [JF.pkg[2]]: "Gold", [JF.rate[0]]: "35", [JF.rate[1]]: "59.00", [JF.rate[2]]: "65", [JF.weekly]: "94", [JF.dueToday]: "504", [JF.promotion]: "None", [JF.recLocation]: "Concord", [JF.params]: "m=Ruby:1 Per Week|Theo:Kickstarter&f=410.00&ls=2027-02-01" };
+Deno.test("staff emails: a recommendation reads this one's students only, never an old third box", () => {
+  const a = agreed(CFS, T); assertEquals(a.students.map((k) => [k.name, k.plan, k.price]), [["Ruby", "1 Per Week", "$35.00 a week"], ["Theo", "Kickstarter", "$59.00 a week"]]);
+  assertEquals([a.due, a.later, a.far], ["$504.00 (fees $410.00 + first week)", "2027-02-01", true]);
+  const m = recOf(con(CFS), { by: "Sam", fix: true }, T); assertEquals(m.subject, "Changed recommendation: Morgan Sampleton, Concord"); assert(/Wants to start: Mon 1 Feb 2027/.test(staffText(m)));
+});
+Deno.test("staff emails: a signed form asks for payment by hand only when there is no payment link", () => {
+  const d = { first_name: "Morgan", last_name: "Sampleton", phone: "0400000000", email: "m@example.com", location: "Concord", count: 2, names: ["Ruby", "Theo", "", ""], dobs: ["2021-03-01", "2017-01-02", "", ""], medical: "Asthma", programs: ["Dragons"], photo_no: true };
+  const link = joinOf(d, con({ ...CFS, [JF.efc]: "https://example.com/x" }), Date.parse("2027-01-01T11:24:00Z"), "", T); assertEquals(link.manual, null); assert(/signed Fri 1 Jan, 10:24pm/.test(staffText(link.signed)) && /Ruby, 5 years old, 1 Per Week/.test(staffText(link.signed)) && /Medical: Asthma/.test(staffText(link.signed)));
+  const hand = joinOf(d, con({ ...CFS, [JF.manual]: "Yes", [JF.efc]: "https://example.com/x" }), 0, "", T).manual!; assert(/^Later start, set up payment/.test(hand.subject) && /uniform fees \(\$410\.00\) now/.test(staffText(hand)));
+  const one = joinOf({ ...d, count: 1 }, con(CFS), 0, "", T).signed; assertEquals(one.students!.map((k) => [k.name, k.plan]), [["Ruby", ""]]); // one student on the form, two agreed: not guessed
+});
+Deno.test("staff emails: trials, ages, samples and switches", () => {
+  assertEquals([firstOne("A - Dragons (1-month trial 2 of 8) trial"), firstOne("A (2 classes + shirt 1 of 2) trial"), firstOne("A - Dragons (6-8 years) trial")], [false, true, true]);
+  assertEquals(trialTitle("Ava & Leo - Dragons (6-8 years) trial"), { kids: ["Ava", "Leo"], cls: "Dragons (6-8 years)" }); assertEquals([ageText("2017-01-03", T), ageText("2017-01-02", T), ageText("")], ["9 years old", "10 years old", ""]);
+  const cat = Deno.readTextFileSync(new URL("../../functions/_shared/msgcat.ts", import.meta.url));
+  for (const k of KINDS) assert(sampleText(k).includes("Subject: ") && cat.includes(`key: "staffmail:${k}"`) && cat.includes(`setting: "staffmail_${k}"`), k);
+  assert(!/staffmail_\w+', *'(on|test)'/.test(Deno.readTextFileSync(new URL("../../migrations/0230_staff_emails.sql", import.meta.url)))); // goes out switched off
+});

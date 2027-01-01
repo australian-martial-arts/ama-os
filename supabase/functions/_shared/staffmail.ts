@@ -51,7 +51,7 @@ const at = (f: Fam, ...x: V[]) => [nk(f), f.school, ...x].map(s).filter(Boolean)
 
 export const recMail = (f: Fam, r: { by: string; weekly?: string; today?: string; promo?: string; start?: string; why?: string; whyNow?: string; score?: string; time?: string; referred?: string; manual?: boolean; changed?: boolean }): StaffMail => ({ ...base(f),
   subject: (r.changed ? "Changed recommendation: " : "New recommendation: ") + f.name + (f.school ? ", " + f.school : ""), label: r.changed ? "Changed recommendation" : "New recommendation", tone: r.manual ? "act" : "info", line: at(f, r.by && "recommended by " + r.by),
-  note: r.changed ? "They've been texted the new joining link. The old one no longer works." : "They've been sent their joining link.", todo: r.manual ? ["Set up their payment by hand in EFC once the joining form is signed."] : [],
+  note: r.changed ? "They've been sent the new joining link. The old one no longer works." : "They've been sent their joining link.", todo: r.manual ? ["Set up their payment by hand in EFC once the joining form is signed."] : [],
   facts: [["Weekly total", r.weekly], ["To get started", r.today], ["Promotion", /^none$/i.test(s(r.promo)) ? "" : r.promo], ["Wants to start", r.start]],
   more: [["Why they're joining", [["Why", r.why], ["Why now", r.whyNow], ["How important", r.score], ["Timeframe", r.time], ["Referred by", r.referred]]]] });
 export const signedMail = (f: Fam, r: { days?: string; programs?: string; medical?: string; emergency?: string; heard?: string; photoNo?: boolean; address?: string; signedAt?: string; weekly?: string; pay?: string; manual?: boolean }): StaffMail => ({ ...base(f),

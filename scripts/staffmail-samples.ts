@@ -1,15 +1,6 @@
 // Sample staff emails with made-up families. Nothing is sent.   deno run -A scripts/staffmail-samples.ts out.html
 import * as M from "../supabase/functions/_shared/staffmail.ts";
-const link = { text: "Open AMA OS", url: "https://ama-os.australianmartialarts.com.au/" }, c = { phone: "0400 000 000", email: "morgan@example.com", school: "Marrickville", link };
-const two = [{ name: "Ruby Sampleton", info: "5 years old", plan: "Kickstarter", price: "$59.00 a week" }, { name: "Theo Sampleton", info: "9 years old", plan: "1 Per Week", price: "$35.00 a week" }], f = { name: "Morgan Sampleton", ...c, students: two };
-export const SAMPLES = [
-  M.recMail(f, { by: "Sam", weekly: "$94.00", today: "$504.00 (fees $410.00 + first week)", promo: "None", why: "Ruby is shy and Theo needs more focus at school", whyNow: "New school year starts in February", score: "9 out of 10", time: "This month", referred: "Alex Placeholder" }),
-  M.signedMail(f, { medical: "Theo has mild asthma and carries a puffer", days: "Mon and Wed 4:40pm", programs: "Little Dragons, Ninjas", emergency: "Jules Sampleton, 0400 000 001", heard: "Friend", photoNo: true, address: "1 Example St, Marrickville NSW 2204", signedAt: "Fri 1 Jan, 10:24pm", weekly: "$94.00" }),
-  M.manualMail(f, { start: "Mon 1 Feb", far: true, weekly: "$94.00", fees: "$410.00", memberships: "Kickstarter, 1 Per Week" }),
-  M.enrolledMail(f, { weekly: "$94.00", first: "Mon 4 Jan, 4:40pm", days: "Mon and Wed 4:40pm", medical: "Theo has mild asthma and carries a puffer", address: "1 Example St, Marrickville NSW 2204" }),
-  M.recMail({ name: "Alex Placeholder", ...c, students: [{ name: "Alex Placeholder", plan: "Gold", price: "$65.00 a week" }] }, { by: "Sam", weekly: "$65.00", changed: true, whyNow: ".", manual: true }),
-  M.enquiryMail({ name: "Casey Example", ...c }, { message: "Do you have classes for a 6 year old on Saturdays?", postcode: "2204", source: "Website" }),
-  M.trialMail({ name: "Casey Example", ...c, students: [{ name: "Noa Example", info: "6 years old" }] }, { when: "Fri 8 Jan, 5:15pm", cls: "Dragons (6-8 years)" }),
-];
+import { KINDS, sampleOf } from "../supabase/functions/_shared/staffmailrun.ts";
+const SAMPLES = KINDS.flatMap(sampleOf);
 if (import.meta.main) { const q = (t: string) => t.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
   Deno.writeTextFileSync(Deno.args[0], `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Staff email samples</title><style>body{margin:0;background:#dfe5e1;font:15px Arial,sans-serif;color:#1c2420}main{max-width:1260px;margin:auto;padding:24px 12px}section{margin:0 0 24px}h1{font-size:24px}.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:20px;align-items:start}p{margin:0 0 8px}iframe{width:100%;border:0;display:block;border-radius:8px}</style><main><h1>Staff email samples</h1><p style="margin-bottom:20px">Made-up families. Nothing has been sent.</p><div class="g">${SAMPLES.map((m) => `<section><p><b>Subject:</b> ${q(m.subject)}</p><iframe title="${q(m.subject)}" onload="this.style.height=this.contentDocument.documentElement.scrollHeight+'px'" srcdoc="${q(M.staffHtml(m))}"></iframe></section>`).join("")}</div></main></html>`); }

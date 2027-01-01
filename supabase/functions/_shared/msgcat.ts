@@ -30,7 +30,7 @@ async function samples(): Promise<Record<string, string>> {
   const cx = { first: "Sarah", k: { text: "Ava", plural: false }, loc: "Marrickville", lastS: "Fri 29 Jan", offer: "If cost is the worry, we can look at a cheaper option.", holder: "Sarah Smith", id: "C1234", reason: "cost", students: "Ava Smith", words: "money is tight", months: 3, mobile: "0400 000 000", by: "Bianca", rating: 2, feedback: "classes too full" };
   const c = (k: string) => { try { return (CX as unknown as { cxCareText: (k: string, x: unknown) => string }).cxCareText(k, cx); } catch { return ""; } };
   const h = (k: string) => { try { return (HF as unknown as { holdCareText: (k: string, v: Row) => string }).holdCareText(k, hv); } catch { return ""; } };
-  const out: Record<string, string> = {}; const put = async (k: string, f: () => unknown) => { try { const v = await f(); if (typeof v === "string") out[k] = v; } catch (e) { console.log("msg sample " + k + ": " + String(e).slice(0, 120)); } };
+  const out: Record<string, string> = {}; await import("./staffmailrun.ts").then((M) => { for (const k of M.KINDS) out["staffmail:" + k] = M.sampleText(k); }).catch((e) => console.log("msg sample staffmail " + String(e).slice(0, 120))); const put = async (k: string, f: () => unknown) => { try { const v = await f(); if (typeof v === "string") out[k] = v; } catch (e) { console.log("msg sample " + k + ": " + String(e).slice(0, 120)); } };
   const P: [string, () => unknown][] = [
     ["trialmsg:booked", () => T.bookedSms("Sarah", "Ava", "Marrickville", t)],
     ["trialmsg:pass", () => T.passSms("Sarah", "Ava", "Marrickville", t)],
@@ -86,6 +86,7 @@ async function samples(): Promise<Record<string, string>> {
   return out;
 }
 
+const STAFF_NOTE = "Before switching on: switch off the matching email step in the GHL workflow at the same moment, or staff get both."; // 2 Jan 2027 (Tate)
 const CAT: Msg[] = [
   // Trials (in the order a family meets them)
   { key: "trialmsg:booked", section: "Trials", step: 1, name: "Trial booked: confirmation text", channel: "SMS", to: "Family", when: "Within minutes of a trial being booked", runs: "amaos", auto: "trial_family_texts" },
@@ -181,6 +182,12 @@ const CAT: Msg[] = [
   { key: "hub:pay", section: "Staff", step: 6, name: "Payroll email and text", channel: "Email", to: "Accounts and Busra", when: "Monday", runs: "hub" },
   { key: "trial_staff_list", section: "Staff", step: 7, name: "Daily trial list", channel: "Staff alert", to: "Rostered staff", when: "Each day", runs: "amaos", auto: "trial_staff_list" },
   { key: "enquiry_alerts", section: "Staff", step: 8, name: "New enquiry alerts", channel: "Staff alert", to: "Front desk", when: "Every 15 minutes, new enquiries", runs: "amaos", auto: "enquiry_alerts" },
+  { key: "staffmail:rec", section: "Staff emails", step: 1, name: "New or changed recommendation", channel: "Email", to: "Staff (info@ inbox)", when: "When a recommendation is sent or changed", runs: "amaos", auto: "staff_emails", setting: "staffmail_rec", note: STAFF_NOTE },
+  { key: "staffmail:signed", section: "Staff emails", step: 2, name: "Joining form signed", channel: "Email", to: "Staff (info@ inbox)", when: "When a family signs the joining form", runs: "amaos", auto: "staff_emails", setting: "staffmail_signed", note: STAFF_NOTE },
+  { key: "staffmail:manual", section: "Staff emails", step: 3, name: "Set up payment by hand, or a later start", channel: "Email", to: "Staff (info@ inbox)", when: "When a signed form needs its payment set up by the office", runs: "amaos", auto: "staff_emails", setting: "staffmail_manual", note: STAFF_NOTE },
+  { key: "staffmail:enrolled", section: "Staff emails", step: 4, name: "Enrolled", channel: "Email", to: "Staff (info@ inbox)", when: "When the family moves to Enrolled in GHL", runs: "amaos", auto: "staff_emails", setting: "staffmail_enrolled", note: STAFF_NOTE },
+  { key: "staffmail:enquiry", section: "Staff emails", step: 5, name: "New enquiry", channel: "Email", to: "Staff (info@ inbox)", when: "When a new enquiry arrives in GHL", runs: "amaos", auto: "staff_emails", setting: "staffmail_enquiry", note: STAFF_NOTE },
+  { key: "staffmail:trial", section: "Staff emails", step: 6, name: "Trial booked", channel: "Email", to: "Staff (info@ inbox)", when: "When a trial is booked", runs: "amaos", auto: "staff_emails", setting: "staffmail_trial", note: STAFF_NOTE },
 ];
 
 /** The whole list with each message's state, for the Messages screen. */
