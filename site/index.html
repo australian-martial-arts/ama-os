@@ -1370,6 +1370,7 @@
               api('amaos-conn', { act: 'joinlinks', photo: m }).then(jlShow); }; });
           };
           api('amaos-conn', { act: 'joinlinks' }).then(jlShow);
+          joinRemake(el.querySelector('#jlOut'));
           el.querySelector('#jlOut').insertAdjacentHTML('afterend', '<div style="margin-top:10px"><button class="btn" type="button" id="jxGo" style="width:auto;padding:7px 14px">Explain the last joining form</button><pre id="jxOut" class="note" style="white-space:pre-wrap;margin-top:8px"></pre></div>');
           $('jxGo').insertAdjacentHTML('afterend', ' <button class="btn" type="button" id="ecGo" style="width:auto;padding:7px 14px">EFC programs and groups</button>');
           $('ecGo').insertAdjacentHTML('afterend', ' <button class="btn" type="button" id="enGo" style="width:auto;padding:7px 14px">Enrolments waiting</button>');
@@ -4967,6 +4968,24 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     /* 11 Dec 2026 (Tate): the cancellation form inside AMA OS (was the hub's Cancellation form). Find the family in EFC first, then why
        (with what to say and the offer to try), what happened, notice and final payment. Saves as kind 'cancel': run by AMA OS once it owns
        the cancellation messages (Automations), by the hub until then. Same fields as the hub form. Injury or illness: the hold form instead. */
+    /* 2 Jan 2027 (Tate): families whose joining form came in but got no payment link. Pick the first payment day, see the amounts, make the link. Sends nothing. */
+    function joinRemake(after) {
+      var w = document.createElement('div'); w.id = 'jrBox'; after.parentNode.insertBefore(w, after.nextSibling);
+      var usd = function (n) { return '$' + Number(n).toFixed(2); }, day = function (d) { return new Date(d + 'T12:00:00').toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }); };
+      api('amaos-conn', { act: 'joinremake', list: true }).then(function (r) {
+        if (!r || !r.ok || !r.items.length) { w.innerHTML = ''; return; }
+        w.innerHTML = '<div style="margin-top:12px"><b>Forms in, but no payment link</b></div>' + r.items.map(function (x) { return '<div class="box" data-jr="' + esc(x.cid) + '" style="margin:6px 0"><b>' + esc(x.name) + '</b> <span class="tsum">' + esc(x.school) + ' \u00b7 ' + esc(new Date(x.at).toLocaleString('en-AU')) + '</span><p class="note" style="margin:4px 0">' + esc(x.why) + '</p><label>First payment day</label> <input type="date" class="jrD" style="width:auto"> <button type="button" class="chip jrS">See the amounts</button><div class="jrO"></div></div>'; }).join('');
+        Array.prototype.forEach.call(w.querySelectorAll('[data-jr]'), function (c) { var o = c.querySelector('.jrO'), d = c.querySelector('.jrD'), cid = c.dataset.jr;
+          d.onchange = function () { o.innerHTML = ''; };
+          c.querySelector('.jrS').onclick = function () { if (!d.value) { o.innerHTML = '<p class="msg err">Pick the first payment day.</p>'; return; } o.innerHTML = '<p class="note">Checking\u2026</p>'; var st = d.value;
+            api('amaos-conn', { act: 'joinremake', cid: cid, start: st }).then(function (p) { if (d.value !== st) return; if (!p || !p.ok) { o.innerHTML = '<p class="msg err">' + esc((p && p.error) || 'Couldn\u2019t check.') + '</p>'; return; } var q = p.sum;
+              o.innerHTML = '<p style="margin:8px 0">' + (q.today ? '<b>' + usd(q.today) + '</b> as they sign up, then ' : '') + '<b>' + usd(q.first) + '</b> on ' + esc(day(q.date)) + ', then <b>' + usd(q.then) + '</b> every ' + esc(q.every) + '.</p><button type="button" class="btn jrG" style="width:auto;padding:8px 16px">Make their link</button><p class="note">Nothing is sent to the family.</p>';
+              o.querySelector('.jrG').onclick = function () { this.disabled = true; this.textContent = 'Making\u2026';
+                api('amaos-conn', { act: 'joinremake', cid: cid, start: st, go: true, sum: q }).then(function (m) { if (!m || !m.ok) { o.innerHTML = '<p class="msg err">' + esc((m && m.error) || 'Not made.') + '</p>'; return; }
+                  c.querySelector('.jrS').disabled = d.disabled = true; o.innerHTML = '<p class="msg ok">Made. Send them this link:</p><input class="jrL" readonly value="' + esc(m.link) + '" onclick="this.select()">' + (m.warn ? '<p class="msg err">' + esc(m.warn) + '</p>' : ''); }, function () { o.innerHTML = '<p class="msg err">No answer. Reload this page before trying again.</p>'; }); }; },
+              function () { o.innerHTML = '<p class="msg err">Could not reach AMA OS.</p>'; }); }; });
+      }, function () { w.innerHTML = ''; });
+    }
     var CX_TERMS = '"To cancel, email info@australianmartialarts.com.au giving 30 days’ written notice. If you received a discounted or free uniform or equipment and stop within the first 12 months, the balance of those items is payable on your final payment." (Membership terms v2026.2)';
     var CX_REASONS = [
       { k: 'moving', t: 'Moved or too far', d: 'Distance, moving house, new school run', offer: 'Switch school', say: 'Your membership can move with you to any of our five schools: Marrickville, Concord, Sydenham, Auburn and Sylvania. Which one is closest to you now? I can sort the change today.' },

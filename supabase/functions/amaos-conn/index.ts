@@ -151,6 +151,9 @@ Deno.serve(async (req) => {
     if (act === "efccatalog") { // 29 Dec 2026 (Tate): read only, EFC programmes, groups and the single packages' classes per week
       if (!["mark", "tate"].includes(g.staff.first)) return json({ ok: false, error: "Mark or Tate." }, 403);
       return json(await (await import("../_shared/efcpkg.ts")).efcCatalog()); }
+    if (act === "joinremake") { // 2 Jan 2027 (Tate): the payment link for a family whose form came in without one; sends nothing
+      if (!["mark", "tate"].includes(g.staff.first)) return json({ ok: false, error: "Mark or Tate." }, 403);
+      return json(await (await import("../_shared/efcjoin.ts")).joinRemake(body as unknown as Record<string, unknown>, g.staff.name)); }
     if (act === "joinexplain") { // 29 Dec 2026 (Tate): why the last joining form did or didn't get its own EFC link (makes nothing)
       if (!["mark", "tate"].includes(g.staff.first)) return json({ ok: false, error: "Mark or Tate." }, 403);
       const r = await (await import("../_shared/efcjoin.ts")).joinExplain(String((body as Record<string, unknown>).cid ?? ""));

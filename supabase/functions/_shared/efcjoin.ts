@@ -178,6 +178,13 @@ async function memberFor(school: string, loc: string, fam: { first: string; last
   return { id, created: true };
 }
 
+/** EFC's sign-up. A package with no sign-up fee refuses the field even at 0 ("signUpFee was sent, but this package charges no sign-up fee"), so a
+ *  0 is left out and asked again; the terms come back as EFC took them. A real fee is never dropped. */
+export async function askSignUp(post: (body: Row) => Promise<{ code: number; text?: string; body?: Row | null }>, body: Row) {
+  let sent = body, r = await post(sent);
+  if (r.code === 409 && Number(body.signUpFee) === 0 && /charges no sign-up fee/i.test(s(r.text) + JSON.stringify(r.body ?? ""))) { const { signUpFee: _0, ...rest } = body; sent = rest; r = await post(sent); }
+  return { r, sent };
+}
 /** Called by the joining form on submit. Never throws: { link } on success, { skip } when the old way stays, { fail } on an error. */
 /** 29 Dec 2026 (Tate): each child for enrolling once the family has paid: name, date of birth, membership code (from the package the
  *  recommendation saved) and martial art (params a=T,F,X,B from the recommendation tool; Taekwondo when not given). */
@@ -185,7 +192,7 @@ export function studentsOf(cf: Row, names: string[], dobs: string[]) {
   const arts = s(new URLSearchParams(s(cf[JF.params])).get("a")).split(","), ART: Record<string, string> = { T: "Taekwondo", F: "Kung Fu", X: "Kickboxing", B: "BJJ" };
   return JF.pkg.map((id, i) => ({ name: s(names[i]), dob: s(dobs[i]), code: codeOf(s(cf[id])), art: ART[s(arts[i])] ?? "Taekwondo" })).filter((x) => x.name && x.code);
 }
-export async function joinLink(cid: string, cf: Row, fam: { first: string; last: string; phone: string; email: string; student: string; dob: string; location: string; names?: string[]; dobs?: string[] }, preview = false) {
+export async function joinLink(cid: string, cf: Row, fam: { first: string; last: string; phone: string; email: string; student: string; dob: string; location: string; names?: string[]; dobs?: string[] }, preview = false, start = "") {
   const mode = await joinMode();
   const isTest = /test/i.test(fam.first + " " + fam.last);
   if (mode === "off" || (mode === "test" && !isTest)) return { skip: "switched " + mode };
@@ -193,18 +200,18 @@ export async function joinLink(cid: string, cf: Row, fam: { first: string; last:
   const own = await payerNow(fam.phone).catch(() => null);
   const pays = (p: Payer) => ({ skip: "already pays EFC " + p.label, payer: p });
   if (own) return pays(own);
-  const later = await laterDay(cid);
+  const later = start || await laterDay(cid);
   const two = fortnightly(cf); let pk = await packages();
   if (two && SCHOOLS.includes(school)) try { const r = await efcGetFull(school, "/version/1/locations/" + (await efcLoc(school)) + "/packages"); pk = { ...pk, [TWO]: r.code === 200 ? twoWeeksPkg(r.body) : "" }; } catch { /* no link: the office sets it up */ }
   const t = termsOf(cf, pk, new Date(), school, later);
   if (!t.ok) { if (!preview) await sql`insert into ama_os.audit (actor, action, detail) values ('AMA OS (joining form)', 'joinefclink', ${sql.json({ cid, school, mode, result: "skipped", error: t.why } as never)})`.catch(() => {}); return { skip: t.why, office: two }; } // the usual link is weekly, so it's never kept for a fortnightly family
-  if (preview) return { skip: "preview", terms: t.body, note: noteOf(cf, t, fam.names ?? [fam.student], school, new Date()) };
+  if (preview) return { skip: "preview", terms: t.body, per: t.per, note: noteOf(cf, t, fam.names ?? [fam.student], school, new Date()) };
   const log = async (result: string, extra: Row) => { await sql`insert into ama_os.audit (actor, action, detail) values ('AMA OS (joining form)', 'joinefclink', ${sql.json({ cid, school, mode, result, terms: t.body, ...extra } as never)})`.catch(() => {}); };
   try {
     const loc = await efcLoc(school);
     const live = await payerLive(fam.phone, (p) => efcGetFull(school, "/version/1/locations/" + loc + p), sydDate(new Date())); if (live) { await log("skipped", { error: "already pays EFC" }); return pays(live); }
     const m = await memberFor(school, loc, { ...fam });
-    const r = await efcWrite(school, "POST", "/version/1/locations/" + loc + "/members/" + m.id + "/sign-up", t.body, { "Idempotency-Key": crypto.randomUUID() });
+    const { r, sent } = await askSignUp((x) => efcWrite(school, "POST", "/version/1/locations/" + loc + "/members/" + m.id + "/sign-up", x, { "Idempotency-Key": crypto.randomUUID() }), t.body); t.body = sent as typeof t.body;
     const url = s((r.body ?? {}).url);
     if (r.code < 200 || r.code >= 300 || !/^https:\/\//.test(url)) throw new Error("EFC sign-up " + r.code + " " + s(r.text).slice(0, 160));
     let note = ""; try { note = await addNote(school, loc, m.id, noteOf(cf, t, fam.names ?? [fam.student], school, new Date())); } catch (e) { note = "failed " + String(e).slice(0, 120); }
@@ -230,4 +237,31 @@ export async function joinExplain(cid0: string) {
   const pick = (id: string) => s(cf[id]);
   return { ok: true, cid, submitted: row.at, mode: await joinMode(), result: L,
     saw: { combo: pick(JF.combo), weekly: pick(JF.weekly), dueToday: pick(JF.dueToday), promotion: pick(JF.promotion), manual: pick(JF.manual), students: JF.pkg.map((id, i) => pick(id) + " " + pick(JF.rate[i])).filter((x) => x.trim()) } };
+}
+
+/** 2 Jan 2027 (Tate): a family sent their form but no link was made. Mark or Tate make it from the form they already signed, after seeing the
+ *  amounts. Nothing is texted or emailed: the link is saved on their contact (so their joining form shows it) and shown to copy. */
+export async function joinRemake(b: Row, by: string) {
+  if (b.list) return { ok: true, items: (await sql`select distinct on (j.cid) j.cid, j.at, j.data->>'first_name' as first, j.data->>'last_name' as last, j.data->>'location' as school, j.result from ama_os.joins j
+    where j.result ~ 'no link made|link failed' and j.at > now() - interval '30 days' and not exists (select 1 from ama_os.join_enrol e where e.cid = j.cid and e.at >= j.at)
+    and not exists (select 1 from ama_os.joins k where k.cid = j.cid and k.id > j.id and k.result like 'ok%') order by j.cid, j.id desc`).map((r) => ({ cid: s(r.cid), at: r.at, name: (s(r.first) + " " + s(r.last)).trim(), school: s(r.school), why: s(r.result).replace(/^ok;\s*/, "").slice(0, 220) })) };
+  const cid = s(b.cid), start = s(b.start), today = sydDate(new Date());
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || start < today) return { ok: false, error: "Pick the first payment day: today or later." };
+  const row = (await sql`select id, at, data from ama_os.joins where cid = ${cid} and result like 'ok%' order by id desc limit 1`)[0]; if (!row) return { ok: false, error: "No joining form found." };
+  if ((await sql`select 1 from ama_os.join_enrol where cid = ${cid} and at >= ${row.at} and status <> 'replaced'`).length) return { ok: false, error: "They already have a link." };
+  if ((await sql`select 1 from ama_os.audit where action = 'recsend' and detail->>'cid' = ${cid} and at > ${row.at}`).length) return { ok: false, error: "A newer recommendation has been sent, so they need to do that form first." };
+  const { key } = await import("./keys.ts"), H = { Authorization: "Bearer " + (await key("GHL_TOKEN")), Version: "2021-07-28", Accept: "application/json", "content-type": "application/json" }, U = "https://services.leadconnectorhq.com/contacts/" + cid;
+  const g = await fetch(U, { headers: H, signal: AbortSignal.timeout(15000) }); if (!g.ok) return { ok: false, error: "GHL didn't answer. Try again." };
+  const j = await g.json() as Row, c = (j.contact ?? j) as Row, cf: Row = {}; for (const x of (c.customFields ?? []) as Row[]) cf[s(x.id)] = x.value ?? x.field_value;
+  const v = row.data as Row, n = Number(v.count) || 1, names = ((v.names ?? []) as string[]).slice(0, n), dobs = ((v.dobs ?? []) as string[]).slice(0, n);
+  const fam = { first: s(v.first_name), last: s(v.last_name), phone: s(c.phone) || s(v.phone), email: s(v.email), student: names[0] ?? "", dob: s(dobs[0]), location: s(v.location), names, dobs };
+  const look = await joinLink(cid, cf, fam, true, start); if (!("terms" in look) || !look.terms) return { ok: false, error: "No link can be made: " + (("skip" in look && look.skip) || "unknown") + "." };
+  const T = look.terms as Row, sum = { today: Number(T.signUpFee) || 0, first: Number(T.firstPaymentAmount), date: s(T.firstPaymentDate), then: Number(T.followingPaymentAmount), every: "per" in look && look.per === 2 ? "fortnight" : "week" };
+  if (!b.go) return { ok: true, preview: true, name: fam.first + " " + fam.last, sum };
+  const saw = (b.sum ?? {}) as Row; if (Number(saw.first) !== sum.first || s(saw.date) !== sum.date || Number(saw.then) !== sum.then || Number(saw.today) !== sum.today || s(saw.every) !== sum.every) return { ok: false, error: "The amounts changed since you looked. Check them again." };
+  const L = await joinLink(cid, cf, fam, false, start); if (!("link" in L) || !L.link) return { ok: false, error: "EFC didn't make the link: " + (("fail" in L && L.fail) || ("skip" in L && L.skip) || "unknown") };
+  const put = await fetch(U, { method: "PUT", headers: H, body: JSON.stringify({ customFields: [{ id: JF.efc, field_value: L.link }, { id: JF.manual, field_value: "No" }] }), signal: AbortSignal.timeout(15000) }).then((r) => r.ok).catch(() => false);
+  await sql`update ama_os.joins set result = ${"ok; link made by " + by} where id = ${row.id}`;
+  await sql`insert into ama_os.audit (actor, action, detail) values (${by}, 'joinremake', ${sql.json({ cid, sum, saved: put } as never)})`;
+  return { ok: true, link: L.link, sum, warn: put ? "" : "GHL didn't save the link on their contact, so their joining form won't show it. Send them this link yourself." };
 }

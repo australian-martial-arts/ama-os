@@ -199,3 +199,12 @@ Deno.test("a family paying fortnightly: two weeks at a time on the fortnightly p
   const P = (name: string, frequency: string, id: string) => ({ id, name, subscription: { frequency } });
   assertEquals(twoWeeksPkg({ records: [P("Once Per Week Free Uniform", "twoWeeks", "x"), P("AMA Fortnightly", "week", "y"), P("AMA Fortnightly", "twoWeeks", "z")] }), "z"); assertEquals(twoWeeksPkg({ records: [] }), "");
 });
+
+import { askSignUp } from "../../functions/_shared/efcjoin.ts";
+Deno.test("EFC refuses a $0 sign-up fee on a package without one: asked again without it, but a real fee is never dropped", async () => {
+  const no = { code: 409, text: '{"code":"conflict","message":"signUpFee was sent, but this package charges no sign-up fee."}', body: null }, seen: Record<string, unknown>[] = [];
+  const efc = (b: Record<string, unknown>) => { seen.push(b); return Promise.resolve("signUpFee" in b ? no : { code: 201, text: "", body: { url: "https://x" } }); };
+  const a = await askSignUp(efc, { packageId: "p", signUpFee: 0, firstPaymentAmount: 256 }); assertEquals([a.r.code, a.sent], [201, { packageId: "p", firstPaymentAmount: 256 }]);
+  const b = await askSignUp(efc, { packageId: "p", signUpFee: 205 }); assertEquals([b.r.code, seen.length], [409, 3]);
+  let n = 0; const c = await askSignUp(() => { n++; return Promise.resolve({ code: 409, text: "The Member already holds a live subscription" }); }, { signUpFee: 0 }); assertEquals([c.r.code, n], [409, 1]);
+});
