@@ -1355,6 +1355,8 @@
               '<div>Now: <b>' + esc(r.mode) + '</b>' + (r.by ? ' (set by ' + esc(r.by) + ')' : '') + '</div>' +
               '<div style="margin-top:12px"><b>Payment link that doesn\u2019t expire</b><div style="margin:2px 0 6px">EFC ends its links after 7 days. With this on, families get an AMA link that opens EFC\u2019s page and makes a fresh EFC link on the same terms when the old one has ended, for 60 days. <a href="/pay/?show=all" target="_blank" rel="noopener">See the pages families can get</a></div>' +
               '<div style="display:flex;gap:6px;margin:6px 0">' + ['off', 'test', 'on'].map(function (m) { return '<button type="button" class="chip' + (r.lasting === m ? ' on' : '') + '" data-lp="' + m + '" style="' + (r.lasting === m ? 'font-weight:600;border-color:var(--ink)' : '') + '">' + (m === 'off' ? 'Off' : m === 'test' ? 'Test only' : 'On for everyone') + '</button>'; }).join('') + '</div></div>' +
+              '<div style="margin-top:12px"><b>Student photo step</b><div style="margin:2px 0 6px">Families can add a photo of each student on the joining form. It goes on the student\u2019s profile once they are in EFC. Optional for families.</div>' +
+              '<div style="display:flex;gap:6px;margin:6px 0">' + ['off', 'test', 'on'].map(function (m) { return '<button type="button" class="chip' + (r.photo === m ? ' on' : '') + '" data-ph="' + m + '" style="' + (r.photo === m ? 'font-weight:600;border-color:var(--ink)' : '') + '">' + (m === 'off' ? 'Off' : m === 'test' ? 'Test only' : 'On for everyone') + '</button>'; }).join('') + '</div></div>' +
               (r.recent && r.recent.length ? '<table class="tbl" style="margin-top:8px;font-size:13px"><tr><th>When</th><th>School</th><th>Result</th><th>Terms</th></tr>' + r.recent.map(function (x) { var d = x.detail || {}, tm = d.terms || {};
                 return '<tr><td>' + esc(new Date(x.at).toLocaleString('en-AU')) + '</td><td>' + esc(d.school || '') + '</td><td>' + esc(d.result || '') + (d.error ? '<div class="note" style="font-size:11px">' + esc(d.error) + '</div>' : '') + '</td><td>fee $' + esc(String(tm.signUpFee)) + ', $' + esc(String(tm.followingPaymentAmount)) + '/wk' + (tm.firstPaymentDate ? ', first ' + esc(tm.firstPaymentDate) : '') + '</td></tr>'; }).join('') + '</table>' : '<div class="note" style="margin-top:6px">None made yet.</div>');
             Array.prototype.forEach.call($('jlOut').querySelectorAll('[data-jl]'), function (b) { b.onclick = function () {
@@ -1363,6 +1365,9 @@
             Array.prototype.forEach.call($('jlOut').querySelectorAll('[data-lp]'), function (b) { b.onclick = function () {
               var m = b.getAttribute('data-lp'); if (m === 'on' && !confirm('Turn on for every family? Mark should have OK\u2019d the pages families see first.')) return;
               api('amaos-conn', { act: 'joinlinks', lasting: m }).then(jlShow); }; });
+            Array.prototype.forEach.call($('jlOut').querySelectorAll('[data-ph]'), function (b) { b.onclick = function () {
+              var m = b.getAttribute('data-ph'); if (m === 'on' && !confirm('Turn on for every family? Mark should have OK\u2019d the step first.')) return;
+              api('amaos-conn', { act: 'joinlinks', photo: m }).then(jlShow); }; });
           };
           api('amaos-conn', { act: 'joinlinks' }).then(jlShow);
           el.querySelector('#jlOut').insertAdjacentHTML('afterend', '<div style="margin-top:10px"><button class="btn" type="button" id="jxGo" style="width:auto;padding:7px 14px">Explain the last joining form</button><pre id="jxOut" class="note" style="white-space:pre-wrap;margin-top:8px"></pre></div>');

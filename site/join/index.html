@@ -60,6 +60,13 @@ canvas{display:block;width:100%;height:180px;border-radius:12px}
 .tag{display:inline-block;background:var(--mint);color:var(--g);border-radius:999px;padding:3px 10px;font-size:12.5px;font-weight:600;margin:0 0 4px}
 a.btn{text-decoration:none;text-align:center}
 .done{text-align:center}.done .tick{font-size:44px;color:var(--g2);line-height:1}
+/* 2 Jan 2027 (Tate): the student photo step */
+.btn.skip{background:#fff;color:var(--g);border-color:#c9d6ce;box-shadow:none}.btn.skip:hover{background:var(--mint);border-color:var(--g2)}
+.ph{display:flex;gap:16px;align-items:center;padding:16px 0;border-bottom:1px solid var(--line)}.ph:last-of-type{border-bottom:0}
+.ph .pic{width:112px;height:112px;flex:none;border-radius:16px;background:var(--mint);color:#8fb3a0;display:flex;align-items:center;justify-content:center;overflow:hidden}.ph .pic img{width:100%;height:100%;object-fit:cover;display:block}
+.ph .who{min-width:0;flex:1}.ph .who b{display:block;font-size:16px;overflow-wrap:anywhere;margin:0 0 8px}
+.pb{display:flex;flex-wrap:wrap;gap:8px}.pb button{font:600 14px/1.2 Poppins,sans-serif;min-height:44px;padding:10px 14px;border-radius:12px;border:1px solid #c9d6ce;background:#fff;color:var(--g);cursor:pointer}.pb button.go{background:var(--g);border-color:var(--g);color:#fff}
+.pb button:focus-visible{outline:3px solid rgba(0,124,82,.35);outline-offset:2px}
 .muted{color:var(--mut);font-size:14px}
 .pv{background:var(--y);color:#222;border-radius:12px;padding:10px 14px;font-weight:600;font-size:14px;margin:0 0 14px}
 pre{white-space:pre-wrap;font-size:12.5px;background:#f2f5f3;border-radius:10px;padding:12px;overflow:auto}
@@ -80,9 +87,12 @@ pre{white-space:pre-wrap;font-size:12.5px;background:#f2f5f3;border-radius:10px;
   const msg = (h) => { app.innerHTML = '<div class="card">' + h + '</div>'; };
   const lsGet = () => { try { return JSON.parse(localStorage.getItem(LS) || 'null'); } catch (e) { return null; } };
   const lsSet = (v) => { try { localStorage.setItem(LS, JSON.stringify(v)); } catch (e) { } };
-  const lsDel = () => { try { localStorage.removeItem(LS); } catch (e) { } };
+  const lsDel = () => { try { localStorage.removeItem(LS); localStorage.removeItem(LS + '_ph'); } catch (e) { } };
   const money = (x) => { const n = Number(x); return isFinite(n) ? '$' + n.toFixed(2) : ''; };
   const STEPS = ['Your details', 'Students', 'Training', 'Agree and sign'];
+  // 2 Jan 2027 (Tate): the student photo step, after Students, when it is switched on (preview: &photo=1). The photos stay on this device until the form is sent.
+  let PH = ['', '', '', '']; const PHSTEP = 'Student photo', at = (n) => STEPS[step] === n, lastStep = () => STEPS.length - 1;
+  const phSave = () => { try { localStorage.setItem(LS + '_ph', JSON.stringify(PH)); } catch (e) { } }, phAny = () => PH.slice(0, S.count).some(Boolean);
   let D, S, step = 0, saveT = null, sigDrawn = 0, intro = true; // 11 Dec 2026: the new design shows on Mark's preview link first; families keep the current form until he says go
   let FP = null; const PW = Q.get('pw') === '1'; // 29 Dec 2026 (Tate): preview of waiting for EFC on this page; on for everyone once Mark OKs it
   const NEW = true; // 11 Dec 2026 5:32pm (Mark): "love it! go live"
@@ -125,7 +135,14 @@ pre{white-space:pre-wrap;font-size:12.5px;background:#f2f5f3;border-radius:10px;
         '<label class="f" for="i_d' + i + '">Student ' + (i + 1) + ' date of birth <i>*</i></label><input class="t" type="date" id="i_d' + i + '" data-k="dobs.' + i + '" value="' + esc(S.dobs[i]) + '" max="' + new Date().toISOString().slice(0, 10) + '"></div>';
       return h;
     }
-    if (step === 2) return '<label class="f" for="i_location">Location you will train at <i>*</i></label><select class="t" id="i_location" data-k="location"><option value="">Choose a school</option>' +
+    if (at(PHSTEP)) { const touch = window.matchMedia && matchMedia('(pointer: coarse)').matches;
+      return '<p class="sub">A clear photo of ' + (S.count > 1 ? 'each student\u2019s' : 'the student\u2019s') + ' face helps our instructors know who they are from the first class.</p>' +
+        Array.from({ length: S.count }, (_, i) => '<div class="ph"><div class="pic">' + (PH[i] ? '<img alt="Photo of ' + esc(S.names[i]) + '" src="' + esc(PH[i]) + '">' : '<svg width="56" height="56" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="8" r="4.2"/><path d="M3.8 21c.6-4.6 3.9-7 8.2-7s7.6 2.4 8.2 7z"/></svg>') + '</div><div class="who"><b>' + esc(S.names[i]) + '</b><div class="pb">' +
+          (touch ? '<button type="button" class="' + (PH[i] ? '' : 'go') + '" data-cam="' + i + '">' + (PH[i] ? 'Take again' : 'Take a photo') + '</button>' : '') +
+          (PH[i] ? '<button type="button" data-rot="' + i + '">Rotate</button><button type="button" data-del="' + i + '">Remove</button>' : '') +
+          (touch && PH[i] ? '' : '<button type="button" class="' + (touch || PH[i] ? '' : 'go') + '" data-file="' + i + '">' + (PH[i] ? 'Change photo' : 'Choose a photo') + '</button>') + '</div></div></div>').join('') +
+        '<p class="hint">This is optional. Only AMA staff and our check-in iPads show it. We never use it for promotion.</p><input type="file" id="phCam" accept="image/*" capture="environment" hidden><input type="file" id="phFile" accept="image/*" hidden>'; }
+    if (at('Training')) return '<label class="f" for="i_location">Location you will train at <i>*</i></label><select class="t" id="i_location" data-k="location"><option value="">Choose a school</option>' +
       D.locations.map((l) => '<option' + (S.location === l ? ' selected' : '') + '>' + esc(l) + '</option>').join('') + '</select>' +
       '<label class="f">Programs you intend to train in <i>*</i></label><div class="chips" id="progs">' + D.programs.map((p) => '<label class="' + (S.programs.indexOf(p) >= 0 ? 'on' : '') + '"><input type="checkbox" value="' + esc(p) + '"' + (S.programs.indexOf(p) >= 0 ? ' checked' : '') + '>' + esc(p) + '</label>').join('') + '</div>' +
       area('days', 'Days and times you intend to train', 'e.g. Mondays and Wednesdays 4:30pm') +
@@ -133,7 +150,7 @@ pre{white-space:pre-wrap;font-size:12.5px;background:#f2f5f3;border-radius:10px;
       inp('emergency', 'Emergency contact - name and phone number', 1) + inp('heard', 'How did you hear about AMA?', 0);
     return '<div class="terms">' + D.terms.map((t) => { const i = t.indexOf('. '); return '<p><b>' + esc(t.slice(0, i + 1)) + '</b>' + esc(t.slice(i + 1)) + '</p>'; }).join('') + '<p class="muted" style="margin:0">Terms version ' + esc(D.version) + '</p></div>' +
       '<label class="ck"><input type="checkbox" data-k="agree"' + (S.agree ? ' checked' : '') + '><span>' + esc(D.agree) + ' <i style="color:var(--red);font-style:normal">*</i></span></label>' +
-      '<label class="ck"><input type="checkbox" data-k="photo_no"' + (S.photo_no ? ' checked' : '') + '><span><b>Photos and video (optional).</b> ' + esc(D.photoNo) + '</span></label>' +
+      '<label class="ck"><input type="checkbox" data-k="photo_no"' + (S.photo_no ? ' checked' : '') + '><span><b>Photos and video (optional).</b> ' + esc(D.photoNo) + (at('Agree and sign') && STEPS.indexOf(PHSTEP) >= 0 && phAny() ? ' <br><span class="muted">This doesn\u2019t change the student photo you added, which is only for staff and check-in. To take it out, go back to the photo step.</span>' : '') + '</span></label>' +
       '<label class="f" for="i_sig_name">Your full name</label><input class="t" id="i_sig_name" data-k="sig_name" value="' + esc(S.sig_name || ((S.first_name || '') + ' ' + (S.last_name || '')).trim()) + '" autocomplete="name">' +
       '<label class="f">Signature of parent, guardian or adult member <i>*</i></label><div class="pad"><canvas id="cv"></canvas><button class="clear" id="clr" type="button">Clear</button></div><p class="hint">Sign here with your finger or mouse to confirm you accept the terms above.</p>';
   }
@@ -141,8 +158,8 @@ pre{white-space:pre-wrap;font-size:12.5px;background:#f2f5f3;border-radius:10px;
     const m = [];
     if (step === 0) { if (!S.first_name.trim()) m.push('your first name'); if (!S.last_name.trim()) m.push('your last name'); if (S.phone.replace(/\D/g, '').length < 8) m.push('your mobile'); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(S.email.trim())) m.push('your email'); }
     if (step === 1) for (let i = 0; i < S.count; i++) { if (!(S.names[i] || '').trim()) m.push('student ' + (i + 1) + "'s name"); if (!S.dobs[i]) m.push('student ' + (i + 1) + "'s date of birth"); }
-    if (step === 2) { if (!S.location) m.push('the school'); if (!S.programs.length) m.push('at least one program'); if (S.emergency.trim().length < 5) m.push('an emergency contact'); }
-    if (step === 3) { if (!S.agree) m.push('tick to accept the terms'); if (sigDrawn < 60) m.push('your signature'); }
+    if (at('Training')) { if (!S.location) m.push('the school'); if (!S.programs.length) m.push('at least one program'); if (S.emergency.trim().length < 5) m.push('an emergency contact'); }
+    if (at('Agree and sign')) { if (!S.agree) m.push('tick to accept the terms'); if (sigDrawn < 60) m.push('your signature'); }
     return m;
   }
   // 11 Dec 2026 (Mark's design): the first screen shows the family their plan, what it costs and the steps, before any form
@@ -163,16 +180,32 @@ pre{white-space:pre-wrap;font-size:12.5px;background:#f2f5f3;border-radius:10px;
     if (NEW && intro) { welcome(); return; }
     app.innerHTML = (PREVIEW ? '<div class="pv">Preview: nothing you enter here is saved or sent.</div>' : '') +
       '<div class="card"><div class="steps">' + STEPS.map((_, i) => '<div class="' + (i <= step ? 'on' : '') + '"></div>').join('') + '</div>' +
-      '<p class="stepname">Step ' + (step + 1) + ' of 4</p><h1>' + STEPS[step] + '</h1>' + body() +
+      '<p class="stepname">Step ' + (step + 1) + ' of ' + STEPS.length + '</p><h1>' + (at(PHSTEP) && S.count > 1 ? 'Student photos' : STEPS[step]) + '</h1>' + body() +
       '<p class="err" id="err"></p><div class="nav">' + (step ? '<button class="btn ghost" id="back" type="button">Back</button>' : '') +
-      '<button class="btn" id="next" type="button">' + (step === 3 ? 'Enrol now' : 'Next') + '</button></div><p class="saved" id="saved"></p></div>' +
+      '<button class="btn' + (at(PHSTEP) && !phAny() ? ' skip' : '') + '" id="next" type="button">' + (step === lastStep() ? 'Enrol now' : at(PHSTEP) && !phAny() ? 'Skip for now' : 'Next') + '</button></div><p class="saved" id="saved"></p></div>' +
       '<p class="muted" style="text-align:center">Questions? Call us on 02 9569 1943.</p>';
     bind();
     const pg = document.getElementById('progs');
     if (pg) pg.querySelectorAll('input').forEach((c) => c.addEventListener('change', () => { S.programs = Array.from(pg.querySelectorAll('input:checked')).map((x) => x.value); c.parentNode.classList.toggle('on', c.checked); persist(); }));
-    if (step === 3) pad();
+    if (step === lastStep()) pad();
+    if (at(PHSTEP)) photos();
     const b = document.getElementById('back'); if (b) b.onclick = () => { step--; persist(); render(); window.scrollTo(0, 0); };
     document.getElementById('next').onclick = next;
+  }
+  // the photo is turned the right way up, cut to a square and made small (400 x 400) on this device
+  async function phLoad(f) {
+    try { if (window.createImageBitmap) return await createImageBitmap(f, { imageOrientation: 'from-image' }); } catch (e) { }
+    return await new Promise((ok, no) => { const u = URL.createObjectURL(f), im = new Image(); im.onload = () => { ok(im); setTimeout(() => URL.revokeObjectURL(u), 1000); }; im.onerror = no; im.src = u; });
+  }
+  function phCut(im, turn) { const c = document.createElement('canvas'), x = c.getContext('2d'), w = im.width, h = im.height, sz = Math.min(w, h); c.width = c.height = 400;
+    x.fillStyle = '#fff'; x.fillRect(0, 0, 400, 400); x.translate(200, 200); x.rotate(turn * Math.PI / 2); x.drawImage(im, (w - sz) / 2, (h - sz) / 2, sz, sz, -200, -200, 400, 400); return c.toDataURL('image/jpeg', 0.88); }
+  function photos() {
+    let who = 0; const cam = document.getElementById('phCam'), file = document.getElementById('phFile'), set = (i, v) => { PH[i] = v; phSave(); render(); };
+    const on = (k, f) => app.querySelectorAll('[data-' + k + ']').forEach((b) => { b.onclick = () => f(Number(b.getAttribute('data-' + k))); });
+    on('cam', (i) => { who = i; cam.value = ''; cam.click(); }); on('file', (i) => { who = i; file.value = ''; file.click(); }); on('del', (i) => set(i, ''));
+    on('rot', (i) => { const im = new Image(); im.onload = () => set(i, phCut(im, 1)); im.src = PH[i]; });
+    [cam, file].forEach((el) => { el.onchange = async () => { const f = el.files[0]; if (!f) return;
+      try { set(who, phCut(await phLoad(f), 0)); } catch (e) { const er = document.getElementById('err'); if (er) er.textContent = 'That photo didn\u2019t open. Please try another one, or skip this step.'; } }; });
   }
   let cv;
   function pad() {
@@ -188,10 +221,10 @@ pre{white-space:pre-wrap;font-size:12.5px;background:#f2f5f3;border-radius:10px;
   async function next() {
     const err = document.getElementById('err'), m = missing(); err.textContent = '';
     if (m.length) { err.textContent = 'Please add ' + m.join(', ') + '.'; return; }
-    if (step < 3) { step++; persist(); render(); window.scrollTo(0, 0); return; }
+    if (step < lastStep()) { step++; persist(); render(); window.scrollTo(0, 0); return; }
     const out = document.createElement('canvas'); out.width = 600; out.height = 200; const o = out.getContext('2d'); o.fillStyle = '#fff'; o.fillRect(0, 0, 600, 200); o.drawImage(cv, 0, 0, 600, 200);
     const go = document.getElementById('next'); go.disabled = true; go.textContent = 'Sending...';
-    const r = await call({ act: 'submit', data: S, sig: out.toDataURL('image/png'), preview: PREVIEW });
+    const r = await call({ act: 'submit', data: S, sig: out.toDataURL('image/png'), photos: STEPS.indexOf(PHSTEP) >= 0 && phAny() ? PH.slice(0, S.count) : undefined, preview: PREVIEW });
     if (r && r.ok && r.preview) { const tm = r.efcLink && r.efcLink.terms; FP = tm ? { amount: tm.firstPaymentAmount, date: tm.firstPaymentDate, today: tm.signUpFee || 0 } : null; done(S.first_name, false, r.pay); app.insertAdjacentHTML('afterbegin', '<div class="pv">Preview: nothing was saved or sent. This is the screen the family would see.</div>'); app.insertAdjacentHTML('beforeend', '<details class="card"><summary style="cursor:pointer;font-weight:600">What would be saved on the GHL contact</summary><pre>' + esc(JSON.stringify(r.saved, null, 2)) + '</pre></details>'); return; }
     if (r && r.ok) { lsDel(); FP = r.firstPay || null; done(r.first || S.first_name, r.already, r.pay); return; }
     go.disabled = false; go.textContent = 'Enrol now'; err.textContent = (r && r.error) || 'Something went wrong. Please try again.';
@@ -263,7 +296,9 @@ pre{white-space:pre-wrap;font-size:12.5px;background:#f2f5f3;border-radius:10px;
     ['names', 'dobs'].forEach((k) => { const a = Array.isArray(S[k]) ? S[k].slice(0, 4) : []; while (a.length < 4) a.push(''); S[k] = a; });
     if (!Array.isArray(S.programs)) S.programs = []; S.count = Math.min(4, Math.max(1, Number(S.count) || 1));
     ['first_name', 'last_name', 'phone', 'email', 'address', 'city', 'state', 'postal_code', 'location', 'days', 'medical', 'emergency', 'heard'].forEach((k) => { if (S[k] == null) S[k] = ''; });
-    step = pick && local && pick === local ? Math.min(2, Number(local.step) || 0) : 0;
+    if (r.photos || (PREVIEW && Q.get('photo') === '1')) { STEPS.splice(2, 0, PHSTEP);
+      try { const p = JSON.parse(localStorage.getItem(LS + '_ph') || '[]'); PH = PH.map((_, i) => /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(p[i] || '') ? p[i] : ''); } catch (e) { } }
+    step = pick && local && pick === local ? Math.min(lastStep() - 1, Number(local.step) || 0) : 0;
     intro = NEW && !(pick && pick === local && step > 0); // someone carrying on goes straight back to where they were
     render();
     if (pick) { const e = document.getElementById('saved'); if (e) e.textContent = 'Welcome back - we kept what you typed.'; }

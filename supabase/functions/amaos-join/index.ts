@@ -12,6 +12,7 @@ import { key as secretKey } from "../_shared/keys.ts";
 import { agreementPdf } from "../_shared/signpdf.ts";
 import { joiningTerms } from "../_shared/terms.ts";
 import { joinLink } from "../_shared/efcjoin.ts";
+import { photoOn, readPhotos, savePhotos } from "../_shared/joinphoto.ts";
 
 type Row = Record<string, unknown>;
 const s = (v: unknown) => String(v ?? "").trim();
@@ -90,7 +91,7 @@ async function load(cid: string) {
   // 29 Dec 2026 (Tate): a recommendation sent after their last form (changed or resent) opens the form fresh, so they can submit the new one
   const done = await sql`select j.at from ama_os.joins j where j.cid = ${cid} and j.result like 'ok%'
     and not exists (select 1 from ama_os.audit a where a.action = 'recsend' and a.detail->>'cid' = ${cid} and a.at > j.at) order by j.at desc limit 1`;
-  return { ok: true, known, draft: d.length ? d[0].data : null, draftAt: d.length ? d[0].at : null, submittedAt: done.length ? done[0].at : null, pay: done.length ? payOf(cf) : "",
+  return { ok: true, known, photos: await photoOn(/test/i.test(s(c.firstName) + " " + s(c.lastName))), draft: d.length ? d[0].data : null, draftAt: d.length ? d[0].at : null, submittedAt: done.length ? done[0].at : null, pay: done.length ? payOf(cf) : "",
     rec: { location: r.loc, weekly: r.weekly, upfront: r.upfront, members: r.members, memberships: s(cf[F.memberships]) },
     ...(await joiningTerms(TERMS, TERMS_VERSION).then((t) => ({ terms: t.lines, version: t.version }))), agree: AGREE, photoNo: PHOTO_NO, locations: LOCATIONS, programs: PROGRAMS };
 }
@@ -145,7 +146,7 @@ Deno.serve(async (req) => {
     if (!/^[A-Za-z0-9]{12,40}$/.test(cid)) return json(BAD);
     if (act === "load") { try { return json(await load(cid)); } catch (e) { console.log("join load " + cid + " " + e); return json(/ 40[04]/.test(String(e)) ? BAD : { ok: false, error: "We couldn't open your form just now. Please try again in a minute, or call us on " + PHONE + "." }); } }
     if (act === "draft") {
-      const data = (b.data ?? {}) as Row; delete data.sig; const txt = JSON.stringify(data); if (txt.length > 20000) return json({ ok: false });
+      const data = (b.data ?? {}) as Row; delete data.sig; delete data.photos; const txt = JSON.stringify(data); if (txt.length > 20000) return json({ ok: false });
       await sql`insert into ama_os.join_drafts (cid, data, step, at) values (${cid}, ${sql.json(data as never)}, ${Number(b.step) || 0}, now())
         on conflict (cid) do update set data = excluded.data, step = excluded.step, at = now()`;
       return json({ ok: true });
@@ -178,7 +179,7 @@ Deno.serve(async (req) => {
     ].filter((x) => !(x.field_value === "" && [F.name2, F.name3, F.name4, F.dob2, F.dob3, F.dob4].includes(x.id)));
     const top = { firstName: v.first_name, lastName: v.last_name, phone: mobile(v.phone), email: v.email, address1: v.address, city: v.city, state: v.state, postalCode: v.postal_code };
     if (preview) { const x = await contact(cid).catch(() => null); const L = x ? await joinLink(cid, x.cf, { first: v.first_name, last: v.last_name, phone: mobile(v.phone), email: v.email, student: v.names[0] ?? "", dob: v.dobs[0] ?? "", location: v.location, names: v.names.slice(0, v.count), dobs: v.dobs.slice(0, v.count) }, true).catch((e) => ({ fail: String(e) })) : null;
-      return json({ ok: true, preview: true, pay: x ? payOf(x.cf) : "", efcLink: L, saved: { ...top, customFields, signature: "(saved as an image)", workflow: "Enrolment 2026 - 2. Joining Form to Payment Setup" } }); }
+      return json({ ok: true, preview: true, pay: x ? payOf(x.cf) : "", efcLink: L, saved: { ...top, customFields, signature: "(saved as an image)", studentPhotos: readPhotos(b.photos, v.count).filter(Boolean).length, workflow: "Enrolment 2026 - 2. Joining Form to Payment Setup" } }); }
     const recent = await sql`select j.at from ama_os.joins j where j.cid = ${cid} and j.result like 'ok%' and j.at > now() - interval '30 minutes'
       and not exists (select 1 from ama_os.audit a where a.action = 'recsend' and a.detail->>'cid' = ${cid} and a.at > j.at) limit 1`;
     if (recent.length) { const p0 = await contact(cid).then((x) => payOf(x.cf)).catch(() => ""); return json({ ok: true, already: true, first: v.first_name, pay: p0 }); }
@@ -220,7 +221,10 @@ Deno.serve(async (req) => {
     await sql`update ama_os.joins set result = ${result + (warn ? "; " + warn : "")} where id = ${id}`;
     if (result !== "ok") { console.log("join submit " + cid + " " + result); return json({ ok: false, error: "We couldn't save your form just now. Please press Submit again, or call us on " + PHONE + ". Nothing you typed has been lost." }); }
     await sql`delete from ama_os.join_drafts where cid = ${cid}`;
-    await sql`insert into ama_os.audit (actor, action, detail) values (${v.first_name + " " + v.last_name + " (family, joining form)"}, 'joinform', ${sql.json({ cid, location: v.location, students: v.count, warn } as never)})`;
+    let pics = 0; // 2 Jan 2027 (Tate): the student photos, if they added any (joinphoto.ts); never stops the form
+    try { if (Array.isArray(b.photos) && await photoOn(/test/i.test(v.first_name + " " + v.last_name))) pics = await savePhotos(cid, { names: v.names.slice(0, v.count), phone: v.phone, school: v.location }, readPhotos(b.photos, v.count)); }
+    catch (e) { console.log("join photos " + cid + " " + e); }
+    await sql`insert into ama_os.audit (actor, action, detail) values (${v.first_name + " " + v.last_name + " (family, joining form)"}, 'joinform', ${sql.json({ cid, location: v.location, students: v.count, photos: pics, warn } as never)})`;
     const pay = await contact(cid).then((x) => payOf(x.cf)).catch(() => "");
     return json({ ok: true, first: v.first_name, pay, firstPay });
   } catch (e) { console.log("amaos-join " + e); return json({ ok: false, error: "Something went wrong. Please try again, or call us on " + PHONE + "." }); }

@@ -43,7 +43,8 @@ export async function syncPhotos(maxMs = 90000) {
     }
   };
   await Promise.all([worker(), worker(), worker()]);
-  return { photos: { saved, failed: failed.length, waiting: Math.max(0, due.length - i), ms: Date.now() - t0 } };
+  const joined = await (await import("./joinphoto.ts")).placePhotos().catch((e) => ({ error: String(e).slice(0, 160) })); // photos families added on the joining form
+  return { joined, photos: { saved, failed: failed.length, waiting: Math.max(0, due.length - i), ms: Date.now() - t0 } };
 }
 
 /* Wanted as 'Name|School|Mobile' (like the hub: a name shared by several students needs the school or mobile to match, and a
