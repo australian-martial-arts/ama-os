@@ -32,8 +32,9 @@ const tidyGroup = (g: string) => g.replace(/\s*\([^)]*\)\s*/g, " ").replace(/\s+
 const dayOf = (t: number) => new Intl.DateTimeFormat("en-AU", { timeZone: TZ, weekday: "long", day: "numeric", month: "long" }).format(new Date(t));
 
 /** What staff should hear for each mobile (last 9 digits), and a GHL contact id where we already know it. */
-// 2 Jan 2027 (Tate, after Kate said "Hi, Luna" to Luna's dad): Kate's welcome says "Hi {{contact.ama_greet}}". Only filled when we know who picks up the
-// phone: staff, and adult members (the student is the account holder). A family's number could be either parent, so it stays empty there ("Hi,").
+// 2 Jan 2027 (Tate, after Kate said "Hi, Luna" to Luna's dad: "use the contact name for phone calls from EFC if possible"): Kate's welcome says
+// "Hi {{contact.ama_greet}}": the EFC contact (account holder, "Parent") on that mobile, else the parent on a trial booking, or the staff member.
+// Nothing for a number AMA doesn't know ("Hi,").
 export async function callerTexts(): Promise<Map<string, { text: string; cid: string; greet: string }>> {
   const out = new Map<string, { text: string; cid: string; greet: string }>();
   // Staff (they get the staff menu, but a whisper can still name them)
@@ -50,14 +51,14 @@ export async function callerTexts(): Promise<Map<string, { text: string; cid: st
   for (const [m, f] of fam) {
     const schools = [...new Set(f.kids.map((k) => k.school).filter(Boolean))], one = schools.length === 1;
     const kids = f.kids.slice(0, 3).map((k) => [k.first, k.group, one ? "" : k.school].filter(Boolean).join(", ")).join(". ");
-    out.set(m, { text: ("Member" + (one ? " at " + schools[0] : "") + (f.parent ? ": " + f.parent : "") + ". " + kids + ".").replace(/\.\./g, ".").slice(0, 220), cid: "", greet: f.kids.length === 1 && f.self ? f.self : "" });
+    out.set(m, { text: ("Member" + (one ? " at " + schools[0] : "") + (f.parent ? ": " + f.parent : "") + ". " + kids + ".").replace(/\.\./g, ".").slice(0, 220), cid: "", greet: (f.parent || f.self).split(/\s+/)[0] ?? "" });
   }
   // Trials in the last 14 days or the next 14 (not members yet)
   const now = Date.now(), DAY = 864e5, tb = await tab("Hub trial bookings", "Event ID").catch(() => [] as Row[]);
-  const trials = tb.map((r) => ({ m: d9(r["Mobile"]), t: Date.parse(s(r["Trial"])) || 0, child: s(r["Child"]).split(/\s+/)[0] ?? "", cls: tidyGroup(s(r["Class"])), school: s(r["School"]), cid: s(r["Contact ID"]) }))
+  const trials = tb.map((r) => ({ parent: s(r["Parent"]).split(/\s+/)[0] ?? "", m: d9(r["Mobile"]), t: Date.parse(s(r["Trial"])) || 0, child: s(r["Child"]).split(/\s+/)[0] ?? "", cls: tidyGroup(s(r["Class"])), school: s(r["School"]), cid: s(r["Contact ID"]) }))
     .filter((x) => x.m.length === 9 && x.t > now - 14 * DAY && x.t < now + 14 * DAY && !out.has(x.m)).sort((a, b) => Math.abs(a.t - now) - Math.abs(b.t - now));
   for (const x of trials) { if (out.has(x.m)) continue;
-    out.set(x.m, { text: (x.t > now ? "Trial booked " : "Had a trial ") + dayOf(x.t) + ": " + [x.child, x.cls, x.school].filter(Boolean).join(", ") + ".", cid: x.cid, greet: "" }); }
+    out.set(x.m, { text: (x.t > now ? "Trial booked " : "Had a trial ") + dayOf(x.t) + ": " + [x.child, x.cls, x.school].filter(Boolean).join(", ") + ".", cid: x.cid, greet: x.parent }); }
   return out;
 }
 
