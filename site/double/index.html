@@ -105,6 +105,20 @@
   .bsheet h2{margin:0 0 4px;font-size:19px}.bsheet label{display:block;font-size:13px;color:var(--ink3);margin:12px 0 4px}.bsheet select,.bsheet input{width:100%;border:1px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:10px;padding:10px;font:16px Inter,sans-serif}
   .bsheet .row2{display:flex;gap:8px;margin-top:14px}.bsheet .row2 button{flex:1 1 0;border-radius:10px;padding:11px;font:700 15px Inter,sans-serif;cursor:pointer;border:1px solid var(--line);background:var(--panel2);color:var(--ink)}.bsheet .row2 .pri{background:var(--green);border-color:var(--green);color:#fff}
   .blog{margin:12px 0 0;padding:0;list-style:none;font-size:13px;color:var(--ink2)}.blog li{padding:4px 0;border-top:1px solid var(--line)}
+  /* 2 Jan 2027 (Tate: "make the editor better for changing belts on the tablet"): big tiles for the belt, tap the stripes, one Save */
+  .bsheet.be{align-items:center}.be .bx{width:min(780px,100%);padding:22px 24px;border-radius:22px}.be h2{font-size:28px;font-weight:800;line-height:1.15}.be .now{margin:0;color:var(--ink3);font-size:16px}
+  .be h3{display:flex;justify-content:space-between;align-items:baseline;margin:20px 0 10px;font-size:16px;font-weight:700}.be h3 span{font-size:16px;font-weight:600;color:var(--ink3)}
+  .be .bts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}.be .bts button,.be .stp button,.be .sts button{border:1px solid var(--line);background:var(--panel2);color:var(--ink);cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+  .be .bts button{min-height:72px;border-radius:14px;padding:10px 6px;font:700 15px Inter,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}.be .bts .belt{width:56px;height:18px}
+  .be .bts button[aria-pressed=true]{border-color:var(--green);box-shadow:inset 0 0 0 2px var(--green);background:var(--stay)}
+  .be .stp{display:flex;align-items:center;gap:14px;margin:0 0 12px}.be .stp button{width:72px;height:60px;border-radius:14px;font:700 30px/1 Inter,sans-serif}.be .stp button:disabled{opacity:.35}.be .stp b{min-width:72px;text-align:center;font-size:44px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+  .be .sts{display:grid;grid-template-columns:repeat(auto-fill,minmax(48px,1fr));gap:6px}.be .sts button{height:48px;border-radius:10px;font:600 16px Inter,sans-serif;padding:0;color:var(--ink3)}.be .sts button.on{background:var(--green);border-color:var(--green);color:#fff}
+  .be .will{margin:18px 0 0;font-size:17px;font-weight:600;min-height:1.45em}.be .row2{position:sticky;bottom:-22px;background:var(--panel);padding:10px 0;margin-top:4px}.be .row2 button{min-height:60px;font-size:18px;border-radius:14px}.be .row2 .pri{flex:2 1 0}.be .row2 .pri:disabled{opacity:.45}.be details{margin-top:14px;color:var(--ink2);font-size:14px}.be summary{min-height:44px;line-height:44px;cursor:pointer}
+  .bed{border:1px solid var(--line);background:var(--panel2);color:var(--ink2);border-radius:999px;padding:8px 16px;font:600 14px Inter,sans-serif}
+  @media(max-width:600px){.be .row2{bottom:-18px}.be .bx{padding:18px 16px}.be h2{font-size:22px}.be .bts{grid-template-columns:repeat(3,minmax(0,1fr))}.be .bts button{min-height:64px;font-size:14px}}
+  /* 2 Jan 2027 (Tate): a message from AMA OS, at the top of the tablet */
+  .dmsg{display:flex;align-items:center;gap:20px;background:var(--gold);color:#15241b;padding:18px 24px}.dmsg[hidden]{display:none}.dmsg>div{flex:1;min-width:0}.dmsg p{margin:0;font-size:28px;font-weight:800;line-height:1.2;overflow-wrap:anywhere}.dmsg small{display:block;margin-top:4px;font-size:14px;font-weight:600}
+  .dmsg button{flex:none;min-width:96px;min-height:60px;border:0;border-radius:14px;background:#15241b;color:#fff;font:700 18px Inter,sans-serif;cursor:pointer}@media(max-width:640px){.dmsg{padding:14px 16px;gap:12px}.dmsg p{font-size:20px}.dmsg button{min-width:72px;min-height:52px}}
   /* 29 Dec 2026 (Tate): Check belts, on this screen for the last 10 minutes of every Little Dragons class */
   .chk{background:var(--panel);border:1px solid var(--gold);border-radius:24px;overflow:hidden;box-shadow:0 0 0 3px var(--gold),0 8px 30px rgba(0,0,0,.08);margin:0 0 16px} .hero + .chk{margin:16px 0 0}
   .chk .ch1{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding:18px 24px 14px;border-bottom:1px solid var(--line)} .chk h2{margin:0;font-size:32px;font-weight:800;line-height:1.1;letter-spacing:-.01em} .chk .ch1 p{margin:4px 0 0;color:var(--ink3);font-size:15px}
@@ -185,6 +199,7 @@
 <body>
 <header><div class="t"><b>Little Dragons double class</b><small id="sub">Who is staying, who is going home</small></div><span class="hclock" id="hclock"></span><select id="sch" hidden></select><button class="out inst" id="inst" hidden>Install</button><button class="out" id="out" hidden>Sign out</button></header>
 <div class="isheet" id="isheet" hidden><div class="ibox"><div class="ihd"><img src="/icons/icon-192.png" alt=""><div><b id="ittl">Install Double class</b><span>Opens straight to this page, one tap away.</span></div></div><div id="isteps"></div><div class="irow"><button type="button" id="ino">Not now</button><button type="button" class="go" id="igo">Install</button></div></div></div>
+<div class="dmsg" id="dmsg" role="status" hidden><div><p id="dmT"></p><small id="dmB"></small></div><button type="button" id="dmOk">OK</button></div>
 <main id="main"></main>
 <div class="mu" id="mu" hidden><div class="in"><div class="hd"><div class="art" id="muArt"></div><div class="tr"><b id="muT">Music</b><span id="muA">Spotify on this tablet</span></div></div><div class="sk" id="muSk" hidden><input type="range" id="muSeek" min="0" max="1000" step="1" value="0" aria-label="Where in the song"><span id="muCur">0:00</span><span id="muDur">0:00</span></div><div class="ctl"><button type="button" class="tg" id="muShuf" hidden aria-pressed="true" aria-label="Shuffle" title="Play the songs in a random order"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3.5c2 0 3.2 1 4.3 2.6l2.4 4.8c1.1 1.6 2.3 2.6 4.3 2.6H21M3 17h3.5c1.4 0 2.4-.5 3.2-1.3M14.3 8.3c.8-.8 1.8-1.3 3.2-1.3H21M18 4l3 3-3 3M18 14l3 3-3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" id="muPrev" aria-label="Previous song"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14M19 5.5v13L9 12z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg></button><button type="button" class="pp" id="muPP" aria-label="Play"></button><button type="button" id="muNext" aria-label="Next song"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5v14M5 5.5v13L15 12z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg></button><button type="button" class="tg" id="muLoop" hidden aria-pressed="true" aria-label="Loop" title="Start the playlist again when it ends"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11V9a3 3 0 0 1 3-3h13M17 3l3 3-3 3M20 13v2a3 3 0 0 1-3 3H4M7 21l-3-3 3-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div><div class="q" id="muQ" hidden><div class="qs" id="muQl"></div></div><div class="ft"><select id="muPl" aria-label="Playlist"><option value="">Playlist…</option></select><button type="button" class="qb" id="muQb" hidden aria-expanded="false" aria-controls="muQ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h11M4 12h11M4 18h7M18 14v6M15 17h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Up next</span></button><label class="dk"><input type="checkbox" id="muDuck" role="switch"><span class="sw" aria-hidden="true"></span>Quieter at change-over</label><div class="vol" id="muVolW"><span>Vol</span><input type="range" id="muVol" min="0" max="100" step="5" aria-label="Volume"></div><a class="wake" id="muWake" hidden href="intent://open#Intent;scheme=spotify;package=com.spotify.music;S.browser_fallback_url=https%3A%2F%2Fopen.spotify.com%2F;end">Start Spotify</a></div><small class="sv" id="muSv"></small><p class="msg" id="muMsg"></p></div></div>
 <script>
@@ -220,9 +235,9 @@
   }
   function signOut() { muStop(); device = ''; localStorage.removeItem(KEY); localStorage.setItem('amaDoubleNoAuto', '1'); clearInterval(timer); signView(); }
   $('out').onclick = () => { if (confirm('Sign out of this page on this phone?')) { call({ act: 'bye' }).catch(() => {}); signOut(); } };
-  $('sch').onchange = () => { school = $('sch').value; localStorage.setItem(SK, school); if (localStorage.getItem(PUSHK)) pushOn(); D = null; BL = null; $('main').innerHTML = '<p class="foot">Loading ' + esc(school) + '…</p>'; load(false); if (TAB === 'belts') beltsLoad(); };
+  $('sch').onchange = () => { school = $('sch').value; localStorage.setItem(SK, school); dmShow(null); if (localStorage.getItem(PUSHK)) pushOn(); D = null; BL = null; $('main').innerHTML = '<p class="foot">Loading ' + esc(school) + '…</p>'; load(false); if (TAB === 'belts') beltsLoad(); };
 
-  function signView() {
+  function signView() { $('dmsg').hidden = true; DM.m = null;
     $('out').hidden = true; $('sch').hidden = true; $('sub').textContent = 'Who is staying, who is going home';
     $('main').innerHTML = '<div class="sign"><div class="card"><h2>Sign in</h2><p>See who is staying for the second Little Dragons class and who is going home, live from EFC.</p>' +
       (session() ? '<button class="big" id="asOs" style="margin:0 0 6px">Continue as ' + esc(session().name || 'you') + '</button><p class="or">or</p>' : '') +
@@ -247,10 +262,17 @@
   }
 
   async function load(fresh) {
-    try { const r = await call({ act: 'lddouble', school, fresh: !!fresh }); if (r.ok) { D = r; at = Date.now(); school = r.school; localStorage.setItem(SK, school); } else D = { error: r.error || 'Could not load.' }; }
+    try { const r = await call({ act: 'lddouble', school, fresh: !!fresh }); if (r.ok) { D = r; if (r.msg !== undefined) dmShow(r.msg); at = Date.now(); school = r.school; localStorage.setItem(SK, school); } else D = { error: r.error || 'Could not load.' }; }
     catch (e) { if (!device && !VIEW) return; D = Object.assign({}, D || {}, { offline: true }); }
     draw();
   }
+  /* 2 Jan 2027 (Tate: "make it so i can put a message on the tablet"): written in AMA OS (Check-in tablets > Tablets). It comes with the list and with
+     the tablet's report every 15 seconds, on both tabs, and goes when OK is tapped, its time is up or it's taken off in AMA OS. */
+  const DM = { m: null, ok: '' };
+  function dmShow(m) { if (m && m.id === DM.ok) m = null; if (m && new Date(m.until) <= new Date()) m = null; const fresh = m && (!DM.m || DM.m.id !== m.id); DM.m = m; $('dmsg').hidden = !m; if (!m) return;
+    $('dmT').textContent = m.text; $('dmB').textContent = 'From ' + String(m.by || 'AMA').split(' ')[0] + ', ' + new Date(m.at).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }).replace(/\s/g, '').toLowerCase(); $('dmOk').hidden = !device; if (fresh) scrollTo(0, 0); }
+  $('dmOk').onclick = async () => { const m = DM.m; if (!m) return; DM.ok = m.id; dmShow(null); for (let i = 0; i < 3; i++) { try { await call({ act: 'dblmsgok', id: m.id, school }); return; } catch (e) { await new Promise((z) => setTimeout(z, 4000)); } } };
+  setInterval(() => { if (DM.m) dmShow(DM.m); }, 5000);
   function mainView(fresh) {
     $('out').hidden = false; $('sch').hidden = false;
     $('sch').innerHTML = SCHOOLS.map((x) => '<option' + (x === school ? ' selected' : '') + '>' + x + '</option>').join('');
@@ -415,7 +437,8 @@
       saved: LM.on && l ? l.tracks.filter((x) => LC.have.has(x.id)).length : null, total: LM.on && l ? l.tracks.length : null, spotify: !LM.on && !$('mu').hidden,
       lists: LM.on ? LM.L.map((x) => x.name) : [], want: LM.want, stops: LM.stops, shuf: lmShuf(), loop: lmLoop(), pos: null, dur: LM.on && isFinite(AU.duration) ? AU.duration : null };
     if (k.dur) k.pos = Math.round(AU.currentTime * 100 / AU.duration);
-    k.ver = DBL_VER; let r = null; try { r = await call({ act: 'dblbeat', kiosk: k, done: localStorage.getItem('amaDblCmdDone') || '' }); } catch (e) {}
+    k.ver = DBL_VER; let r = null; try { r = await call({ act: 'dblbeat', school, kiosk: k, done: localStorage.getItem('amaDblCmdDone') || '' }); } catch (e) {}
+    if (r && r.ok && r.msg !== undefined) dmShow(r.msg);
     if (r && r.cmd && r.cmd.do === 'reload' && localStorage.getItem('amaDblCmdDone') !== r.cmd.id) { localStorage.setItem('amaDblCmdDone', r.cmd.id); dbReload(true); }
     if (r && r.cmd && r.cmd.do === 'music' && localStorage.getItem('amaDblCmdDone') !== r.cmd.id) { localStorage.setItem('amaDblCmdDone', r.cmd.id); await dbMusic(r.cmd); setTimeout(dbBeat, 1500); } }
   /* 19 Dec 2026 (Tate: "make it so I can control the music"): the music buttons in AMA OS (Check-in tablets > Tablets) */
@@ -435,7 +458,7 @@
       if (r.ok) { LV.next = 0; await lvRead(); return; } } catch (e) {} } }
   /* 19 Dec 2026 (Tate: "free kiosk still isn't showing up"): the tablet kept the old page. Every 10 minutes the page checks for a newer version of
      itself and reloads: at once if no music is playing, otherwise when the song ends. AMA OS can also send Reload (Check-in tablets > Tablets). */
-  const DBL_VER = '20261229a';
+  const DBL_VER = '20270102a';
   function dbReload(now) { if (now || !LM.on || AU.paused) { location.reload(); return; } DBV.wait = true; }
   const DBV = { wait: false };
   AU.addEventListener('ended', () => { if (DBV.wait) location.reload(); });
@@ -609,7 +632,7 @@
   function kidRow(k, edit) {
     const sub = k.need ? k.stripes + ' of ' + k.need + ' stripes' + (k.stripes > k.need ? ' (+' + (k.stripes - k.need) + ')' : '') : 'Master Belt';
     return '<div class="bk' + (k.here === false ? ' away' : '') + '" data-kid="' + esc(k.id) + '">' + beltChip(k) + '<span><b>' + esc(k.name || 'Someone (in EFC)') + '</b><small>' + (k.need ? esc(k.beltName) + ' · ' : '') + esc(sub) + (k.here === false ? ' · not checked in' : '') + '</small>' + stripes(k) + '</span>' +
-      (k.ready ? (edit ? '<button class="rdy" data-promo="' + esc(k.id) + '">Ready: ' + esc(k.next.replace('Little Dragon ', '')) + '</button>' : '<span class="rdy">Ready</span>') : '<span></span>') + '</div>'; }
+      (k.ready ? (edit ? '<button class="rdy" data-promo="' + esc(k.id) + '">Ready: ' + esc(k.next.replace('Little Dragon ', '')) + '</button>' : '<span class="rdy">Ready</span>') : edit ? '<button type="button" class="bed" aria-label="Change ' + esc(k.name) + '">Change</button>' : '<span></span>') + '</div>'; }
   function drawBelts() {
     const d = BL || {}, edit = !!d.canEdit, foc = document.activeElement && document.activeElement.id === 'bq';
     let h = '<div class="mainc">' + tabsBar() + '<input class="bfind" id="bq" placeholder="Find a Little Dragon (any school)" value="' + esc(BLq) + '" autocomplete="off">';
@@ -638,22 +661,40 @@
       (kids.length ? '<div class="cg">' + kids.map((k) => kidRow(k, !!b.canEdit)).join('') + '</div>' : '<p class="foot">' + (k0 ? 'No one is checked in to this class yet.' : b.error ? esc(b.error) : 'Loading belts…') + '</p>') +
       (kids.length && (b.canEdit || away) ? '<p class="foot">' + (b.canEdit ? 'Tap a child to fix their belt or stripes. ' : '') + (away ? away + ' booked but not checked in.' : '') + '</p>' : '') + '</section>'; }
   const findKid = (id) => { const d = BL || {}; for (const c of d.classes || []) for (const k of c.kids) if (k.id === id) return k; return (d.search || []).find((k) => k.id === id); };
+  const ask = (title, text, yes) => new Promise((done) => { if (document.querySelector('.bsheet')) return done(false); const sh = document.createElement('div'); sh.className = 'bsheet be'; sh.setAttribute('role', 'alertdialog'); sh.setAttribute('aria-label', title);
+    sh.innerHTML = '<div class="bx" style="max-width:520px"><h2>' + esc(title) + '</h2><p class="now" style="font-size:18px;margin:8px 0 0">' + esc(text) + '</p><div class="row2"><button type="button">Cancel</button><button type="button" class="pri">' + esc(yes) + '</button></div></div>';
+    document.body.appendChild(sh); sh.querySelectorAll('button').forEach((b, i) => { b.onclick = () => { sh.remove(); done(i === 1); }; }); });
   async function promote(id) { const k = findKid(id); if (!k) return;
-    if (!confirm('Promote ' + (k.name || 'this child') + ' to ' + k.next + '? Their stripes start again from 0.')) return;
+    if (!(await ask('Promote ' + (k.name || 'this child') + '?', 'Moves up to ' + k.next + '. Their stripes start again from 0.', 'Promote'))) return;
     try { const r = await call({ act: 'ldbeltset', op: 'promote', member: id, school }); toast(r.ok ? r.msg : (r.error || 'That didn’t work.')); } catch (e) { toast(e.message); }
     beltsLoad(); }
-  async function beltSheet(id) { const k = findKid(id); if (!k) return; const L = (BL && BL.ladder) || [];
-    const sh = document.createElement('div'); sh.className = 'bsheet';
-    sh.innerHTML = '<div class="bx"><h2>' + esc(k.name || 'Little Dragon') + '</h2><p class="foot" style="text-align:left;margin:0">Fix a belt or stripe count that is wrong.</p>' +
-      '<label>Belt</label><select id="bsB">' + L.map((x, i) => '<option value="' + i + '"' + (i === k.belt ? ' selected' : '') + '>' + esc(x.name) + (x.need ? ' (' + x.need + ' classes)' : '') + '</option>').join('') + '</select>' +
-      '<label>Stripes on this belt</label><input id="bsS" type="number" inputmode="numeric" min="0" max="60" value="' + k.stripes + '">' +
-      '<p class="err" id="bsE" style="margin:8px 0 0"></p><div class="row2"><button id="bsX">Cancel</button><button class="pri" id="bsOk">Save</button></div><ul class="blog" id="bsL"><li>Loading changes…</li></ul></div>';
-    document.body.appendChild(sh); const close = () => sh.remove();
-    sh.onclick = (e) => { if (e.target === sh) close(); }; $('bsX').onclick = close;
-    $('bsOk').onclick = async () => { const b = $('bsOk'); b.disabled = true; b.textContent = 'Saving…';
-      try { const r = await call({ act: 'ldbeltset', op: 'set', member: id, belt: Number($('bsB').value), stripes: Number($('bsS').value), school });
-        if (!r.ok) { $('bsE').textContent = r.error || 'That didn’t work.'; b.disabled = false; b.textContent = 'Save'; return; } close(); toast(r.msg || 'Saved.'); beltsLoad(); }
-      catch (e) { $('bsE').textContent = e.message; b.disabled = false; b.textContent = 'Save'; } };
+  /* 2 Jan 2027 (Tate): made for fingers. Tap the belt, tap the stripes, Save. A different belt starts at 0 stripes; tapping the old one again puts theirs back. */
+  async function beltSheet(id) { const k = findKid(id); if (!k || document.querySelector('.bsheet')) return; const L = (BL && BL.ladder) || [], first = (k.name || 'This child').split(' ')[0];
+    const sh = document.createElement('div'); sh.className = 'bsheet be'; sh.setAttribute('role', 'dialog'); sh.setAttribute('aria-modal', 'true'); sh.setAttribute('aria-labelledby', 'bsN');
+    const chip = (x) => beltChip({ beltName: x.name, col: x.col }), nm = (x) => x.name.replace('Little Dragon ', ''), say = (b, n) => nm(L[b]) + (L[b].need ? ', ' + n + ' of ' + L[b].need + ' stripes' : '');
+    let b = k.belt, n = k.stripes, busy = false;
+    sh.innerHTML = '<div class="bx"><h2 id="bsN">' + esc(k.name || 'Little Dragon') + '</h2><p class="now">Now: ' + esc(say(k.belt, k.stripes)) + '</p>' +
+      '<h3>Belt</h3><div class="bts">' + L.map((x, i) => '<button type="button" data-b="' + i + '">' + chip(x) + esc(nm(x)) + '</button>').join('') + '</div>' +
+      '<div id="bsSt"><h3>Stripes<span id="bsOf"></span></h3><div class="stp"><button type="button" data-d="-1" aria-label="One stripe less">−</button><b id="bsC" aria-live="polite"></b><button type="button" data-d="1" aria-label="One stripe more">+</button></div><div class="sts" id="bsT"></div></div>' +
+      '<p class="will" id="bsW"></p><p class="err" id="bsE" role="alert" style="margin:4px 0 0"></p><div class="row2"><button type="button" id="bsX">Cancel</button><button type="button" class="pri" id="bsOk">Save</button></div>' +
+      '<details><summary>Past changes</summary><ul class="blog" id="bsL" style="margin:0"><li>Loading changes…</li></ul></details></div>';
+    document.body.appendChild(sh);
+    const paint = () => { const need = L[b].need, ch = b !== k.belt || n !== k.stripes;
+      sh.querySelectorAll('[data-b]').forEach((x) => x.setAttribute('aria-pressed', String(+x.dataset.b === b)));
+      $('bsSt').hidden = !need; $('bsOf').textContent = need + ' for ' + (L[b + 1] ? nm(L[b + 1]) : 'the next belt'); $('bsC').textContent = n;
+      if ($('bsT').children.length !== need) $('bsT').innerHTML = Array.from({ length: need }, (_, i) => '<button type="button" data-n="' + (i + 1) + '" aria-label="' + (i + 1) + ' stripes">' + (i + 1) + '</button>').join('');
+      sh.querySelectorAll('[data-n]').forEach((x) => x.classList.toggle('on', +x.dataset.n <= n));
+      sh.querySelector('[data-d="-1"]').disabled = n <= 0; sh.querySelector('[data-d="1"]').disabled = n >= 60;
+      $('bsW').textContent = ch ? first + ' will be ' + say(b, n) + (need && n >= need ? '. Ready for the next belt' : '') + '.' : ''; $('bsOk').disabled = busy || !ch; };
+    const key = (e) => { if (e.key === 'Escape') close(); }, close = () => { document.removeEventListener('keydown', key); sh.remove(); }; document.addEventListener('keydown', key);
+    sh.onclick = (e) => { if (busy || !sh.isConnected) return; if (e.target === sh) { if (b === k.belt && n === k.stripes) close(); return; } // a stray tap outside never throws a change away
+      const t = e.target.closest('button'); if (!t) return; const d = t.dataset; $('bsE').textContent = '';
+      if (d.b) { const v = +d.b; if (v !== b) { b = v; n = v === k.belt ? k.stripes : 0; } } else if (d.n) n = +d.n === n ? n - 1 : +d.n; else if (d.d) n = Math.max(0, Math.min(60, n + +d.d)); else return; paint(); };
+    $('bsX').onclick = () => { if (!busy) close(); };
+    $('bsOk').onclick = async () => { const s0 = $('bsOk'), stop = (w) => { busy = false; s0.textContent = 'Save'; $('bsE').textContent = w; paint(); }; busy = true; s0.disabled = true; s0.textContent = 'Saving…';
+      try { const r = await call({ act: 'ldbeltset', op: 'set', member: id, belt: b, stripes: n, school }); if (!r.ok) return stop(r.error || 'That didn’t work.'); close(); toast(first + ': ' + say(b, n) + '. Saved.'); beltsLoad(); }
+      catch (e) { stop(e instanceof TypeError ? 'No internet just now. Try again.' : e.message); } };
+    paint();
     try { const r = await call({ act: 'ldbeltlog', member: id, school }); const l = (r.log || []);
       $('bsL').innerHTML = l.length ? l.map((x) => '<li>' + esc(new Date(x.at).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' })) + ': ' + esc(x.by.split(' ')[0]) + (x.action === 'promoted' ? ' promoted to ' + esc(x.to) : ' set ' + esc(x.to) + ', ' + x.ts + ' stripes (was ' + esc(x.from) + ', ' + x.fs + ')') + '</li>').join('') : '<li>No changes yet.</li>'; }
     catch (e) { $('bsL').innerHTML = ''; } }
