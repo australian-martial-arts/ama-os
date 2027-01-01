@@ -1353,11 +1353,16 @@
             if (!r || !r.ok) { $('jlOut').innerHTML = '<span style="color:var(--err)">' + esc((r && r.error) || 'Couldn\u2019t load.') + '</span>'; return; }
             $('jlOut').innerHTML = '<div style="display:flex;gap:6px;margin:6px 0">' + ['off', 'test', 'on'].map(function (m) { return '<button type="button" class="chip' + (r.mode === m ? ' on' : '') + '" data-jl="' + m + '" style="' + (r.mode === m ? 'font-weight:600;border-color:var(--ink)' : '') + '">' + (m === 'off' ? 'Off' : m === 'test' ? 'Test only' : 'On for everyone') + '</button>'; }).join('') + '</div>' +
               '<div>Now: <b>' + esc(r.mode) + '</b>' + (r.by ? ' (set by ' + esc(r.by) + ')' : '') + '</div>' +
+              '<div style="margin-top:12px"><b>Payment link that doesn\u2019t expire</b><div style="margin:2px 0 6px">EFC ends its links after 7 days. With this on, families get an AMA link that opens EFC\u2019s page and makes a fresh EFC link on the same terms when the old one has ended, for 60 days. <a href="/pay/?show=all" target="_blank" rel="noopener">See the pages families can get</a></div>' +
+              '<div style="display:flex;gap:6px;margin:6px 0">' + ['off', 'test', 'on'].map(function (m) { return '<button type="button" class="chip' + (r.lasting === m ? ' on' : '') + '" data-lp="' + m + '" style="' + (r.lasting === m ? 'font-weight:600;border-color:var(--ink)' : '') + '">' + (m === 'off' ? 'Off' : m === 'test' ? 'Test only' : 'On for everyone') + '</button>'; }).join('') + '</div></div>' +
               (r.recent && r.recent.length ? '<table class="tbl" style="margin-top:8px;font-size:13px"><tr><th>When</th><th>School</th><th>Result</th><th>Terms</th></tr>' + r.recent.map(function (x) { var d = x.detail || {}, tm = d.terms || {};
                 return '<tr><td>' + esc(new Date(x.at).toLocaleString('en-AU')) + '</td><td>' + esc(d.school || '') + '</td><td>' + esc(d.result || '') + (d.error ? '<div class="note" style="font-size:11px">' + esc(d.error) + '</div>' : '') + '</td><td>fee $' + esc(String(tm.signUpFee)) + ', $' + esc(String(tm.followingPaymentAmount)) + '/wk' + (tm.firstPaymentDate ? ', first ' + esc(tm.firstPaymentDate) : '') + '</td></tr>'; }).join('') + '</table>' : '<div class="note" style="margin-top:6px">None made yet.</div>');
             Array.prototype.forEach.call($('jlOut').querySelectorAll('[data-jl]'), function (b) { b.onclick = function () {
               var m = b.getAttribute('data-jl'); if (m === 'on' && !confirm('Turn on for every family? Mark should have seen a full test first.')) return;
               api('amaos-conn', { act: 'joinlinks', mode: m }).then(jlShow); }; });
+            Array.prototype.forEach.call($('jlOut').querySelectorAll('[data-lp]'), function (b) { b.onclick = function () {
+              var m = b.getAttribute('data-lp'); if (m === 'on' && !confirm('Turn on for every family? Mark should have OK\u2019d the pages families see first.')) return;
+              api('amaos-conn', { act: 'joinlinks', lasting: m }).then(jlShow); }; });
           };
           api('amaos-conn', { act: 'joinlinks' }).then(jlShow);
           el.querySelector('#jlOut').insertAdjacentHTML('afterend', '<div style="margin-top:10px"><button class="btn" type="button" id="jxGo" style="width:auto;padding:7px 14px">Explain the last joining form</button><pre id="jxOut" class="note" style="white-space:pre-wrap;margin-top:8px"></pre></div>');
@@ -1510,16 +1515,17 @@
       secs.forEach(function (sec) { var M = L.filter(function (m) { return m.section === sec && keep(m); }); if (!M.length) return;
         h += '<div class="tday" style="margin-top:14px">' + esc(sec) + ' (' + M.length + ')</div>' + M.map(function (m) { var i = L.indexOf(m), col = m.on === null ? '#9aa3ad' : m.on ? '#2e7d32' : '#c62828';
           return '<div class="box" style="margin:6px 0;border-left:5px solid ' + col + '"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="flex:1;min-width:200px">' + esc(m.name) + '</b>' + msgBadge(m) + ' ' + msgState(m) +
-            (m.runs === 'amaos' && !m.manual ? ' <button type="button" class="btn' + (m.on ? '' : ' pri') + '" data-ms="' + i + '" style="width:auto;padding:6px 12px">' + (m.on ? 'Switch off' : 'Switch on') + '</button>' : '') + '</div>' +
+            (m.runs === 'amaos' && !m.manual ? ' <button type="button" class="btn' + (m.on ? '' : ' pri') + '" data-ms="' + i + '" style="width:auto;padding:6px 12px">' + (m.on ? 'Switch off' : 'Switch on') + '</button>' : '') + (/^staffmail:|^cancels:(link|signed|earlystop)$|^holds:(link|remind|signed)$|^(pno:email|hub:campemail|hub:offeremail)$/.test(m.key) ? ' <button type="button" class="btn" data-msample="' + i + '" style="width:auto;padding:6px 12px">Email me a sample</button>' : '') + '</div>' +
             '<p class="tsum" style="margin:4px 0">' + esc(m.channel) + ' · to ' + esc(m.to) + ' · ' + esc(m.when) + (m.last ? ' · last: ' + esc(m.last.status) + ' ' + esc(new Date(m.last.at).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' })) : '') + '</p>' +
             (m.runsIn === 'amaos' && m.on === false && m.own && !m.settingOn ? '<p class="tsum" style="margin:2px 0">Built and waiting for your OK.</p>' : '') + (m.on === false && m.auto && m.own && m.settingOn ? '<p class="tsum" style="margin:2px 0">Built and waiting: its automation (' + esc(m.auto.replace(/_/g, ' ')) + ') is not switched to AMA OS yet.</p>' : '') +
-            (m.sample ? '<details' + (MSGV.open[i] ? ' open' : '') + ' data-md="' + i + '"><summary class="tsum" style="cursor:pointer">Exact words</summary><p style="white-space:pre-wrap;margin:6px 0;padding:10px 12px;border-radius:14px 14px 14px 4px;background:#e9f2ec;font-size:14px">' + esc(m.sample) + '</p></details>' : '<p class="tsum" style="margin:2px 0">' + (m.runs === 'hub' ? 'Words shown here once it moves to AMA OS.' : '') + '</p>') + '</div>'; }).join(''); });
+            (m.note && !m.on ? '<p class="tsum" style="margin:2px 0">' + esc(m.note) + '</p>' : '') + (m.sample ? '<details' + (MSGV.open[i] ? ' open' : '') + ' data-md="' + i + '"><summary class="tsum" style="cursor:pointer">Exact words</summary><p style="white-space:pre-wrap;margin:6px 0;padding:10px 12px;border-radius:14px 14px 14px 4px;background:#e9f2ec;font-size:14px">' + esc(m.sample) + '</p></details>' : '<p class="tsum" style="margin:2px 0">' + (m.runs === 'hub' ? 'Words shown here once it moves to AMA OS.' : '') + '</p>') + '</div>'; }).join(''); });
       el.innerHTML = h;
       el.querySelectorAll('[data-mf]').forEach(function (b) { b.onclick = function () { MSGV.f = b.dataset.mf; drawMsgs(el); }; });
       el.querySelectorAll('[data-md]').forEach(function (d) { d.ontoggle = function () { MSGV.open[d.dataset.md] = d.open; }; });
       var gf = el.querySelector('[data-go-flows]'); if (gf) gf.onclick = function (e) { e.preventDefault(); go('flows'); };
+      el.querySelectorAll('[data-msample]').forEach(function (b) { b.onclick = function () { b.disabled = true; b.textContent = 'Sending…'; api('amaos-dash', { act: 'msgsample', key: L[+b.dataset.msample].key }).then(function (r) { b.disabled = false; b.textContent = 'Email me a sample'; alert((r && (r.msg || r.error)) || 'Not sent.'); }); }; });
       el.querySelectorAll('[data-ms]').forEach(function (b) { b.onclick = function () { var m = L[+b.dataset.ms], on = !m.on;
-        if (!confirm(on ? 'Switch ON "' + m.name + '"?\n\nIt will start sending to ' + m.to + ' (' + m.when.toLowerCase() + ') with the words shown.' : 'Switch OFF "' + m.name + '"? Nothing more of this message will be sent until it is switched back on.')) return;
+        if (!confirm(on ? 'Switch ON "' + m.name + '"?\n\nIt will start sending to ' + m.to + ' (' + m.when.toLowerCase() + ') with the words shown.' + (m.note ? '\n\n' + m.note : '') : 'Switch OFF "' + m.name + '"? Nothing more of this message will be sent until it is switched back on.')) return;
         b.disabled = true; b.textContent = 'Saving…'; api('amaos-dash', { act: 'msgset', key: m.key, on: on }).then(function (r) { if (!r || !r.ok) alert((r && r.error) || 'Not saved.'); loadMsgs('msgs'); }); }; });
     }
     function drawFlows(el) { var L = MSGV.d.list, secs = [];
@@ -2056,7 +2062,7 @@
     function shiftHome(force) {
       if (!SH.j) try { var sh0 = JSON.parse(localStorage.getItem('amaosShift') || 'null'); if (sh0 && sh0.who === String(ME && ME.name || '') && Date.now() - sh0.at < 6 * 3600e3) { SH.j = sh0.j; SH.at = sh0.at; } } catch (e) {}
       if (SH.j) shPaint();
-      if (SH.j && SH.j.linked && !SH.j.business) force = true; // a saved copy from before Clock in (no shift ids yet)
+      if (SH.j && SH.j.linked && (!SH.j.business || SH.j.dep == null)) force = true; // a saved copy from before Clock in (no shift ids yet)
       if (SH.busy || (!force && SH.at && Date.now() - SH.at < 180000)) return;
       SH.busy = 1;
       api('amaos-dash', { act: 'myshift' }).then(function (j) { SH.busy = 0; if (!j || !j.ok) return; SH.j = j; SH.at = Date.now();
@@ -2075,7 +2081,7 @@
       // 15 Dec 2026 (Tate): clocked in with no shift (extra time from the tablet without a finish time, or unscheduled time in Matside)
       var oc = j.open && j.open.clock_in ? '<section class="sh-card is-on">' + '<div class="sh-hi">' + hi + '</div><div class="sh-row"><div><div class="sh-big">You\'ve been working ' + shDur(Date.now() - new Date(j.open.clock_in).getTime()) + '</div>' +
         '<div class="sh-when">Clocked in at ' + esc(j.open.school || 'AMA') + ' since ' + shHm(j.open.clock_in) + (j.open.area ? ' · ' + esc(j.open.area) : '') + ' · extra time, not on the roster</div></div>' +
-        '<div class="sh-pills"><span class="sh-pill on">Clocked in</span><button type="button" class="sh-pill clk out" data-shclk="out" data-shi="-1">Clock out</button></div></div>' +
+        '<div class="sh-pills"><span class="sh-pill on">Clocked in</span>' + (j.dep === false ? '<button type="button" class="sh-pill clk out" data-shclk="out" data-shi="-1">Clock out</button>' : shDep('out')) + '</div></div>' +
         '<p class="note" style="margin:8px 0 0">Your manager approves the time on your timesheet.</p></section>' : '';
       if (oc) hi = '';
       if (!j.shifts.length) { if (oc) { box.innerHTML = oc; shBind(box); return; } box.innerHTML = '<section class="sh-card sh-quiet"><div class="sh-hi">' + hi + '</div><div class="sh-big">No shifts in the next week</div><p class="note" style="margin:4px 0 0">Your roster is in Matside. Pick up a shift there when one comes up.</p>' +
@@ -2132,7 +2138,14 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     /* 12 Dec 2026 (Tate): Clock in on the shift card from 30 minutes before the shift until it ends; Clock out until they do. With
        Matside's own rs_start_shift_v2 / rs_clock_out_v2 under the person's own sign-in, so Matside's rules still apply (GPS, tablet only).
        A school that needs a photo, or a long shift (the break question), opens Matside's Home instead. */
+    /* 2 Jan 2027 (Tate: "change my day and that to use deputy for now"): while the tablets use Deputy, the card shows Deputy's clock-ins and its button
+       opens Deputy, so nothing is clocked in Matside. Back to Matside's own buttons when Check-in tablets is set to Matside. */
+    function shDep(k) { return '<button type="button" class="sh-pill clk ' + k + '" data-shclk="dep" data-shi="-1" title="Opens Deputy. The check-in tablet works too.">Clock ' + k + ' on Deputy ›</button>'; }
     function shClockBtn(x, on, soon) {
+      if (SH.j && SH.j.dep !== false) { var t0 = new Date(x.start_at).getTime(), n0 = Date.now();
+        if (x.clock_in && !x.clock_out) return '<span class="sh-pill ok">Working ' + shDur(n0 - new Date(x.clock_in).getTime()) + ' · since ' + shHm(x.clock_in) + '</span>' + shDep('out');
+        if (x.clock_in) return '<span class="sh-pill ok">Clocked out ' + shHm(x.clock_out) + '</span>';
+        return n0 >= t0 - 30 * 6e4 && n0 < new Date(x.end_at).getTime() ? (on ? '<span class="sh-pill warn">Not clocked in</span>' : '') + shDep('in') : ''; }
       var now = Date.now(), a = new Date(x.start_at).getTime(), i = SH.j && SH.j.shifts ? SH.j.shifts.indexOf(x) : -1, ms = !!(I.matside && roleSees('matside'));
       if (x.clock_in && !x.clock_out) return '<span class="sh-pill ok">Working ' + shDur(Date.now() - new Date(x.clock_in).getTime()) + ' · since ' + shHm(x.clock_in) + '</span>' + (i > -1 ? '<button type="button" class="sh-pill clk out" data-shclk="out" data-shi="' + i + '">Clock out</button>' : '');
       if (x.clock_in) return '<span class="sh-pill ok">Clocked out ' + shHm(x.clock_out) + '</span>';
@@ -2142,6 +2155,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     }
     function shToMs(why) { if (I.matside && roleSees('matside')) { if (why) alert(why); MS.path = '/me/'; try { sessionStorage.setItem('amaosMsPath', MS.path); } catch (e) {} var f = $('msFrame'); if (f) f.src = '/matside/me/'; osOpen('matside'); } else alert(why || 'Clock in on the Matside app.'); }
     function shClock(kind, i, btn) {
+      if (kind === 'dep') { window.open(I.clock.x, '_blank', 'noopener'); return; }
       var j = SH.j, x = j && (i === -1 ? (j.open ? { clock_in: j.open.clock_in, school: j.open.school, photo_out: j.open.photo_out, phone_in: true } : null) : j.shifts && j.shifts[i]); if (!x || !j.business) return;
       if (kind === 'in' && !x.phone_in) return alert('At ' + x.school + ' you start your shift on the tablet.');
       if (kind === 'in' && x.photo_in) return shToMs(x.school + ' needs a photo to start a shift, so Matside will open to take it.');
@@ -2538,6 +2552,17 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         '<div class="ck-murow"><label>Tablet volume <input type="range" min="0" max="100" step="5" value="' + (k.volume != null ? k.volume : 50) + '" data-ckmuv="' + esc(d.id) + '"' + (k.volume == null ? ' disabled title="Needs FreeKiosk"' : '') + '><b>' + (k.volume != null ? k.volume + '%' : '?') + '</b></label>' +
         '<select data-ckmul="' + esc(d.id) + '">' + k.lists.map(function (n) { return '<option' + (n === k.list ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select></div>' +
         (c ? '<p class="tsum" style="margin:4px 0 0">Sent to the tablet: ' + esc({ play: 'Play', pause: 'Pause', next: 'Next song', prev: 'Previous song', vol: 'Volume ' + c.v + '%', list: 'Playlist ' + c.v, shuf: 'Shuffle ' + (c.v ? 'on' : 'off'), loop: 'Loop ' + (c.v ? 'on' : 'off') }[c.op] || c.op) + '…</p>' : '') + '</div>'; }
+    /* 2 Jan 2027 (Tate: "make it so i can put a message on the tablet"): a message at the top of a school's double class tablet */
+    function ckMsgBox(j) { var S = j.schools || [], M = j.msgs || {}, d = CKA.dm || (CKA.dm = { school: '', text: '', mins: 60 }), hm = function (v) { return new Date(v).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }).replace(/\s/g, '').toLowerCase(); };
+      if (!d.school) { var on = (j.devices || []).filter(function (x) { return x.kiosk && x.kiosk.app === 'double'; }).sort(function (a, b) { return new Date(b.last_seen || 0) - new Date(a.last_seen || 0); })[0]; d.school = on ? on.school : S[0]; }
+      var today = new Date().toDateString(), rows = S.filter(function (x) { return M[x] && (M[x].live || new Date(M[x].at).toDateString() === today); });
+      return '<div class="box" id="ckDm" style="margin:0 0 12px"><div class="cka-h"><b>Message on the double class tablet</b></div><p class="tsum" style="margin:0 0 8px">Shows in big letters at the top within about 15 seconds, until someone taps OK on the tablet. Families can see the screen, so keep names and private details out.</p>' +
+        '<div class="bkf"><label for="ckDmS">School</label><select id="ckDmS">' + S.map(function (x) { return '<option' + (x === d.school ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select>' +
+        '<label for="ckDmT">Message</label><textarea id="ckDmT" rows="2" maxlength="160" placeholder="e.g. Please finish 5 minutes early today">' + esc(d.text) + '</textarea>' +
+        '<label for="ckDmM">Take it off after</label><select id="ckDmM">' + [[10, '10 minutes'], [60, '1 hour'], [0, 'The end of today']].map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === d.mins ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>' +
+        '<div class="chips" style="margin-top:12px"><button type="button" class="chip cka-go" id="ckDmGo">Show on the tablet</button></div>' +
+        rows.map(function (x) { var m = M[x]; return '<div style="border-top:1px solid var(--line);margin-top:12px;padding-top:10px"><div style="overflow-wrap:anywhere"><b>' + esc(x) + ':</b> ' + esc(m.text) + '</div><p class="tsum" style="margin:4px 0 0">' + (m.okAt ? 'OK tapped on the tablet at ' + hm(m.okAt) : m.live ? 'Showing until ' + (new Date(m.until).getTime() - new Date(m.at).getTime() > 61 * 60000 ? 'the end of today' : hm(m.until)) : 'Came off at ' + hm(m.until)) + '. Sent by ' + esc(m.by) + ' at ' + hm(m.at) + '.</p>' +
+          (m.live ? '<div class="chips" style="margin-top:8px"><button type="button" class="chip" data-ckdmoff="' + esc(x) + '">Take it off</button></div>' : '') + '</div>'; }).join('') + '</div>'; }
     function ckFkBox(fk) {
       return '<div class="box" style="margin-top:14px"><b>FreeKiosk</b><p class="tsum" style="margin:6px 0 10px">The tablets run FreeKiosk. The AMA Toolkit’s TV page is its screensaver and picks its main page, so the Toolkit stays in charge of what FreeKiosk opens. To put a tablet on this check-in: in the Toolkit (TV, Tablets), tap the tablet’s <b>Home page</b> and pick <b>Class check-in (AMA OS)</b>. The first time, connect it here with a code or QR; after that it stays connected.</p>' +
         '<p class="tsum" style="margin:0 0 10px">AMA OS only reads FreeKiosk (battery and the tablet’s name) and can reload the check-in page, show the tablet’s name or close the screensaver. Use the same REST API port and key as the Toolkit’s TV Settings (in FreeKiosk: Settings, REST API on).</p>' +
@@ -3070,7 +3095,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       // ---- Tablets
       var tabIc = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4" y="2.5" width="16" height="19" rx="2.5"/><path d="M11 18h2"/></svg>',
         phIc = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M11 18h2"/></svg>';
-      h += pane('tabs', (!D.length ? '<p class="tsum">No tablets connected yet. Connect one from Overview.</p>' : '<div class="cka-grid">' + D.map(function (d) { var mus = (d.kiosk && d.kiosk.app === 'music') || /^Music/.test(d.name || ''), dbl = !mus && (/double class/i.test(d.name || '') || (d.kiosk && d.kiosk.app === 'double')), on = live(d);
+      h += pane('tabs', (perm('ckboss') ? ckMsgBox(j) : '') + (!D.length ? '<p class="tsum">No tablets connected yet. Connect one from Overview.</p>' : '<div class="cka-grid">' + D.map(function (d) { var mus = (d.kiosk && d.kiosk.app === 'music') || /^Music/.test(d.name || ''), dbl = !mus && (/double class/i.test(d.name || '') || (d.kiosk && d.kiosk.app === 'double')), on = live(d);
         return '<div class="box"><div class="cka-dev"><span class="cka-ic">' + (dbl || mus ? phIc : tabIc) + '</span><div style="flex:1;min-width:0"><b>' + esc(dbl ? String(d.name).replace(/^Double class:\s*/i, '') || 'Double class' : mus ? String(d.name).replace(/^Music:\s*/i, '') || 'Music page' : d.name || 'Tablet') + '</b>' +
           '<div class="cka-meta"><span class="cka-tag">' + esc((mus && d.kiosk && d.kiosk.school) || d.school) + '</span>' + (mus ? '<span class="cka-tag">Music page</span>' : '') + (dbl ? '<span class="cka-tag">Double class page</span>' : '') + '</div>' +
           '<p class="tsum" style="margin:6px 0 0"><span class="cka-dot' + (on ? ' on' : '') + '"></span>' + (on ? 'Online' : 'Last used ' + esc(ago(d.last_seen))) + '<br>Connected by ' + esc(d.created_by || '?') + ', ' + esc(when(d.created_at)) + '</p>' + (mus ? ckMusDev(d) : dbl ? ckDbl(d) : ckKiosk(d)) + '</div></div>' +
@@ -3169,6 +3194,9 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       Array.prototype.forEach.call(el.querySelectorAll('[data-ckmul]'), function (sl) { sl.onchange = function () { muSend(sl.dataset.ckmul, 'list', sl.value); }; });
       Array.prototype.forEach.call(el.querySelectorAll('[data-ckcmd]'), function (b) { b.onclick = function () { b.disabled = true;
         ckApi({ act: 'ckcmd', id: b.dataset.id, do: b.dataset.ckcmd }).then(function (r) { after(r, b.textContent + ' sent. The tablet picks it up within 30 seconds.'); }); }; });
+      if ($('ckDm')) { var dm = CKA.dm; $('ckDmS').onchange = function () { dm.school = this.value; }; $('ckDmT').oninput = function () { dm.text = this.value; }; $('ckDmM').onchange = function () { dm.mins = +this.value; };
+        $('ckDmGo').onclick = function () { var b = this; b.disabled = true; ckApi({ act: 'dblmsg', school: dm.school, text: dm.text, mins: dm.mins }).then(function (r) { if (r && r.ok) dm.text = ''; else b.disabled = false; after(r, 'Sent. It shows on the ' + dm.school + ' tablet within about 15 seconds.'); }); };
+        Array.prototype.forEach.call(el.querySelectorAll('[data-ckdmoff]'), function (b) { b.onclick = function () { b.disabled = true; ckApi({ act: 'dblmsg', school: b.dataset.ckdmoff, off: true }).then(function (r) { b.disabled = false; after(r, 'Taken off.'); }); }; }); }
       if ($('ckFkSave')) $('ckFkSave').onclick = function () { ckApi({ act: 'fkset', port: $('ckFkPort').value, key: $('ckFkKey').value, key2: $('ckFkKey2') ? $('ckFkKey2').value : '' }).then(function (r) { after(r, 'FreeKiosk settings saved. The tablets use them within a minute.'); }); };
       if ($('ckFkClear')) $('ckFkClear').onclick = function () { if (!confirm('Remove the FreeKiosk API key and backup key from AMA OS?')) return; ckApi({ act: 'fkset', port: $('ckFkPort').value, clear: true }).then(function (r) { after(r, 'Key removed.'); }); };
       var CKAPP = null;
@@ -4222,7 +4250,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         var acts = [];
         if (ihCan('attendance')) acts.push(['Sign students in', 'Attendance for today\'s classes', ' class="ihgo" data-v="attendance"', 150]);
         if (ihCan('trials')) acts.push(['Trials', 'Who is trialling and how it went', ' class="ihgo" data-v="trials"', 95]);
-        if (ms) { acts.push(['Clock in', 'Clock on and off in Matside', ' data-shgo="/me/"', 200]); acts.push(['My timesheets', 'Hours and pay', ' data-shgo="/my-timesheets/"', 40]); }
+        if (ms) { acts.push(SH.j && SH.j.dep === false ? ['Clock in', 'Clock on and off in Matside', ' data-shgo="/me/"', 200] : ['Clock in', 'Clock on and off in Deputy', ' data-shclk="dep" data-shi="-1"', 200]); acts.push(['My timesheets', 'Hours and pay', ' data-shgo="/my-timesheets/"', 40]); }
         else if (ihCan('clock')) acts.push(['Clock on', 'Open Deputy', ' class="ihgo" data-v="clock"', 200]);
         if (ihCan('toolkit')) acts.push(['Grading floor', 'Toolkit: grading and black belt prep', ' class="ihgo" data-v="toolkit"', 45]);
         h += '</div><div class="ih-col">';
@@ -7859,6 +7887,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
             (s.last ? '<p class="' + (cold ? 'fv-cold' : 'fv-dim') + '">Last class ' + esc(s.last) + (l ? ' (' + fvAgo(l) + ')' : '') + (s.lastMonth !== undefined && s.lastMonth !== '' ? ' · ' + esc(s.lastMonth) + ' last month' : '') + '</p>' : '') +
             (s.joined ? '<p class="fv-dim">Joined ' + esc(s.joined) + '</p>' : '') + '</div></div>'; }).join('') + '</div>' : '<p class="fv-dim">No students found in EFC or the enrolments.</p>');
         fv.querySelector('[data-p="ov"]').appendChild(st); fv.__kids = st;
+        if (!f3 && window.AMA_FAM3 && f.mobile && (/^(admin|full|owner)$/.test(ME.role) || perm('admin'))) { var sb = document.createElement('div'); st.parentNode.insertBefore(sb, st.nextSibling); window.AMA_FAM3.split(api, FAM.key, f.mobile, sb); } // 31 Dec 2026 (Tate): what they pay for, admins
         if (f3) { var sv = document.createElement('div'), sp = document.createElement('div'), pp = document.createElement('div'), ti = fv.querySelector('.fv-tiles'), k3 = FAM.key;
           if (ti) ti.remove(); fv.insertBefore(sp, ac); st.parentNode.insertBefore(sv, st); st.hidden = true; pp.className = 'fv-p'; pp.dataset.p = 'pay'; pp.hidden = true; fv.appendChild(pp); fv.__kids = sv;
           window.AMA_FAM3.mount(f, { strip: sp, view: sv, pay: pp, get: function (fresh) { return window.AMA_FAM3.get(api, k3, f.mobile, fresh); }, openPay: function () { fvTab(fv, 'pay'); }, makeup: function (op) { return api('amaos-dash', { act: 'makeup', op: op, key: k3, mobile: f.mobile || '' }); },
@@ -8216,15 +8245,15 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
   <script src="/onb-scenes.js" defer></script>
   <script src="/review.js" defer></script>
   <script src="/smsfeat.js" defer></script>
-  <script src="/email.js?v=20261229b" defer></script>
+  <script src="/email.js?v=20261230a" defer></script>
   <script src="/calllinks.js?v=20261229b" defer></script><script src="/texts.js?v=20261230a" defer></script>
   <script src="/team.js?v=20261222d" defer></script>
   <script src="/incidents.js?v=20261216c" defer></script><script src="/improve.js?v=20261220c" defer></script>
-  <script src="/xmasroster.js?v=20261223a" defer></script>
+  <script src="/xmasroster.js?v=20270102a" defer></script>
   <script src="/motion.js?v=20261212" defer></script><!-- 12 Dec 2026 (Tate): motion (Mark and Tate first: MOTION_ALL) -->
   <script src="/emailtpl.js" defer></script>
   <script src="/onboarding.js?v=20261218a" defer></script><script src="/roleplay.js?v=20261214b" defer></script><script src="/daytools.js?v=20261215a" defer></script><script src="/mhnews.js?v=20261215a" defer></script><script src="/watch.js?v=20261218a" defer></script><!-- 9 Dec 2026 (Mark): Staff Onboarding --><!-- 9 Dec 2026 (Mark): instructor courses -->
   <script src="/hubscreens.js" defer></script>
-  <script src="/mgmt.js" defer></script><script src="/exec.js" defer></script><script src="/fammail.js" defer></script><script src="/kpi.js?v=20261214a" defer></script><script src="/holdstats.js?v=20261217a" defer></script><script src="/meeting.js" defer></script><script src="/room.js" defer></script><script src="/stucard.js?v=20261227b" defer></script><script src="/fampage.js?v=20261230d" defer></script><script src="/staffpage.js?v=20261229a" defer></script><script src="/refrw.js?v=20261218a" defer></script><!-- 12 Dec 2026: referral gift card thank-yous --><!-- 12 Dec 2026: tap a student for their record --><!-- 12 Dec 2026: executive meeting and Start meeting --><!-- 12 Dec 2026: AMA OS's own management dashboard --><!-- 7 Dec 2026: the hub screens AMA OS hasn't rebuilt yet (generated by scripts/hubscreens.py) -->
+  <script src="/mgmt.js" defer></script><script src="/exec.js" defer></script><script src="/fammail.js" defer></script><script src="/kpi.js?v=20261214a" defer></script><script src="/holdstats.js?v=20261217a" defer></script><script src="/meeting.js" defer></script><script src="/room.js" defer></script><script src="/stucard.js?v=20261227b" defer></script><script src="/fampage.js?v=20261231a" defer></script><script src="/staffpage.js?v=20261229a" defer></script><script src="/refrw.js?v=20261218a" defer></script><!-- 12 Dec 2026: referral gift card thank-yous --><!-- 12 Dec 2026: tap a student for their record --><!-- 12 Dec 2026: executive meeting and Start meeting --><!-- 12 Dec 2026: AMA OS's own management dashboard --><!-- 7 Dec 2026: the hub screens AMA OS hasn't rebuilt yet (generated by scripts/hubscreens.py) -->
 </body>
 </html>

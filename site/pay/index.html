@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Set up payments | Australian Martial Arts Academy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap"></noscript>
+<!-- 2 Jan 2027 (Tate): the family's payment link that doesn't expire (?c=<contact>). It asks amaos-join (act payopen) for the current EFC
+     link and goes there; EFC's own links end after 7 days, so a fresh one is made when needed. ?show=all shows every message, and does nothing else. -->
+<style>
+:root{--g:#00563A;--g2:#007C52;--g3:#003d29;--y:#FAEC1E;--ink:#10241b;--mut:#5a6b62;--line:#dfe8e2;--mint:#E4F1E8;--red:#b3261e}
+*{box-sizing:border-box}
+body{margin:0;font-family:Poppins,system-ui,-apple-system,Segoe UI,sans-serif;color:var(--ink);background:#f6f8f6;-webkit-font-smoothing:antialiased;line-height:1.55}
+header{background:linear-gradient(160deg,var(--g) 0%,var(--g3) 100%);color:#fff}
+header .in{max-width:720px;margin:0 auto;padding:18px 16px;display:flex;align-items:center;gap:12px}
+header img{width:40px;height:auto;background:#fff;border-radius:8px;padding:3px}
+header b{display:block;font-size:15px;line-height:1.2}header span{font-size:13px;color:#cfe5d8}
+main{max-width:720px;margin:0 auto;padding:20px 16px 48px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:20px;margin:0 0 16px}
+h1{font-size:22px;margin:0 0 4px;color:var(--g)}h2{font-size:18px;margin:0 0 10px;color:var(--g)}.sub{color:var(--mut);margin:0 0 6px;font-size:14px}
+.steps{display:flex;gap:6px;margin:0 0 16px}.steps div{flex:1;height:6px;border-radius:9px;background:#dfe8e2}.steps div.on{background:var(--g2)}
+.stepname{font-size:13px;color:var(--mut);margin:0 0 4px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.f{display:block;font-weight:600;font-size:14px;margin:14px 0 6px}.f i{color:var(--red);font-style:normal}
+input.t,select.t,textarea.t{width:100%;font:inherit;font-size:16px;padding:12px;border:1px solid #c9d6ce;border-radius:10px;background:#fff;color:var(--ink)}
+textarea.t{min-height:84px;resize:vertical}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media(max-width:480px){.row2{grid-template-columns:1fr}}
+.stu{border:1px solid var(--line);border-radius:12px;padding:4px 14px 14px;margin:12px 0}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips label{display:flex;gap:8px;align-items:center;border:1px solid #c9d6ce;border-radius:999px;padding:8px 14px;font-size:15px;cursor:pointer;background:#fff}
+.chips label.on{background:var(--mint);border-color:var(--g2);font-weight:600}.chips input{width:18px;height:18px}
+.rec{background:var(--mint);border-radius:12px;padding:12px 14px;font-size:14px}.rec b{color:var(--g)}
+.terms{background:var(--mint);border-radius:12px;padding:14px;font-size:14px}.terms p{margin:0 0 10px}
+label.ck{display:flex;gap:10px;align-items:flex-start;font-size:15px;margin:14px 0}label.ck input{width:22px;height:22px;margin-top:2px;flex:none}
+.pad{position:relative;border:1px dashed #9db3a6;border-radius:12px;background:#fff;touch-action:none;overscroll-behavior:contain}
+canvas{display:block;width:100%;height:180px;border-radius:12px}
+.clear{position:absolute;right:8px;top:8px;background:#eef3ef;border:0;border-radius:999px;padding:5px 12px;font:600 13px Poppins,sans-serif;cursor:pointer}
+.hint{color:var(--mut);font-size:13px;margin:6px 0 0}
+.nav{display:flex;gap:10px;margin-top:18px}
+/* 29 Dec 2026 (Tate: "make the joining form's buttons nicer"): calmer buttons, an arrow on the way forward, an outlined Back */
+.btn{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:54px;border:1px solid var(--g);border-radius:14px;padding:14px 20px;
+  font:600 16px/1.2 Poppins,sans-serif;letter-spacing:.01em;background:var(--g);color:#fff;cursor:pointer;box-shadow:0 1px 2px rgba(0,61,41,.18),0 4px 12px rgba(0,61,41,.12);
+  transition:background-color .15s ease,border-color .15s ease,box-shadow .15s ease,transform .1s ease;-webkit-tap-highlight-color:transparent}
+.btn:hover{background:var(--g2);border-color:var(--g2)}
+.btn:active{transform:scale(.985)}
+.btn:focus-visible{outline:3px solid rgba(0,124,82,.35);outline-offset:2px}
+#next::after,#startF::after{content:"";width:8px;height:8px;border:solid currentColor;border-width:2px 2px 0 0;transform:rotate(45deg);margin-left:2px}
+.btn.ghost{flex:0 0 auto;min-width:112px;background:#fff;color:var(--g);border:1px solid #c9d6ce;box-shadow:none}
+.btn.ghost:hover{background:var(--mint);border-color:var(--g2)}
+.btn.ghost::before{content:"";width:8px;height:8px;border:solid currentColor;border-width:0 0 2px 2px;transform:rotate(45deg);margin-right:2px}
+.btn:disabled{opacity:.55;cursor:default;box-shadow:none;transform:none}
+.btn:disabled:hover{background:var(--g);border-color:var(--g)}
+.err{color:var(--red);font-weight:600;margin:10px 0 0;min-height:1em}
+.saved{color:var(--mut);font-size:12.5px;text-align:right;margin:8px 0 0;min-height:1em}
+.hero{background:linear-gradient(160deg,var(--g) 0%,var(--g3) 100%);color:#fff;border-radius:16px;padding:20px;margin:0 0 14px}.hero h1{color:#fff;margin:0}.hero p{color:#cfe5d8;margin:4px 0 0;font-size:14px}
+.pl{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.pl:last-child{border-bottom:0}.pl b{font-size:16px}.pl small{display:block;color:var(--mut);font-size:13px}
+.mny{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 14px}.mny div{border-radius:16px;padding:14px}.mny .a{background:var(--g);color:#fff}.mny .b{background:#fff;border:1px solid var(--line)}.mny span{display:block;font-size:12.5px;opacity:.85}.mny strong{display:block;font-size:24px}
+.stp{display:flex;gap:10px;align-items:center;font-size:14px;margin:8px 0}.stp i{width:26px;height:26px;flex:none;border-radius:50%;background:var(--mint);font-style:normal;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:12.5px}.stp i.y{background:var(--y)}
+.tag{display:inline-block;background:var(--mint);color:var(--g);border-radius:999px;padding:3px 10px;font-size:12.5px;font-weight:600;margin:0 0 4px}
+a.btn{text-decoration:none;text-align:center}
+.done{text-align:center}.done .tick{font-size:44px;color:var(--g2);line-height:1}
+.muted{color:var(--mut);font-size:14px}
+.pv{background:var(--y);color:#222;border-radius:12px;padding:10px 14px;font-weight:600;font-size:14px;margin:0 0 14px}
+pre{white-space:pre-wrap;font-size:12.5px;background:#f2f5f3;border-radius:10px;padding:12px;overflow:auto}
+</style>
+</head>
+<body>
+<header><div class="in"><img src="https://www.australianmartialarts.com.au/wp-content/uploads/2019/12/logo1-273x300.png" alt="AMA"><div><b>Australian Martial Arts Academy</b><span>Payment setup</span></div></div></header>
+<main id="app"></main>
+<script src="/config.js"></script>
+<script>
+(function () {
+  var CFG = window.AMAOS_CONFIG || {}, Q = new URLSearchParams(location.search), cid = (Q.get('c') || '').trim(), app = document.getElementById('app');
+  var CALL = '<a class="btn" href="tel:+61295691943" style="margin-top:14px">Call 02 9569 1943</a>';
+  var M = {
+    open: '<h1>Opening your payment page</h1><p class="muted" style="margin:0">This takes a few seconds. You\u2019ll go to Educational Funding Company (EFC), who run AMA\u2019s direct debits.</p>',
+    done: '<div class="done"><div class="tick">&#10003;</div><h1>Your payments are set up</h1><p class="sub">There\u2019s nothing more to do. See you in class.</p></div>',
+    closed: '<h1>Please contact us to finish</h1><p class="muted">We need to check your membership with you before you set up payments. Give us a call and we\u2019ll sort it out.</p>' + CALL,
+    busy: '<h1>We can\u2019t open your payment page right now</h1><p class="muted">Please try again in a few minutes. If it still doesn\u2019t open, give us a call.</p><button class="btn" id="retry" type="button" style="width:100%">Try again</button>',
+    none: '<h1>This link isn\u2019t complete</h1><p class="muted">Please open the link from our text or email again, or give us a call.</p>' + CALL };
+  var card = function (h) { return '<div class="card">' + h + '</div>'; }, show = function (k) { app.innerHTML = card(M[k] || M.busy); var b = document.getElementById('retry'); if (b) b.onclick = go; };
+  function go() {
+    show('open');
+    fetch((CFG.supabaseUrl || '') + '/functions/v1/amaos-join', { method: 'POST', headers: { 'content-type': 'application/json', apikey: CFG.supabaseAnonKey || '', Authorization: 'Bearer ' + (CFG.supabaseAnonKey || '') }, body: JSON.stringify({ c: cid, act: 'payopen' }) })
+      .then(function (r) { return r.json(); }).then(function (r) {
+        if (r && r.state === 'go' && /^https:\/\//.test(r.url || '')) { location.replace(r.url); return; }
+        if (r && r.state === 'form') { location.replace('/join/?c=' + encodeURIComponent(cid)); return; } // a newer recommendation: its joining form first
+        show(r && r.ok && M[r.state] ? r.state : 'busy');
+      }).catch(function () { show('busy'); });
+  }
+  if (Q.get('show') === 'all') { app.innerHTML = ['open', 'done', 'closed', 'busy', 'none'].map(function (k) { return card(M[k]); }).join(''); return; }
+  if (!/^[A-Za-z0-9]{12,40}$/.test(cid)) { show('none'); return; }
+  go();
+})();
+</script>
+</body>
+</html>

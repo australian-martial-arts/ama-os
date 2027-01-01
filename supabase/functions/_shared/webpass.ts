@@ -10,7 +10,7 @@ import { hitLimit } from "./seclimit.ts";
 import { stripe } from "./shoptick.ts";
 import { receptionistCalendars, trialBook, whyOptions } from "./trials.ts";
 import { callBack, known, pageOn, picksFor, wtInfo } from "./webtrial.ts";
-import { type Ask, knowLine, PASS_CENTS, PASS_LABEL, type PassAsk, passMissed, readPass, SIZES } from "./webtrialck.ts";
+import { type Ask, isPurple, knowLine, PASS_CENTS, PASS_LABEL, type PassAsk, passMissed, readPass, SIZES, sizesFor } from "./webtrialck.ts";
 
 type Row = Record<string, unknown>;
 type Kid = PassAsk["students"][0] & { loc: string; cls: string; cal: string; cal2: string };
@@ -18,7 +18,7 @@ type Saved = Omit<PassAsk, "students"> & { from?: string; students: Kid[] };
 const s = (v: unknown) => String(v ?? "").trim(), SOURCE = "Website class pass", WHO = "the website class pass page", PAGE = "https://ama-os.train-ama.com/class-pass/";
 const money = (c: number) => "$" + (c / 100).toFixed(2), when = (iso: string) => new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso));
 
-export async function wpInfo() { return { ...await wtInfo(), test: !await pageOn("class_pass"), cents: PASS_CENTS, sizes: SIZES }; }
+export async function wpInfo() { const w = await wtInfo(); return { ...w, schools: w.schools.map((x) => ({ ...x, classes: x.classes.map((c) => ({ ...c, sizes: sizesFor(c.name) })) })), test: !await pageOn("class_pass"), cents: PASS_CENTS, sizes: SIZES }; }
 
 export async function wpBook(b: Row, ip: string): Promise<Row> {
   if (s(b.website)) return { ok: false, error: "Please try again." }; // spam trap
@@ -32,6 +32,7 @@ export async function wpBook(b: Row, ip: string): Promise<Row> {
     if (had.status !== "pending" || x?.body.payment_status === "paid") return { ok: true, paid: s(had.id) };
     if (x?.ok && x.body.status === "expired") await sql`update ama_os.class_passes set status = 'expired' where id = ${had.id} and status = 'pending'`; else return { ok: false, error: "We're still setting up your payment. Give it a few seconds, then try again." }; }
   const ck = await picksFor(a.students, await receptionistCalendars()); if (!ck.picks) return ck.no; const picks = ck.picks;
+  const wrong = a.students.find((x, i) => !sizesFor(picks[i].cal.cls).includes(x.size)); if (wrong) return { ok: false, error: "Please choose " + wrong.first + "'s t-shirt size again. That size doesn't come in the shirt for this class." };
   if (!on) { const url = await makeLink({ kind: "pass", calendarId: picks[0].cal.id, slot: picks[0].slots[0].iso, slot2: picks[0].slots[1]?.iso, first: a.first }); return { ok: true, test: true, friends: url ? [{ cls: picks[0].cal.cls, url }] : [] }; }
   const from = await readLink(b.friend);
 
@@ -56,7 +57,7 @@ async function settle(id: string): Promise<string> {
   const got = (await sql`update ama_os.class_passes set status = 'booking', paid_at = now(), payment = ${s(x.body.payment_intent)} where id = ${id} and status = 'pending' returning ask`)[0]; // one of the page and the timer, never both
   return got ? await bookPaid(id, got.ask as Saved, Number(r.cents)) : "booking";
 }
-const wanted = (a: Saved) => a.students.map((x) => x.first + " " + x.last + " (" + x.size + " shirt): " + x.cls + " at " + x.loc + ", " + when(x.slot) + (x.slot2 ? " and " + when(x.slot2) : ", second class still to choose")).join("; ");
+const wanted = (a: Saved) => a.students.map((x) => x.first + " " + x.last + " (" + x.size + (isPurple(x.cls) ? " purple" : "") + " shirt): " + x.cls + " at " + x.loc + ", " + when(x.slot) + (x.slot2 ? " and " + when(x.slot2) : ", second class still to choose")).join("; ");
 async function bookPaid(id: string, a: Saved, cents: number): Promise<string> {
   const paid = "PAID " + money(cents) + " online for the class pass (2 classes and a t-shirt each).", label = { quiet: true, program: PASS_LABEL, programOf: 2 };
   let r: Row;
@@ -66,7 +67,7 @@ async function bookPaid(id: string, a: Saved, cents: number): Promise<string> {
     r = await trialBook({ name: WHO }, { ...label, first: s(c?.firstName) || a.first, last: s(c?.firstName) ? s(c?.lastName) : a.last, email: s(c?.email) || a.email, phone: a.mobile, source: s(c?.source) || SOURCE,
       whyCat: (await whyOptions()).includes(a.why) ? a.why : "",
       students: a.students.map((x) => ({ name: x.first + " " + x.last, dob: x.dob, calendarId: x.cal, slot: x.slot, more: x.slot2 ? [{ calendarId: x.cal2, slot: x.slot2 }] : [] })),
-      ff: { know: (paid + " Shirts: " + a.students.map((x) => x.first + " " + x.size).join(", ") + ". " + knowLine(a as unknown as Ask, typedAs)).slice(0, 600), heard: a.heard || (a.from ? "Friend or family" : ""), ref: a.friend ?? "" } }, () => Promise.resolve()) as Row; // not on Hub trial bookings: My Day then shows it as an online booking to confirm
+      ff: { know: (paid + " Shirts: " + a.students.map((x) => x.first + " " + x.size + (isPurple(x.cls) ? " purple" : "")).join(", ") + ". " + knowLine(a as unknown as Ask, typedAs)).slice(0, 600), heard: a.heard || (a.from ? "Friend or family" : ""), ref: a.friend ?? "" } }, () => Promise.resolve()) as Row; // not on Hub trial bookings: My Day then shows it as an online booking to confirm
   } catch (e) { r = { ok: false, error: String((e as Error)?.message ?? e) }; }
   const missed = r.ok ? passMissed(a.students, ((r.bookings as Row[]) ?? []).map((x) => s(x.kids))) : a.students.map((x) => x.first), st = r.ok ? "booked" : "problem";
   await sql`update ama_os.class_passes set status = ${st}, missed = ${sql.json(missed as never)} where id = ${id}`;

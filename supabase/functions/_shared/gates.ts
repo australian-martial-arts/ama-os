@@ -1,6 +1,6 @@
 // 22 Dec 2026 (security review): permission checks for amaos-dash acts, kept here (not in index.ts) so they can be tested on their own.
 import { can } from "./amaos.ts";
-type Me = { first?: string; perms?: string[] };
+type Me = { first?: string; role?: string; perms?: string[] };
 const OWNERS = ["mark", "tate"], MGMT = ["mark", "sarah", "hakan", "ridvan", "busra", "laurie", "phu", "tate"]; // hub MGMT.viewers
 
 /** H1 Family emails: anything that reaches families, changes who gets them, or costs AI money needs Mark, Tate or "Send family emails".
@@ -17,3 +17,7 @@ export const scriptSmsOk = (to: string) => /^(\+?61|0)4\d{8}$/.test(to.replace(/
 
 /** M1 Family details (parent name, mobile, email, children): staff who can open the Family screen, trials or bookings. */
 export const familyOk = (me: Me) => ["s.family", "s.trials", "s.book", "s.calls", "hub"].some((p) => can(me, p));
+
+/** 31 Dec 2026 (Tate: "for all admins"): the weekly breakdown of what a family pays for: admin staff and up, who can open the family page.
+ *  Only the breakdown; every other money figure still needs the "Money figures" permission. */
+export const splitOk = (me: Me) => familyOk(me) && (["admin", "full", "owner"].includes(String(me.role ?? "")) || can(me, "admin"));

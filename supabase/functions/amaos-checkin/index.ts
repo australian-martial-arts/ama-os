@@ -8,6 +8,7 @@
 //   sign-ins, the staff PIN; EFC booking on/off needs admin.
 // Deployed with --no-verify-jwt. Uses the ama_os_app login only.
 import { ldMoves, ldSplit } from "../_shared/lddouble.ts";
+import { msgFor, msgList, msgOk, msgSet } from "../_shared/dblmsg.ts";
 import { can, cors, requireStaff, sha256, sql } from "../_shared/amaos.ts";
 import { clientIp, hitLimit } from "../_shared/seclimit.ts";
 import { efcCanWrite, efcGet, efcLoc, SCHOOLS } from "../_shared/efc.ts";
@@ -324,7 +325,7 @@ Deno.serve(async (req) => {
       return json(await linkTablet(s(b.nonce), b.school, b.name, s(j.name), "PIN"));
     }
     // ---------- the tablet ----------
-    if (["state", "search", "student", "signin", "staff", "remove", "roster", "photos", "undo", "names", "lead", "photo", "clock", "clocklist", "clockfor", "clockfind", "clockres", "setschool", "lddouble", "ldbelts", "ldbeltset", "ldbeltlog", "dblpushkey", "dblpush", "dblpushoff", "beat", "spotify", "spdo", "music", "musiclog", "musdev", "bye", "evdash", "evdo", "dblbeat", "ldmove"].includes(act)) {
+    if (["state", "search", "student", "signin", "staff", "remove", "roster", "photos", "undo", "names", "lead", "photo", "clock", "clocklist", "clockfor", "clockfind", "clockres", "setschool", "lddouble", "ldbelts", "ldbeltset", "ldbeltlog", "dblpushkey", "dblpush", "dblpushoff", "beat", "spotify", "spdo", "music", "musiclog", "musdev", "bye", "evdash", "evdo", "dblbeat", "dblmsgok", "ldmove"].includes(act)) {
       let dev = await deviceOf(s(b.device));
       // 19 Dec 2026 (Tate): the staff class iPad (train-ama.com/class) is staff mode without the PIN: it was connected by a staff member signed in as themselves
       const ipad = !!dev?.staff_ipad; if (ipad) b.pin = "class-ipad";
@@ -371,8 +372,10 @@ Deno.serve(async (req) => {
         const cmd = r[0]?.cmd as Row | null;
         // 19 Dec 2026 (Tate: "make it so I can control the music"): music buttons pressed in AMA OS reach the tablet on its next report (every 15 s)
         const age = cmd ? Date.now() - new Date(s(cmd.at)).getTime() : 1e12;
-        return json({ ok: true, cmd: cmd && ((s(cmd.do) === "reload" && age < 15 * 60000) || (s(cmd.do) === "music" && age < 2 * 60000)) ? cmd : null });
+        return json({ ok: true, cmd: cmd && ((s(cmd.do) === "reload" && age < 15 * 60000) || (s(cmd.do) === "music" && age < 2 * 60000)) ? cmd : null,
+          msg: await msgFor(sql, SCHOOLS.find((x) => x === s(b.school)) ?? dev.school).catch(() => undefined) });
       }
+      if (act === "dblmsgok") return json({ ok: await msgOk(sql, SCHOOLS.find((x) => x === s(b.school)) ?? dev.school, s(b.id) || "none") }); // 2 Jan 2027: OK tapped on a message
       if (act === "music") { const M = await import("../_shared/music.ts"); return json({ ...(await M.musPlay(s(b.app) === "music" ? "music" : "double")), school: dev.school, fk: (await settingsOf(dev.school)).fk }); } // 18 Dec 2026: AMA's own songs
       if (act === "spotify" || act === "spdo") { const S = await import("../_shared/spotify.ts"); return json(act === "spotify" ? await S.spState(s(b.dev), !!b.lists) : await S.spDo(s(b.op), b)); }
       if (act === "dblpushkey") return json({ ok: true, key: await pushPublicKey() });
@@ -425,7 +428,7 @@ Deno.serve(async (req) => {
             staying: sort(sp.stay), going: sort(sp.go), stayIds: ids(sp.stay), goIds: ids(sp.go), moved: sp.moved, notHere: sort(notYet), onlyNext: sort(Object.keys(next).filter((id) => !(id in bk))) }; });
         const who = await dblWho();
         const beltsOn = !!who && await (await import("../_shared/ldbelts.ts")).ldBeltsOpen(who.name); // 22 Dec 2026: the Belts tab (Mark and Tate first)
-        return json({ ok: true, belts: beltsOn, canMove: can(who, "dblmove"), mover: who?.name ?? "", school, schools: SCHOOLS, now: minsNow(), nowS: secsNow(), error: day.error, pairs, singles: ld.filter((c) => !pairs.some((p) => p.first.id === c.id || p.next.id === c.id)).map((c) => ({ name: c.name, start: c.start, end: c.end })) });
+        return json({ ok: true, msg: await msgFor(sql, school).catch(() => undefined), belts: beltsOn, canMove: can(who, "dblmove"), mover: who?.name ?? "", school, schools: SCHOOLS, now: minsNow(), nowS: secsNow(), error: day.error, pairs, singles: ld.filter((c) => !pairs.some((p) => p.first.id === c.id || p.next.id === c.id)).map((c) => ({ name: c.name, start: c.start, end: c.end })) });
       }
       if (act === "state") {
         const day = await dayAt(dev.school, !!b.fresh), now = minsNow(), sc = await starsCfg();
@@ -654,10 +657,10 @@ Deno.serve(async (req) => {
       const writable = Object.fromEntries(await Promise.all(SCHOOLS.map(async (x) => [x, await efcCanWrite(x)])));
       const all = sets.find((x) => x.school === "*");
       const fk = fkOf(all?.kiosk);
-      return json({ ok: true, schools: SCHOOLS, devices, fk: { port: fk.port, keySet: !!fk.key, key2Set: !!fk.key2 }, settings: sets.map((x) => ({ ...x, rules: undefined, kiosk: undefined })), counts, recent, leads, writable, canEfc: can(me, "admin"), rules: cleanRules(all?.rules), defaults: RULES_DEF });
+      return json({ ok: true, msgs: await msgList(sql).catch(() => ({})), schools: SCHOOLS, devices, fk: { port: fk.port, keySet: !!fk.key, key2Set: !!fk.key2 }, settings: sets.map((x) => ({ ...x, rules: undefined, kiosk: undefined })), counts, recent, leads, writable, canEfc: can(me, "admin"), rules: cleanRules(all?.rules), defaults: RULES_DEF });
     }
     // 13 Dec 2026 (Tate): setting tablets up needs "Set up check-in tablets" (ckboss); seeing them, leads and taking out a sign-in only the screen
-    if (["code", "revoke", "rename", "pin", "rules", "qrlink", "ckcmd", "fkset"].includes(act) && !can(me, "ckboss")) return json({ ok: false, error: "Setting up check-in tablets isn't switched on for you. Ask Mark (Staff access: Set up check-in tablets)." }, 403);
+    if (["code", "revoke", "rename", "pin", "rules", "qrlink", "ckcmd", "dblmsg", "fkset"].includes(act) && !can(me, "ckboss")) return json({ ok: false, error: "Setting up check-in tablets isn't switched on for you. Ask Mark (Staff access: Set up check-in tablets)." }, 403);
     if (act === "qrlink") { // 13 Dec 2026 (Tate): a manager signed in to AMA OS scanned a tablet's QR
       return json(await linkTablet(s(b.nonce), b.school, b.name, me.name, "AMA OS"));
     }
@@ -673,6 +676,11 @@ Deno.serve(async (req) => {
       const r = await sql`update ama_os.checkin_devices set revoked_at = now(), revoked_by = ${me.name} where id = ${s(b.id)} and revoked_at is null returning school, name`;
       if (r.length) await audit("check-in tablet disconnected", { id: s(b.id), school: r[0].school, name: r[0].name });
       return json({ ok: !!r.length });
+    }
+    if (act === "dblmsg") { // 2 Jan 2027 (Tate): a message on a school's double class tablet
+      const school = SCHOOLS.find((x) => x === s(b.school)); if (!school) return json({ ok: false, error: "Choose the school." });
+      if (b.off) { await msgOk(sql, school); await audit("double class tablet message taken off", { school }); return json({ ok: true }); }
+      const r = await msgSet(sql, school, me.name, b.text, b.mins); if (r.ok) await audit("double class tablet message", { school, text: r.msg!.text, until: r.msg!.until }); return json(r);
     }
     if (act === "ckcmd") { // 15 Dec 2026 (Tate): reload a tablet's check-in page, show its name on it, or close FreeKiosk's screensaver
       const what = ["reload", "name", "wake", "music"].find((x) => x === s(b.do)); if (!what) return json({ ok: false, error: "Pick what to send." });

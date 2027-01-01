@@ -16,7 +16,7 @@ globalThis.fetch = async (input: string | URL | Request, init?: RequestInit) => 
     return cs[id] ? j2(cs[id]) : j2({ error: { message: "none" } }, 404); }
   if (u.hostname !== "services.leadconnectorhq.com") throw new Error("outside request " + u.hostname); if (m !== "GET") calls.push({ m, p: u.pathname, b }); await Promise.resolve();
   if (u.pathname === "/calendars/groups") return j({ groups: [{ id: "g", name: "Trials - Marrickville" }] });
-  if (u.pathname === "/calendars/") return j({ calendars: [{ id: "cal1", name: "Book a Trial | Marrickville | Dragons (6-8 years)", groupId: "g" }, { id: "od", name: "Open Day | Marrickville | Dragons", groupId: "g" }] });
+  if (u.pathname === "/calendars/") return j({ calendars: [{ id: "cal1", name: "Book a Trial | Marrickville | Dragons (6-8 years)", groupId: "g" }, { id: "call", name: "Book a Trial | Marrickville | Little Dragons (3-5 years)", groupId: "g" }, { id: "od", name: "Open Day | Marrickville | Dragons", groupId: "g" }] });
   if (u.pathname.endsWith("/free-slots")) return j({ [D1]: { slots: [SLOT] }, [D2]: { slots: [D2 + "T16:00:00+11:00"] }, [D3]: { slots: [D3 + "T16:00:00+11:00"] } });
   if (u.pathname.includes("/customFields/")) return j({ customField: { picklistOptions: ["Confidence"] } });
   if (u.pathname === "/contacts/search/duplicate") return j({ contact });
@@ -69,10 +69,15 @@ Deno.test({ name: "never paid: it closes, books nothing, and the same booking ca
 } });
 Deno.test({ name: "the wrong amount, a made-up id, no size, the same time twice, and Stripe down", ...o, fn: async () => {
   await reset(); await ask(); const id = await pay(); cs[(await row()).session_id].amount_total = 100; assertEquals((await W.wpDone({ id })).status, "pending"); assertEquals(booked().length, 0); assertEquals((await W.wpDone({ id: crypto.randomUUID() })).ok, false); assertEquals((await W.wpDone({ id: "x' or 1=1" })).ok, false);
-  for (const k of [{ size: "Huge" }, { slot2: SLOT }, { slot2: D2 + "T16:00:00+11:00" }, { dob: BORN(12) }]) assertEquals((await ask({ students: [kid(k)] })).ok, false); assertEquals(posts.length, 1);
+  for (const k of [{ size: "Huge" }, { size: "Kids 2-4" }, { slot2: SLOT }, { slot2: D2 + "T16:00:00+11:00" }, { dob: BORN(12) }]) assertEquals((await ask({ students: [kid(k)] })).ok, false); assertEquals(posts.length, 1);
   stripeDown = true; assertMatch(String((await ask()).error), /No payment was taken/); assertEquals((await db`select 1 from ama_os.class_passes`).length, 1);
 } });
 Deno.test({ name: "the messages: never a free trial, and only one confirmation for the two classes", ...o, fn: () => {
   const t = Date.parse(SLOT); assertEquals([1, 2].map((k) => T.passOf(`Leo Ng - Dragons (6-8 years) (2 classes + shirt ${k} of 2) trial`)), [1, 2]); assertEquals(T.passOf("Leo Ng - Dragons (6-8 years) trial"), 0);
   for (const x of [T.passSms("Sam", "Leo", "Marrickville", t), T.passSubject("Leo", t), T.passEmail("Sam", "Leo", "Marrickville", t)]) assert(!/trial/i.test(x), x.replace(/<[^>]+>/g, " ").match(/.{60}trial.{40}/i)?.[0]);
+} });
+Deno.test({ name: "Little Dragons get the purple shirt: three sizes, and the note says so", ...o, fn: async () => {
+  const info = await W.wpInfo(), of = (r: RegExp) => info.schools.flatMap((x) => x.classes).find((c) => r.test(c.name))!.sizes; assertEquals(of(/^Little/), ["Kids 2-4", "Kids 4-6", "Kids 6-8"]); assertEquals([of(/^Dragons/)[0], of(/^Dragons/).length], ["Kids 4-6", 12]);
+  await reset(); assertEquals((await ask({ students: [kid({ dob: BORN(4), calendarId: "call", size: "Kids 8-10" })] })).ok, false); assertEquals(posts.length, 0);
+  await ask({ students: [kid({ dob: BORN(4), calendarId: "call", size: "Kids 2-4" })] }); await W.wpDone({ id: await pay() }); assertMatch(JSON.stringify(calls.find((c) => c.p.endsWith("/notes"))!.b), /Leo Kids 2-4 purple/);
 } });

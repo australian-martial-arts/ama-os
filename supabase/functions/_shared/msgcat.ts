@@ -30,7 +30,7 @@ async function samples(): Promise<Record<string, string>> {
   const cx = { first: "Sarah", k: { text: "Ava", plural: false }, loc: "Marrickville", lastS: "Fri 29 Jan", offer: "If cost is the worry, we can look at a cheaper option.", holder: "Sarah Smith", id: "C1234", reason: "cost", students: "Ava Smith", words: "money is tight", months: 3, mobile: "0400 000 000", by: "Bianca", rating: 2, feedback: "classes too full" };
   const c = (k: string) => { try { return (CX as unknown as { cxCareText: (k: string, x: unknown) => string }).cxCareText(k, cx); } catch { return ""; } };
   const h = (k: string) => { try { return (HF as unknown as { holdCareText: (k: string, v: Row) => string }).holdCareText(k, hv); } catch { return ""; } };
-  const out: Record<string, string> = {}; const put = async (k: string, f: () => unknown) => { try { const v = await f(); if (typeof v === "string") out[k] = v; } catch (e) { console.log("msg sample " + k + ": " + String(e).slice(0, 120)); } };
+  const out: Record<string, string> = {}; await import("./staffmailrun.ts").then((M) => { for (const k of M.KINDS) out["staffmail:" + k] = M.sampleText(k); }).catch((e) => console.log("msg sample staffmail " + String(e).slice(0, 120))); const put = async (k: string, f: () => unknown) => { try { const v = await f(); if (typeof v === "string") out[k] = v; } catch (e) { console.log("msg sample " + k + ": " + String(e).slice(0, 120)); } };
   const P: [string, () => unknown][] = [
     ["trialmsg:booked", () => T.bookedSms("Sarah", "Ava", "Marrickville", t)],
     ["trialmsg:pass", () => T.passSms("Sarah", "Ava", "Marrickville", t)],
@@ -58,7 +58,10 @@ async function samples(): Promise<Record<string, string>> {
     ["holds:care-mid", () => h("mid")],
     ["holds:care-back", () => h("back")],
     ["holds:remind", () => HF.remindText(ex, "https://ama-os.train-ama.com/sign/?t=(their own link)")],
+    ...["pno:email", "hub:campemail", "hub:offeremail"].map((k) => [k, async () => { const x = await (await import("./eventmail.ts")).eventSample(k); return x ? "Subject: " + x.m.subject + "\n\n" + x.text : undefined; }] as [string, () => unknown]),
+    ["holds:signed", () => HF.holdSample("signed")[0].text],
     ["holds:link", () => HF.signLinkText(ex, "https://ama-os.train-ama.com/sign/?t=(their own link)")],
+    ...["link", "signed", "earlystop"].map((k) => ["cancels:" + k, () => { const x = CX.cxSample(k); return x ? "Subject: " + x.m.subject + "\n\n" + x.text : undefined; }] as [string, () => unknown]),
     ["cancels:care-checkin", () => c("checkin")],
     ["cancels:care-sendoff", () => c("sendoff")],
     ["cancels:care-survey", () => c("survey")],
@@ -86,6 +89,7 @@ async function samples(): Promise<Record<string, string>> {
   return out;
 }
 
+const STAFF_NOTE = "Before switching on: switch off the matching email step in the GHL workflow at the same moment, or staff get both."; // 2 Jan 2027 (Tate)
 const CAT: Msg[] = [
   // Trials (in the order a family meets them)
   { key: "trialmsg:booked", section: "Trials", step: 1, name: "Trial booked: confirmation text", channel: "SMS", to: "Family", when: "Within minutes of a trial being booked", runs: "amaos", auto: "trial_family_texts" },
@@ -124,15 +128,15 @@ const CAT: Msg[] = [
   // Holds
   { key: "holds:link", section: "Holds", step: 1, name: "Hold agreement to sign", channel: "Email", to: "Family", when: "When a hold is approved", runs: "amaos", auto: "hold_care" },
   { key: "holds:remind", section: "Holds", step: 2, name: "Reminder to sign", channel: "Email", to: "Family", when: "3 days after the link, if not signed", runs: "amaos", auto: "hold_care", setting: "hold_remind" },
-  { key: "holds:signed", section: "Holds", step: 3, name: "Signed: confirmation", channel: "Email", to: "Family", when: "When they sign", runs: "amaos", auto: "hold_care", sample: "A copy of the signed hold agreement and the dates." },
+  { key: "holds:signed", section: "Holds", step: 3, name: "Signed: confirmation", channel: "Email", to: "Family", when: "When they sign", runs: "amaos", auto: "hold_care" },
   { key: "holds:care-start", section: "Holds", step: 4, name: "Hold starts today", channel: "SMS", to: "Family", when: "10am on the first day of the hold", runs: "amaos", auto: "hold_care" },
   { key: "holds:care-mid", section: "Holds", step: 5, name: "Half-way check-in", channel: "SMS", to: "Family", when: "Half-way through a hold of 4 weeks or more", runs: "amaos", auto: "hold_care" },
   { key: "holds:care-back", section: "Holds", step: 6, name: "Coming back soon", channel: "SMS", to: "Family", when: "5 days before the hold ends", runs: "amaos", auto: "hold_care" },
   // Cancellations
-  { key: "cancels:link", section: "Cancellations", step: 1, name: "Cancellation form to sign", channel: "Email", to: "Family", when: "When a cancellation is logged", runs: "amaos", auto: "cancel_care", sample: "The cancellation agreement link, with the 30 days' notice and last class date." },
-  { key: "cancels:signed", section: "Cancellations", step: 2, name: "Signed: confirmation", channel: "Email", to: "Family", when: "When they sign", runs: "amaos", auto: "cancel_care", sample: "A copy of the signed cancellation and the last class date." },
+  { key: "cancels:link", section: "Cancellations", step: 1, name: "Cancellation form to sign", channel: "Email", to: "Family", when: "When a cancellation is logged", runs: "amaos", auto: "cancel_care" },
+  { key: "cancels:signed", section: "Cancellations", step: 2, name: "Signed: confirmation", channel: "Email", to: "Family", when: "When they sign", runs: "amaos", auto: "cancel_care" },
   { key: "cancels:care-early", section: "Cancellations", step: 2, name: "Early leaver: call them", channel: "Staff alert", to: "Staff on the early-leaver list", when: "When someone under 6 months cancels", runs: "amaos", auto: "cancel_care" },
-  { key: "cancels:earlystop", section: "Cancellations", step: 2, name: "Stopping before the notice ends", channel: "Email", to: "Family", when: "When a family asks to stop early", runs: "amaos", auto: "cancel_care", sample: "Confirms the early stop and the final payment date." },
+  { key: "cancels:earlystop", section: "Cancellations", step: 2, name: "Stopping before the notice ends", channel: "Email", to: "Family", when: "When a family asks to stop early", runs: "amaos", auto: "cancel_care" },
   { key: "cancels:care-checkin", section: "Cancellations", step: 3, name: "Check-in with an offer", channel: "SMS", to: "Family", when: "A week into the notice period", runs: "amaos", auto: "cancel_care" },
   { key: "cancels:care-sendoff", section: "Cancellations", step: 4, name: "Last class send-off", channel: "SMS", to: "Family", when: "A few days before the last class", runs: "amaos", auto: "cancel_care" },
   { key: "cancels:care-staff", section: "Cancellations", step: 5, name: "Last class today", channel: "Staff alert", to: "Staff at that school that day", when: "Morning of the last class", runs: "amaos", auto: "cancel_care" },
@@ -153,9 +157,12 @@ const CAT: Msg[] = [
   { key: "hub:campco", section: "Holiday camp", step: 1, name: "Payment not finished: reminder", channel: "SMS", to: "Family", when: "An hour after an unpaid checkout", runs: "hub", auto: "camp_texts", sample: "Hi Sarah, you started booking AMA Holiday Camp for Ava but the payment wasn't finished, so nothing is booked yet. Places are only saved once payment is made. To book, please pay $240 here: (their Square link) Any questions, call us on (02) 9569 1943. AMA" },
   { key: "hub:campafterpaid", section: "Holiday camp", step: 2, name: "Booking confirmed", channel: "SMS", to: "Family", when: "When the payment goes through", runs: "hub", auto: "camp_texts" },
   { key: "hub:campremind", section: "Holiday camp", step: 3, name: "Day-before reminder", channel: "SMS", to: "Family", when: "Day before, after 4pm", runs: "hub", auto: "camp_texts" },
+  { key: "hub:campemail", section: "Holiday camp", step: 2, name: "Booking confirmed: email", channel: "Email", to: "Family", when: "When the payment goes through", runs: "hub" },
   { key: "campam:staff", section: "Holiday camp", step: 4, name: "Morning staff text", channel: "SMS", to: "Staff approved for that day", when: "7:30am each camp day", runs: "amaos" },
   { key: "camp:resend", section: "Holiday camp", step: 5, name: "Resend payment link (button)", channel: "SMS", to: "Family", when: "Only when Mark, Tate or Hakan press Resend", runs: "amaos", manual: true, sample: "Same words as the payment reminder, with their own link." },
   { key: "hub:pno", section: "Events", step: 1, name: "Parents' Night Out: confirmation and reminder", channel: "SMS", to: "Family", when: "When paid, and the day before", runs: "hub" },
+  { key: "pno:email", section: "Events", step: 1, name: "Parents' Night Out: confirmation email", channel: "Email", to: "Family", when: "When paid", runs: "amaos", auto: "pno_email", manual: true },
+  { key: "hub:offeremail", section: "Events", step: 1, name: "$195 offer not finished: email", channel: "Email", to: "Family", when: "A day after the reminder text, if they haven't paid, until the offer ends", runs: "hub" },
   { key: "hub:prep", section: "Events", step: 2, name: "Prep sessions: confirmation, 7-day and 2-day reminders", channel: "SMS", to: "Family", when: "When booked, 7 and 2 days before", runs: "hub", auto: "prep_reminders" },
   { key: "hub:evmsg", section: "Events", step: 3, name: "Event messages", channel: "SMS", to: "Family", when: "Hourly checks before events", runs: "hub" },
   { key: "hub:pv", section: "Events", step: 4, name: "Private lessons: monthly ask and reminders", channel: "SMS", to: "Family", when: "1st and 5th of the month, and the day before", runs: "hub" },
@@ -181,6 +188,12 @@ const CAT: Msg[] = [
   { key: "hub:pay", section: "Staff", step: 6, name: "Payroll email and text", channel: "Email", to: "Accounts and Busra", when: "Monday", runs: "hub" },
   { key: "trial_staff_list", section: "Staff", step: 7, name: "Daily trial list", channel: "Staff alert", to: "Rostered staff", when: "Each day", runs: "amaos", auto: "trial_staff_list" },
   { key: "enquiry_alerts", section: "Staff", step: 8, name: "New enquiry alerts", channel: "Staff alert", to: "Front desk", when: "Every 15 minutes, new enquiries", runs: "amaos", auto: "enquiry_alerts" },
+  { key: "staffmail:rec", section: "Staff emails", step: 1, name: "New or changed recommendation", channel: "Email", to: "Staff (info@ inbox)", when: "When a recommendation is sent or changed", runs: "amaos", auto: "staff_emails", setting: "staffmail_rec", note: STAFF_NOTE },
+  { key: "staffmail:signed", section: "Staff emails", step: 2, name: "Joining form signed", channel: "Email", to: "Staff (info@ inbox)", when: "When a family signs the joining form", runs: "amaos", auto: "staff_emails", setting: "staffmail_signed", note: STAFF_NOTE },
+  { key: "staffmail:manual", section: "Staff emails", step: 3, name: "Set up payment by hand, or a later start", channel: "Email", to: "Staff (info@ inbox)", when: "When a signed form needs its payment set up by the office", runs: "amaos", auto: "staff_emails", setting: "staffmail_manual", note: STAFF_NOTE },
+  { key: "staffmail:enrolled", section: "Staff emails", step: 4, name: "Enrolled", channel: "Email", to: "Staff (info@ inbox)", when: "When the family moves to Enrolled in GHL", runs: "amaos", auto: "staff_emails", setting: "staffmail_enrolled", note: STAFF_NOTE },
+  { key: "staffmail:enquiry", section: "Staff emails", step: 5, name: "New enquiry", channel: "Email", to: "Staff (info@ inbox)", when: "When a new enquiry arrives in GHL", runs: "amaos", auto: "staff_emails", setting: "staffmail_enquiry", note: STAFF_NOTE },
+  { key: "staffmail:trial", section: "Staff emails", step: 6, name: "Trial booked", channel: "Email", to: "Staff (info@ inbox)", when: "When a trial is booked", runs: "amaos", auto: "staff_emails", setting: "staffmail_trial", note: STAFF_NOTE },
 ];
 
 /** The whole list with each message's state, for the Messages screen. */

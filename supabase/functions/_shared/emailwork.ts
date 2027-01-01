@@ -324,7 +324,7 @@ export async function emailWork(me: Me, b: Row): Promise<Row | null> {
   if (op === "queue") { // a tag, or "waiting": straight from AMA OS's copy (kept fresh every 5 minutes)
     const tg = s(b.tag), mine = s(b.who) === "me";
     const r = tg === "families" ? await sql`select *, (select d.by from ama_os.email_drafts d where d.thread_id = email_threads.id order by d.updated_at desc limit 1) as draft_by from ama_os.email_threads where in_inbox and not (tag = any(${NOT_WAITING})) order by last_at desc limit 100`
-      : tg === "inbox" ? await sql`select *, (select d.by from ama_os.email_drafts d where d.thread_id = email_threads.id order by d.updated_at desc limit 1) as draft_by from ama_os.email_threads where in_inbox order by last_at desc limit 100`
+      : tg === "inbox" ? await sql`select *, (select d.by from ama_os.email_drafts d where d.thread_id = email_threads.id order by d.updated_at desc limit 1) as draft_by from ama_os.email_threads where in_inbox order by unread desc, last_at desc limit 100`
       : tg === "waiting"
       ? await sql`select *, (select d.by from ama_os.email_drafts d where d.thread_id = email_threads.id order by d.updated_at desc limit 1) as draft_by from ama_os.email_threads where in_inbox and status = 'open' and last_in and not (tag = any(${NOT_WAITING})) order by last_at asc limit 80`
       : mine ? await sql`select *, (select d.by from ama_os.email_drafts d where d.thread_id = email_threads.id order by d.updated_at desc limit 1) as draft_by from ama_os.email_threads where in_inbox and status = 'open' and (handler = ${me.name} or (${holdsMine(me)} and tag = 'hold')) order by last_at desc limit 80`

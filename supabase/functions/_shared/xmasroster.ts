@@ -277,6 +277,10 @@ async function msFor(depName: string, school: string, area: string) {
 /** Deputy roster shift (raw). */
 async function depShift(rid: number) { const r = await dep("resource/Roster/" + rid) as Row; if (!r || !r.Id) throw new Error("Shift " + rid + " not found in Deputy"); return r; }
 
+// 2 Jan 2027 (Tate: "fix it so Matside works like Deputy"): Matside's own Deputy import (rs-deputy, every 5 minutes, and sooner after a change
+// logged on Shift changes) already brings across moves, new times, replacements, added and removed shifts, so nobody has to repeat a change there.
+// Its one gap: a shift removed after it has started stays in Matside.
+const FOLLOWS = " Matside follows by itself within about 5 minutes.";
 /** Replace, add, publish, copy across. Deputy first (published), then Matside. */
 export async function xrAct(by: string, b: Row) {
   const op = s(b.op), m = await meta(), U = new Map(m.units.map((u) => [u.id, u])), reason = (s(b.reason).trim() || "Christmas roster (AMA OS)").slice(0, 300);
@@ -298,13 +302,13 @@ export async function xrAct(by: string, b: Row) {
     if (from && from.id === unit) return { ok: false, error: "That's where the shift already is." };
     const x = await shiftSave({ name: by }, { id: rid, start: d + "T" + hm24U(n(before.StartTime)), end: d + "T" + hm24U(n(before.EndTime)), unit, emp: n(before.Employee), reason: note(reason || "Moved to " + u.school) }, q);
     if (!x.ok) return x;
-    return { ok: true, msg: (m.names[s(before.Employee)] || "The shift") + " moved to " + u.school + " (" + u.name + "), published in Deputy. Matside can't move shifts from AMA OS yet, so move it there by hand." };
+    return { ok: true, msg: (m.names[s(before.Employee)] || "The shift") + " moved to " + u.school + " (" + u.name + "), published in Deputy." + FOLLOWS };
   }
-  if (op === "remove") { // 18 Dec 2026 (Mark: "how do i remove a shift?"): removed in Deputy (the person gets Deputy's notice); Matside has no remove yet
+  if (op === "remove") { // 18 Dec 2026 (Mark: "how do i remove a shift?"): removed in Deputy (the person gets Deputy's notice); Matside follows
     const rid = n(b.rid), r = await depShift(rid), who = m.names[s(r.Employee)] || "Open shift";
     if (!s(b.reason).trim()) return { ok: false, error: "Add a reason for removing the shift." };
     const x = await shiftDelete({ name: by }, { id: rid, reason: note(s(b.reason).trim()) }, q);
-    return x.ok ? { ok: true, msg: who + "'s shift is removed in Deputy. If it's in Matside too, remove it there by hand (it will show here as “in Matside but not in Deputy” until then)." } : x;
+    return x.ok ? { ok: true, msg: who + "'s shift is removed in Deputy." + (n(r.StartTime) * 1000 > Date.now() ? FOLLOWS : " It had already started, so Matside keeps it: remove it there too.") } : x;
   }
   if (op === "offercancel") { const R = await import("./replace.ts"); return await R.replCancel({ name: by }, { id: n(b.id) }); }
   if (op === "offer" || op === "offernew") { // 18 Dec 2026 (Mark): offer a shift in Deputy to the people picked (Replacements' offer: first to accept gets it)
@@ -323,15 +327,7 @@ export async function xrAct(by: string, b: Row) {
     const st = unix(d, a), en = unix(d, z); if (!(en > st)) return { ok: false, error: "The finish time must be after the start time." };
     const r = await shiftSave({ name: by }, { id: rid, start: d + "T" + a, end: d + "T" + z, unit: n(before.OperationalUnit), emp: n(before.Employee), reason: note(reason) }, queue(by));
     if (!r.ok) return r;
-    let msg = ""; try {
-      const j = await msJ(sql`select ama_ms.ms_today(${d}::date) as j`) as Row, mm = await msMeta(), MU = new Map(mm.units.map((u) => [u.id, u])), unit = U.get(n(before.OperationalUnit)), was = m.names[s(before.Employee)] ?? "";
-      const y = ((j?.ro ?? []) as Row[]).find((x) => sameSchool(MU.get(n(x.OperationalUnit))?.school ?? "", unit?.school ?? "") && Math.abs(n(x.StartTime) - n(before.StartTime)) <= 900 && Math.abs(n(x.EndTime) - n(before.EndTime)) <= 900 && first(mm.people.find((p) => p.id === n(x.Employee))?.name ?? "") === first(was));
-      if (!y) msg = " It isn't in Matside, so nothing to change there.";
-      else if (Math.abs(n(y.StartTime) - st) < 60 && en > n(y.EndTime)) { const x = await msJ(sql`select ama_ms.ms_extend(${n(y.Id)}, ${Math.round((en - n(y.EndTime)) / 60)}) as j`) as Row; msg = x?.ok ? " Matside updated too." : " Matside didn't update: change it there by hand."; }
-      else if (Math.abs(n(y.StartTime) - st) < 60 && Math.abs(n(y.EndTime) - en) < 60) msg = " Matside already matches.";
-      else msg = " Matside can only be lengthened from AMA OS, so change this one in Matside by hand.";
-    } catch (e) { msg = " Matside didn't update (" + String((e as Error).message ?? e).slice(0, 60) + ")."; }
-    return { ok: true, msg: "Shift now " + ampm(a) + "–" + ampm(z) + ", published in Deputy." + msg };
+    return { ok: true, msg: "Shift now " + ampm(a) + "–" + ampm(z) + ", published in Deputy." + FOLLOWS };
   }
   if (op === "okflag") { // OK a warning without fixing it (this day, or every day at this school)
     const k = s(b.k).slice(0, 60), sc = s(b.school), d = s(b.date); if (!k || !SCHOOLS.includes(sc)) return { ok: false, error: "Missing details." };
@@ -374,10 +370,10 @@ export async function xrAct(by: string, b: Row) {
       const was = m.names[s(before.Employee)] ?? "", tgt = await msFor(m.names[String(emp)] ?? "", unit?.school ?? "", unit?.name ?? "");
       const ms = ((j?.ro ?? []) as Row[]).find((y) => sameSchool(MU.get(n(y.OperationalUnit))?.school ?? "", unit?.school ?? "") && Math.abs(n(y.StartTime) - n(before.StartTime)) <= 900 && Math.abs(n(y.EndTime) - n(before.EndTime)) <= 900
         && (!was || first(mm.people.find((p) => p.id === n(y.Employee))?.name ?? "") === first(was)));
-      if (!tgt.emp) msg = " Matside: " + (m.names[String(emp)] ?? "they") + " isn't set up in Matside, so change it there by hand.";
-      else if (ms) { const x = await msJ(sql`select ama_ms.ms_reassign(${n(ms.Id)}, ${tgt.emp}) as j`) as Row; msg = x?.ok ? " Matside updated too." : " Matside didn't update: change it there by hand."; }
-      else { const id = n(await msJ(sql`select ama_ms.ms_add_shift(${tgt.emp}, ${tgt.unit}, ${n(before.StartTime)}, ${n(before.EndTime)}, ${note(reason)}) as j`)); msg = id ? " Added in Matside (it wasn't there)." : " Matside didn't take it: add it there by hand."; }
-    } catch (e) { msg = " Matside didn't update (" + String((e as Error).message ?? e).slice(0, 80) + "): change it there by hand."; }
+      if (!tgt.emp) msg = FOLLOWS;
+      else if (ms) { const x = await msJ(sql`select ama_ms.ms_reassign(${n(ms.Id)}, ${tgt.emp}) as j`) as Row; msg = x?.ok ? " Matside updated too." : FOLLOWS; }
+      else { const id = n(await msJ(sql`select ama_ms.ms_add_shift(${tgt.emp}, ${tgt.unit}, ${n(before.StartTime)}, ${n(before.EndTime)}, ${note(reason)}) as j`)); msg = id ? " Added in Matside (it wasn't there)." : FOLLOWS; }
+    } catch (e) { console.error("matside replace", String((e as Error).message ?? e).slice(0, 120)); msg = FOLLOWS; }
     return { ok: true, msg: (m.names[String(emp)] ?? "They") + " now has the shift, published in Deputy (they get Deputy's notice)." + msg };
   }
   if (op === "add") {
@@ -390,9 +386,9 @@ export async function xrAct(by: string, b: Row) {
     if (!id) return { ok: false, error: "Deputy didn't make the shift. Try again, or add it in Deputy." };
     if (ROLES.includes(s(b.role))) { const cur = await roleMap(); cur[String(id)] = s(b.role); await sql`insert into ama_os.cache (key, data, at) values ('xr_roles', ${sql.json(cur as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`; }
     let msg = ""; try { const t = await msFor(m.names[String(emp)] ?? "", u.school, u.name);
-      if (!t.emp || !t.unit) msg = " Matside: couldn't match " + (t.emp ? "the area" : "the person") + ", so add it there by hand.";
-      else { const x = n(await msJ(sql`select ama_ms.ms_add_shift(${t.emp}, ${t.unit}, ${st}, ${en}, ${note(reason)}) as j`)); msg = x ? " Added in Matside too." : " Matside didn't take it: add it there by hand."; } }
-    catch (e) { msg = " Matside didn't take it (" + String((e as Error).message ?? e).slice(0, 80) + "): add it there by hand."; }
+      if (!t.emp || !t.unit) msg = FOLLOWS;
+      else { const x = n(await msJ(sql`select ama_ms.ms_add_shift(${t.emp}, ${t.unit}, ${st}, ${en}, ${note(reason)}) as j`)); msg = x ? " Added in Matside too." : FOLLOWS; } }
+    catch (e) { console.error("matside add", String((e as Error).message ?? e).slice(0, 120)); msg = FOLLOWS; }
     return { ok: true, msg: "Shift added for " + (m.names[String(emp)] ?? "them") + ", published in Deputy." + msg };
   }
   if (op === "publish") {
@@ -403,7 +399,7 @@ export async function xrAct(by: string, b: Row) {
   }
   if (op === "tomatside") {
     const r = await depShift(n(b.rid)), u = U.get(n(r.OperationalUnit)), t = await msFor(m.names[s(r.Employee)] ?? "", u?.school ?? "", u?.name ?? "");
-    if (!t.emp || !t.unit) return { ok: false, error: "Couldn't match " + (t.emp ? "the area" : (m.names[s(r.Employee)] ?? "the person")) + " in Matside. Add it there by hand." };
+    if (!t.emp || !t.unit) return { ok: false, error: "Couldn't match " + (t.emp ? "the area" : (m.names[s(r.Employee)] ?? "the person")) + " in Matside. It should come across from Deputy within about 5 minutes; if it doesn't, add it there." };
     const id = n(await msJ(sql`select ama_ms.ms_add_shift(${t.emp}, ${t.unit}, ${n(r.StartTime)}, ${n(r.EndTime)}, ${note("Copied from Deputy")}) as j`));
     return id ? { ok: true, msg: "Added to Matside." } : { ok: false, error: "Matside didn't take it." };
   }
@@ -422,3 +418,43 @@ export async function xrAct(by: string, b: Row) {
 
 // The November plan as written in the hub (XMAS_DAYS, 17 Nov 2026), copied 18 Dec 2026. A newer copy in ama_os.cache 'xmas_plan' wins.
 const XMAS_PLAN: unknown = [{"d":"Mon 21 Dec","s":[["Marrickville",[["Phu","9:30am–2:30pm","Instructor · morning classes"],["Derya","9:15–11:30am","Instructor · morning classes"],["Georgia","3:30–6:45pm","Senior instructor"],["Madeleine","3:30–6:30pm","Floor (open to close) · admin trained"],["Phu","3:45–7:30pm","Senior instructor · closes; takes Kickboxing (Sylvania is closed)"],["Shelby","3:45–6:00pm","Support"]]],["Auburn",[["Bianca","3:30–7:30pm","Instructor · admin trained"],["Lincoln","4:30–8:30pm","Senior instructor · covers Gericho"],["Richard","4:30–8:30pm","Instructor · extra support"],["Derya","4:45–7:15pm","Instructor"],["Arsh","5:00–7:30pm","Instructor"]]]]},{"d":"Tue 22 Dec","s":[["Marrickville",[["Georgia","3:30–8:30pm","Senior instructor"],["Bianca","3:30–7:30pm","Floor (open to close) · admin trained"],["Kai","3:30–6:00pm","Support"],["Lara","3:45–5:20pm","Little Dragons"]]],["Sydenham",[["Phu","3:00–8:30pm","Manager"],["Richard","3:45–7:45pm","Instructor"]]],["Concord",[["Lincoln","3:45–6:15pm","Senior instructor · covers Gericho"],["Madeleine","3:45–6:15pm","Instructor · admin trained"],["Josh","3:45–6:15pm","Instructor"]]]]},{"d":"Wed 23 Dec","s":[["Marrickville",[["Lincoln","3:30–7:30pm","Senior instructor"],["Madeleine","3:30–7:30pm","Floor (open to close) · admin trained"],["Bella","3:45–6:45pm","Support"],["Scarlett","3:45–5:15pm","Little Dragons"]]],["Sylvania",[["Phu","3:00–7:00pm","Senior instructor"],["Nicole","3:15–6:15pm","Instructor · admin trained"]]]]},{"d":"Thu 24 Dec","closed":"Christmas Eve"},{"d":"Fri 25 Dec","closed":"Christmas Day"},{"d":"Sat 26 Dec","closed":"Boxing Day"},{"d":"Sun 27 Dec","s":[["Marrickville",[["Georgia","7:45am–12:45pm","Senior instructor · main floor"],["Harry","7:45am–12:45pm","Instructor · main floor"],["Thomas","9:20am–1:20pm","Instructor · main floor, takes Masters Club"],["Asia","7:45am–12:00pm","Little Dragons"],["Dali","8:00am–12:30pm","Little Dragons · stays for Mini Dragons"],["Bianca","9:20am–12:00pm","Support and notes · admin trained, takes notes at the admin table"]]],["Sydenham",[["Georgia","1:00–5:30pm","Manager"],["Ting","1:15–4:15pm","Instructor · admin trained"],["Shelby","1:15–4:15pm","Instructor · covers Jin"]]]]},{"d":"Mon 28 Dec","closed":"Boxing Day holiday"},{"d":"Tue 29 Dec","s":[["Marrickville",[["Georgia","3:30–8:30pm","Senior instructor"],["Lara","3:30–7:30pm","Floor (open to close) · admin trained, covers Bianca's shift"],["Kai","3:30–6:00pm","Support"],["Scarlett","3:45–5:15pm","Little Dragons"]]],["Sydenham",[["Phu","3:00–8:30pm","Manager"],["Richard","3:45–7:45pm","Instructor"]]],["Concord",[["Lincoln","3:45–6:15pm","Senior instructor · covers Gericho"],["Madeleine","3:45–6:15pm","Instructor · admin trained"],["Josh","3:45–6:15pm","Instructor"]]]]},{"d":"Wed 30 Dec","s":[["Marrickville",[["Lincoln","3:30–7:30pm","Senior instructor"],["Madeleine","3:30–7:30pm","Floor (open to close) · admin trained"],["Bella","3:45–6:45pm","Support"],["Scarlett","3:45–5:15pm","Little Dragons"]]]]},{"d":"Thu 31 Dec","closed":"New Year's Eve"},{"d":"Fri 1 Jan","closed":"New Year's Day"},{"d":"Sat 2 Jan","s":[["Marrickville",[["Lincoln","7:45am–12:45pm","Senior instructor · main floor"],["Harrison","7:45am–12:45pm","Instructor · main floor"],["Beatrix","7:45am–12:45pm","Instructor · main floor"],["Scarlett","7:45am–12:45pm","Little Dragons"],["Tate","7:45am–12:45pm","Little Dragons"],["Justyn","9:20am–12:45pm","Support and notes · takes notes at the admin table"]]],["Sylvania",[["Nicole","8:15–11:15am","Instructor · admin trained"],["Phu","8:30–11:45am","Senior instructor"]]],["Sydenham",[["Phu","12:15–4:45pm","Manager · Kung Fu, Kickboxing and BJJ coaches as usual"]]]]},{"d":"Sun 3 Jan","s":[["Marrickville",[["Georgia","7:45am–12:45pm","Senior instructor · main floor"],["Harry","7:45am–12:45pm","Instructor · main floor"],["Thomas","9:20am–1:20pm","Instructor · main floor, takes Masters Club"],["Asia","7:45am–12:00pm","Little Dragons"],["Dali","8:00am–12:30pm","Little Dragons · stays for Mini Dragons"],["Ting","9:20am–12:00pm","Support and notes · admin trained, takes notes at the admin table"]]],["Sydenham",[["Georgia","1:00–5:30pm","Manager"],["Ting","1:15–4:15pm","Instructor · admin trained"],["Justyn","1:15–4:15pm","Instructor · covers Jin"]]]]},{"d":"Mon 4 Jan","s":[["Marrickville",[["Phu","9:30am–2:30pm","Instructor · morning classes"],["Derya","9:15–11:30am","Instructor · morning classes"],["Georgia","3:30–7:30pm","Senior instructor · closes; takes Kickboxing (Phu is at Sylvania)"],["Madeleine","3:30–6:30pm","Floor (open to close) · admin trained"],["Kai","3:30–6:00pm","Support"],["Shelby","3:45–6:00pm","Support"]]],["Sydenham",[["Bella","3:30–6:45pm","Instructor · admin trained"],["Maxie","3:45–6:45pm","Instructor"],["Richard","3:45–7:30pm","Instructor"]]],["Auburn",[["Bianca","3:30–7:30pm","Instructor · admin trained"],["Gericho","4:30–8:30pm","Senior instructor · back from leave"],["Lincoln","4:30–8:30pm","Senior instructor · so Auburn has its proper team"],["Derya","4:45–7:15pm","Instructor"],["Arsh","5:00–7:30pm","Instructor"]]],["Sylvania",[["Phu","3:00–7:00pm","Senior instructor"],["Nicole","3:15–6:15pm","Instructor · admin trained"]]]]},{"d":"Tue 5 Jan","s":[["Marrickville",[["Georgia","3:30–8:30pm","Senior instructor"],["Bianca","3:30–7:30pm","Floor (open to close) · admin trained"],["Kai","3:30–6:00pm","Support"],["Lara","3:45–5:20pm","Little Dragons"]]],["Sydenham",[["Phu","3:00–8:30pm","Manager"],["Lincoln","3:45–7:45pm","Senior instructor"]]],["Concord",[["Gericho","3:45–6:15pm","Senior instructor"],["Madeleine","3:45–6:15pm","Instructor · admin trained"],["Josh","3:45–6:15pm","Instructor"]]]]},{"d":"Wed 6 Jan","s":[["Marrickville",[["Lincoln","3:30–7:30pm","Senior instructor"],["Madeleine","3:30–7:30pm","Floor (open to close) · admin trained"],["Shelby","3:45–6:45pm","Support"],["Scarlett","3:45–5:15pm","Little Dragons"]]],["Sydenham",[["Bella","3:30–6:45pm","Instructor · admin trained"],["Tate","3:45–6:45pm","Instructor · admin trained"],["Richard","3:45–7:30pm","Instructor"]]],["Sylvania",[["Phu","3:00–7:00pm","Senior instructor"],["Nicole","3:15–6:15pm","Instructor · admin trained"]]]]},{"d":"Thu 7 Jan","s":[["Marrickville",[["Madeleine","9:00am–2:45pm","Floor (open to close) · her usual Thursday morning"],["Phu","9:30–10:30am","Instructor · morning class"],["Georgia","3:30–8:30pm","Senior instructor"],["Scarlett","3:30–8:30pm","Floor (open to close) · admin trained"],["Harrison","3:45–7:30pm","Support"],["Lara","3:45–5:20pm","Little Dragons"]]],["Sydenham",[["Phu","3:30–8:30pm","Manager"],["Lincoln","3:30–8:30pm","Senior instructor"],["Claire","3:45–6:00pm","Instructor"]]],["Concord",[["Gericho","3:45–6:15pm","Senior instructor"],["Madeleine","3:45–6:15pm","Instructor · admin trained"],["Louise","3:45–6:15pm","Instructor"]]]]},{"d":"Fri 8 Jan","s":[["Marrickville",[["Phu","7:20am–12:00pm","Senior instructor · both adult classes and BBC (class times as usual)"],["Bianca","9:15am–3:30pm","Little Dragons · runs Little Dragons; her usual Friday day shift"],["Georgia","3:30–8:30pm","Senior instructor"],["Tate","3:30–8:30pm","Floor (open to close) · admin trained"],["Jin","3:45–6:45pm","Support · back from leave"],["Ting","3:45–5:15pm","Little Dragons"]]],["Concord",[["Phu","3:45–6:15pm","Senior instructor"],["Madeleine","3:45–6:15pm","Instructor · admin trained"],["Beatrix","3:45–6:15pm","Instructor"]]],["Sydenham",[["Catherine (to confirm)","4:00–5:00pm","Instructor · her usual class"]]],["Auburn",[["Bianca","3:30–8:00pm","Instructor · admin trained"],["Lincoln","4:30–8:30pm","Senior instructor"],["Gericho","4:30–8:30pm","Senior instructor"],["Derya","4:45–7:15pm","Instructor"],["Arsh","5:00–7:30pm","Instructor"]]]]},{"d":"Sat 9 Jan","s":[["Marrickville",[["Lincoln","7:45am–12:45pm","Senior instructor · main floor"],["Harrison","7:45am–12:45pm","Instructor · main floor"],["Beatrix","7:45am–12:45pm","Instructor · main floor"],["Scarlett","7:45am–12:45pm","Little Dragons"],["Jin","7:45am–12:45pm","Little Dragons"],["Justyn","9:20am–12:45pm","Support and notes · takes notes at the admin table"]]],["Sylvania",[["Nicole","8:15–11:15am","Instructor · admin trained"],["Phu","8:30–11:45am","Senior instructor"]]],["Sydenham",[["Phu","12:15–4:45pm","Manager · Kung Fu, Kickboxing and BJJ coaches as usual"]]]]},{"d":"Sun 10 Jan","s":[["Marrickville",[["Georgia","7:45am–12:45pm","Senior instructor · main floor"],["Harry","7:45am–12:45pm","Instructor · main floor"],["Thomas","9:20am–1:20pm","Instructor · main floor, takes Masters Club"],["Asia","7:45am–12:00pm","Little Dragons"],["Dali","8:00am–12:30pm","Little Dragons · stays for Mini Dragons"],["Ting","9:20am–12:00pm","Support and notes · admin trained, takes notes at the admin table"],["Jin","7:45am–12:45pm","Instructor · extra on the floor"]]],["Sydenham",[["Georgia","1:00–5:30pm","Manager"],["Ting","1:15–4:15pm","Instructor · admin trained"],["Jin","1:15–4:15pm","Instructor · also on in the morning"]]]]}];
+
+/** 1 Jan 2027 (Tate: "have it update from Deputy, if someone gets a replacement or whatever"): Deputy is the roster; Matside follows it.
+ *  Every 10 minutes, for shifts still to come in the Christmas period: a Deputy shift whose Matside twin (same school, start and finish
+ *  within 15 minutes) has someone else is given to the Deputy person in Matside (a replacement); a Deputy shift with nothing in Matside
+ *  is added there. Matside shifts with no Deputy shift are left (Matside has no remove) and stay flagged on the roster. Logged in the audit. */
+export const XR_SYNC_ON = false; // 1 Jan 2027: off. Matside's own Deputy import (rs-deputy-quick, every 5 minutes) already keeps Matside in step; one owner
+export async function xrSync() {
+  if (!XR_SYNC_ON) return { ok: true, skipped: "off: Matside's own Deputy import does this" };
+  const now = Math.floor(Date.now() / 1000), today = ymd(new Date());
+  if (today > TO) return { ok: true, skipped: "after the Christmas period" };
+  const from = today > FROM ? today : FROM;
+  const [m, mm, ro] = await Promise.all([meta(), msMeta(), depAll("Roster", { s1: { field: "Date", type: "ge", data: from }, s2: { field: "Date", type: "le", data: TO } })]);
+  const U = new Map(m.units.map((u) => [u.id, u])), MU = new Map(mm.units.map((u) => [u.id, u]));
+  const changes: string[] = [];
+  for (let d = from; d <= TO; d = addDays(d, 1)) {
+    const dsh = ro.filter((r) => n(r.Employee) && n(r.StartTime) > now && ymd(new Date(n(r.StartTime) * 1000)) === d);
+    if (!dsh.length) continue;
+    const msh = ((await msJ(sql`select ama_ms.ms_today(${d}::date) as j`).catch(() => null) as Row | null)?.ro ?? []) as Row[];
+    const msName = (r: Row) => mm.people.find((p) => p.id === n(r.Employee))?.name ?? "";
+    const same = (r: Row, y: Row) => sameSchool(MU.get(n(y.OperationalUnit))?.school ?? "?", U.get(n(r.OperationalUnit))?.school ?? "") && Math.abs(n(y.StartTime) - n(r.StartTime)) <= 900 && Math.abs(n(y.EndTime) - n(r.EndTime)) <= 900;
+    const used = new Set<number>(), left: Row[] = [];
+    for (const r of dsh) { const nm = m.names[s(r.Employee)] ?? "";
+      const t = msh.find((y) => !used.has(n(y.Id)) && same(r, y) && (norm(msName(y)) === norm(nm) || first(msName(y)) === first(nm)));
+      if (t) used.add(n(t.Id)); else left.push(r); }
+    for (const r of left) {
+      const u = U.get(n(r.OperationalUnit)), nm = m.names[s(r.Employee)] ?? "", tgt = await msFor(nm, u?.school ?? "", u?.name ?? "");
+      if (!tgt.emp || !tgt.unit) { changes.push(d + " " + (u?.school ?? "") + ": " + nm + " isn't in Matside, not copied"); continue; }
+      const y = msh.find((x) => !used.has(n(x.Id)) && same(r, x));
+      const when = hmU(n(r.StartTime)) + "–" + hmU(n(r.EndTime));
+      try {
+        if (y) { used.add(n(y.Id)); const x = await msJ(sql`select ama_ms.ms_reassign(${n(y.Id)}, ${tgt.emp}) as j`) as Row;
+          changes.push(d + " " + (u?.school ?? "") + " " + when + ": " + (msName(y) || "open") + " → " + nm + (x?.ok ? "" : " (Matside refused)")); }
+        else { const id = n(await msJ(sql`select ama_ms.ms_add_shift(${tgt.emp}, ${tgt.unit}, ${n(r.StartTime)}, ${n(r.EndTime)}, ${"Copied from Deputy (Christmas roster sync)"}) as j`));
+          changes.push(d + " " + (u?.school ?? "") + " " + when + ": " + nm + " added" + (id ? "" : " (Matside refused)")); }
+      } catch (e) { changes.push(d + " " + nm + ": " + String((e as Error).message ?? e).slice(0, 80)); }
+    }
+  }
+  if (changes.length) await sql`insert into ama_os.audit (actor, action, detail) values ('AMA OS (Christmas roster sync)', 'xmas roster sync', ${sql.json({ changes } as never)})`.catch(() => {});
+  return { ok: true, changes: changes.length };
+}

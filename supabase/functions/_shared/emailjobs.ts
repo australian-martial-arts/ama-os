@@ -5,12 +5,22 @@
 //  done    {box, id, upto, channel, name, address, subject}   Done; refused when something newer than upto (ms) has come in
 //  reopen  {box, id, channel, name, address, subject}
 //  draft   {id, upto, body}                         a reply draft on an info@ email, to whoever wrote last. Never over an existing draft
+//  payments {mobile}                               2 Jan 2027 (Tate): one family's memberships read from EFC now, students who have left included
+//                                                   (theirs are otherwise read every 14 days, and a payment can still sit there). EFC is only read.
 // box is "info", a school, or "GHL". There is no send here on purpose: a person presses Send, once Mark has OK'd the wording.
 import { sql } from "./amaos.ts";
 
 type Row = Record<string, unknown>;
 type Me = { name: string; first: string; role: string };
-export type Io = { mail: (me: Me, b: Row) => Promise<Row>; ext: (me: Me, b: Row) => Promise<Row> };
+export type Io = { mail: (me: Me, b: Row) => Promise<Row>; ext: (me: Me, b: Row) => Promise<Row>; pays: (m9: string) => Promise<Row[]> };
+/** Reads a family's memberships from EFC into ama_os.efc_subs: current students through the usual family check, then those who left. */
+export async function familyPays(m9: string): Promise<Row[]> {
+  const E = await import("./efcuse.ts"); await E.checkFamily(m9);
+  for (const p of await sql`select member_id, school from ama_os.efc_people where m9 = ${m9} and left_on is not null` as unknown as { member_id: string; school: string }[]) {
+    const all = await E.readSubs(p); if (!all) throw new Error("EFC did not answer for a student who left."); await E.keepSubs(p.member_id, p.school, all);
+  }
+  return await sql`select p.member_id, p.student, p.school, p.left_on::text as left_on, x.subs, x.hist, x.at from ama_os.efc_people p left join ama_os.efc_subs x using (member_id) where p.m9 = ${m9} order by p.left_on nulls first, p.student` as unknown as Row[];
+}
 const s = (v: unknown) => String(v ?? "");
 const OURS = /@(.*\.)?(australianmartialarts\.com\.au|train-ama\.com|aquilamailservice\.net)$|no-?reply|mailer-daemon/i;
 export const addr = (f: string) => (f.match(/<([^>]+)>/)?.[1] ?? f).trim().toLowerCase();
@@ -20,6 +30,10 @@ const must = (r: Row) => { if (!r.ok) throw new Error(s(r.error) || "It wasn't t
 
 export async function runJob(me: Me, op: string, a: Row, io: Io): Promise<Row> {
   const box = s(a.box) || "info", id = s(a.id), info = box === "info", upto = Number(a.upto) || 0;
+  if (op === "payments") {
+    const m = s(a.mobile).replace(/\D/g, "").slice(-9); if (m.length !== 9) throw new Error("Which mobile?");
+    return { mobile: m, family: await io.pays(m) };
+  }
   if (op === "unread") {
     const m = must(await io.mail(me, { op: "list", box: "unread" })), e = must(await io.ext(me, { op: "list", unread: true }));
     return { info: ((m.items ?? []) as Row[]).map((x) => ({ box: "info", id: x.id, subject: x.subject, from: x.from, at: x.at, n: x.n, snippet: x.snippet })), infoMore: !!m.next,

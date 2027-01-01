@@ -17,7 +17,7 @@ const isTest = (v: unknown) => /^\s*zz\b|\btest\b/i.test(s(v));
 const fmt = (ms: number, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-AU", { timeZone: TZ, ...o }).format(new Date(ms));
 
 /** hub leadChannel_ */
-function leadChannel(a: Record<string, unknown>) {
+export function leadChannel(a: Record<string, unknown>) {
   const url = s(a.url), p = (k: string) => { const m = url.match(new RegExp("[?&]" + k + "=([^&#]*)", "i")); if (!m) return ""; try { return decodeURIComponent(m[1].replace(/\+/g, " ")); } catch (_) { return m[1]; } };
   const src = s(a.utmSource || p("utm_source")).toLowerCase(), med = s(a.utmMedium || p("utm_medium")).toLowerCase(), sess = s(a.sessionSource);
   const gclid = a.gclid || p("gclid"), fbclid = a.fbclid || p("fbclid");

@@ -8,7 +8,7 @@ import { famPhotos, photosFor, syncPhotos } from "../_shared/photos.ts";
 import { AU } from "../_shared/au.ts";
 import { closedList, coverList, coverSet, extraTime, payWeek, staffTab, leaveAct, leaveApprovalItems, leaveScreen, RAW1, rosterWeek, shiftDelete, shiftSave, shiftsList } from "../_shared/deputy.ts";
 import { can, cors, effectivePerms, getUser, PERMS, requireStaff, SCREENS, sql } from "../_shared/amaos.ts";
-import { familyOk, famMailOk, mgmtOk, scriptSmsOk } from "../_shared/gates.ts";
+import { familyOk, famMailOk, mgmtOk, scriptSmsOk, splitOk } from "../_shared/gates.ts";
 import { hitLimit } from "../_shared/seclimit.ts";
 import { canEdit, EDITABLE, editFree, editOn, editSet, hubWriteScreens, nativeWriteScreens, VIEW_ONLY } from "../_shared/editperm.ts";
 import { ghlConnected, ghlMediaList, ghlProbe, lastMessages, trialsFromGhl } from "../_shared/ghl.ts";
@@ -402,7 +402,7 @@ async function refresh(what: string, school: string) {
     try { const NA = await import("../_shared/nmauto.ts"); const r = await NA.nmAutoTick(); if (r.n) console.log("new member texts: " + JSON.stringify(r)); } catch (e) { console.log("nmauto " + String(e).slice(0, 200)); } // 23 Dec 2026: new-member day 7/30/90 texts (only once switched to AMA OS)
     try { const TP = await import("../_shared/tcplan.ts"); const mo = await TP.tcMorning().catch((e) => ["morning: " + e]); if (mo.length) console.log("trial check morning: " + mo.join(", ")); const r = await TP.tcTick(); if (r.length) console.log("trial check reminders (shadow): " + r.join(", ")); } catch (e) { console.log("tcplan " + String(e).slice(0, 200)); } // 11 Dec 2026: after-trial check reminders, shadow (sends nothing)
     try { const EA = await import("../_shared/enqalert.ts"); const r = await EA.enqAlertTick(); if ((r as { would?: unknown[] }).would?.length) console.log("enquiry alerts (shadow): " + JSON.stringify((r as { would: unknown[] }).would).slice(0, 600)); } catch (e) { console.log("enqalert " + String(e).slice(0, 200)); } // 11 Dec 2026: enquiry alerts, shadow (sends nothing)
-    try { const EJ = await import("../_shared/emailjobs.ts"); const r = await EJ.emailJobsTick({ mail: async (m, b) => await (await import("../_shared/gmail.ts")).gmail(m, b), ext: async (m, b) => await (await import("../_shared/efcmail.ts")).efcMail(m, b) }); if (r.length) console.log("email jobs: " + r.join(", ")); } catch (e) { console.log("emailjobs " + String(e).slice(0, 200)); } // 30 Dec 2026 (Tate): email jobs Claude queues for Tate (read, Done, drafts; never sends)
+    try { const EJ = await import("../_shared/emailjobs.ts"); const r = await EJ.emailJobsTick({ mail: async (m, b) => await (await import("../_shared/gmail.ts")).gmail(m, b), ext: async (m, b) => await (await import("../_shared/efcmail.ts")).efcMail(m, b), pays: EJ.familyPays }); if (r.length) console.log("email jobs: " + r.join(", ")); } catch (e) { console.log("emailjobs " + String(e).slice(0, 200)); } // 30 Dec 2026 (Tate): email jobs Claude queues for Tate (read, Done, drafts; never sends)
     const W = await import("../_shared/emailwork.ts"); const scanOut = await W.emailScan().catch((e) => { console.log("emailscan " + String(e).slice(0, 200)); return { ok: false }; }); // 10 Dec 2026: the info@ queue, every 5 minutes
     try { if (!(await sql`select 1 from ama_os.cache where key = 'w3last' and at > now() - interval '55 minutes'`).length) { await sql`insert into ama_os.cache (key, data, at) values ('w3last', '{}'::jsonb, now()) on conflict (key) do update set at = now()`; await sql`select ama_os.refresh_call('w3check')`; } } catch (e) { console.log("wave3 check " + String(e).slice(0, 200)); } // 14 Dec 2026: hourly side-by-side checks (27 Dec 2026: in their own run, they used up this one's CPU time)
     return scanOut; }
@@ -527,8 +527,11 @@ async function refresh(what: string, school: string) {
   }
   if (what === "ghlcallread") return await (await import("../_shared/ghlcallread.ts")).ghlCallsRead(); // 21 Dec 2026 (Tate): finished calls marked read in GHL
   if (what === "beltplan") return await (await import("../_shared/efcbelts.ts")).beltTick(); // 29 Dec 2026 (Tate): Toolkit belts against EFC (read only)
+  if (what === "efcnotes") return await (await import("../_shared/efcnotes.ts")).notesTick(); // 30 Dec 2026 (Tate): payment breakdowns onto EFC notes (off unless the setting efc_pay_notes is on)
+  if (what === "staffmail") return await (await import("../_shared/staffmailrun.ts")).staffMailTick(); // 2 Jan 2027 (Tate): staff emails in the new layout (each off until switched on in Messages)
   if (what === "efcverify") return await (await import("../_shared/efcverify.ts")).verifyTick(); // 29 Dec 2026 (Tate): holds and cancellations, does EFC match
   if (what === "joinenrol") return await (await import("../_shared/efcenrol.ts")).enrolTick(); // 29 Dec 2026 (Tate): enrol each child once the family has paid
+  if (what === "xmassync") return await (await import("../_shared/xmasroster.ts")).xrSync(); // 1 Jan 2027 (Tate): Matside follows Deputy over Christmas, every 10 minutes
   if (what === "xmassms") return await (await import("../_shared/xmashours.ts")).xmasTick(); // 21 Dec 2026 (Tate): Christmas closed-day text, 10am Sydney
   if (what === "trialtextson") { // 22 Dec 2026 (Mark: texts 1-5 OK'd): the morning nudge on, and AMA OS owns the rebook texts
     await sql`insert into ama_os.settings (key, value, set_by, set_at) values ('tc_morning', 'on', 'Mark 22 Dec', now()) on conflict (key) do update set value = 'on', set_by = excluded.set_by, set_at = now()`;
@@ -998,6 +1001,10 @@ Deno.serve(async (req) => {
       if (!familyOk(me) || hubRole === "instructor") return json({ ok: false, error: "Family details need the Family, Trials, Book or Calls screen (Staff access)." }, 403);
       try { return json(await (await import("../_shared/famplus.ts")).famPlus(b as unknown as Record<string, unknown>, { name: String(me.name), money, makeup: ["mark", "tate"].includes(String(me.first)) })); } catch (e) { console.log("famplus " + String((e as Error).message ?? e).slice(0, 200)); return json({ ok: false, error: "Couldn't get the payments and belts just now." }); }
     }
+    if (b.act === "famsplit") { // 31 Dec 2026 (Tate): only "What they pay for", for admins on the current family page (read only)
+      if (!splitOk(me)) return json({ ok: false, error: "Only admins can see what a family pays for." }, 403);
+      try { const x = b as unknown as Record<string, unknown>; return json({ ok: true, splits: await (await import("../_shared/famplus.ts")).famSplits(x.key, x.mobile) }); } catch (e) { console.log("famsplit " + String((e as Error).message ?? e).slice(0, 200)); return json({ ok: false, error: "Couldn't get what they pay for just now." }); }
+    }
     if (b.act === "makeup") { // 30 Dec 2026 (Tate): make-up classes: put a family's on their EFC credits or take them out, or change the settings (Mark and Tate)
       if (!["mark", "tate"].includes(String(me.first))) return json({ ok: false, error: "Only Mark and Tate can do this for now." }, 403);
       const M = await import("../_shared/makeup.ts"), x = b as unknown as Record<string, unknown>;
@@ -1309,9 +1316,10 @@ Deno.serve(async (req) => {
       if (x.add) return json(await C.campDepAdd(me, x));
       return json({ ok: true, can: C.campDepCan(me), list: C.campDepList ? await C.campDepList() : {} });
     }
-    if (b.act === "msgcat" || b.act === "msgset") { // 22 Dec 2026 (Mark): every automatic text, email and staff alert in one place, each with its own switch
+    if (b.act === "msgcat" || b.act === "msgset" || b.act === "msgsample") { // 22 Dec 2026 (Mark): every automatic text, email and staff alert in one place, each with its own switch
       if (!["mark", "tate"].includes(me.first)) return json({ ok: false, error: "Only Mark or Tate can open Messages." });
       const MC = await import("../_shared/msgcat.ts");
+      if (b.act === "msgsample") return json(await (await import("../_shared/staffmailrun.ts")).staffSample(String((b as { key?: string }).key ?? ""), String(me.email ?? "")));
       if (b.act === "msgset") { const x = b as { key?: string; on?: boolean }; return json(await MC.msgSet(String(x.key ?? ""), !!x.on, String(me.name))); }
       const sw = await sql`select value from ama_os.settings where key = 'sending'`;
       return json({ ok: true, sending: String(sw[0]?.value ?? "off"), list: await MC.msgList() });
