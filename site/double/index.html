@@ -75,12 +75,11 @@
   .mvh{margin:0;padding:0 24px 14px;color:var(--ink3);font-size:13px}
   .dtoast{position:fixed;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translateX(-50%);background:#111;color:#fff;border-radius:14px;padding:12px 16px;display:flex;gap:14px;align-items:center;z-index:30;box-shadow:0 10px 30px rgba(0,0,0,.3);max-width:92vw;font:600 15px Inter,sans-serif}
   .dtoast[hidden]{display:none} .dtoast button{background:none;border:0;color:var(--gold);font:800 15px Inter,sans-serif;padding:4px}
-  body.muon .dtoast{bottom:230px} @media(min-width:1000px){body.muon .dtoast{bottom:24px}}
   .none{color:var(--ink3);margin:0;font-size:15px}
   .extra{border-top:1px solid var(--line);padding:14px 24px 18px;display:flex;flex-wrap:wrap;gap:10px 22px;font-size:15px;color:var(--ink2)} .extra > div{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
   .extra b{color:var(--ink);margin-right:2px} .extra .ch{background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-weight:600;color:var(--ink);font-size:14px}
   .side{display:flex;flex-direction:column;gap:12px;min-width:0}
-  @media(min-width:1000px){.side{position:sticky;top:84px}body.muon .side{max-height:calc(100vh - 84px - 300px);overflow:auto}}
+  @media(min-width:1000px){.side{position:sticky;top:84px}body.muon .side{max-height:calc(100vh - 84px - 250px);overflow:auto}}
   .sec{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--ink3);margin:2px 4px 0;font-weight:700}
   .sched{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:6px}
   .row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:4px 12px;border-radius:13px;padding:10px 12px}
@@ -136,64 +135,65 @@
   .sign .code{letter-spacing:.35em;text-align:center;font-size:24px;font-weight:700}
   .big{width:100%;border:0;border-radius:14px;background:var(--green);color:#fff;font:700 17px Inter,sans-serif;padding:15px;margin-top:8px} .big:disabled{opacity:.5} .or{text-align:center;color:var(--ink3);font-size:13px;margin:4px 0 10px}
   .sign .err{min-height:1.3em;margin:8px 0 0}
-  /* 18 Dec 2026 (Tate): the Spotify remote (the Spotify app on this tablet, AMA's account) */
-  /* 20 Dec 2026 (Tate: "feel like you could make the music player better", "we only use it on a tablet like this" (portrait), "make it feel like
-     Spotify"): a dark music-app player whatever the page theme. Each song gets a coloured cover (from its title) that tints the panel, a white
-     round play button, a thin progress bar with the times either side, green for what is on, and Up next: Now playing and the songs coming, in
-     play order, tap one to play it. */
-  .mu{--mh:150;--mfg:#fff;--msub:#b3b3b3;--mon:#3fd07a;position:fixed;left:0;right:0;bottom:0;z-index:4;color:var(--mfg);color-scheme:dark;
-    background:linear-gradient(180deg,hsl(var(--mh) 38% 20%) 0%,#121212 75%);border-radius:16px 16px 0 0;box-shadow:0 -8px 28px rgba(0,0,0,.25);
-    padding:16px 18px max(14px,env(safe-area-inset-bottom));transition:background .6s}
-  .mu[hidden],.mu [hidden]{display:none!important}
-  .mu .in{max-width:860px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"hd ctl" "sk sk" "q q" "ft ft" "sv sv" "msg msg";column-gap:20px;row-gap:10px;align-items:center}
-  .mu .hd{grid-area:hd;display:flex;align-items:center;gap:14px;min-width:0}
-  .mu .art{flex:none;width:60px;height:60px;border-radius:6px;background:hsl(var(--mh) 45% 38%) center/cover;color:rgba(255,255,255,.85);display:grid;place-items:center;box-shadow:0 4px 14px rgba(0,0,0,.45);position:relative;overflow:hidden}
-  .mu .art::before{content:"";position:absolute;inset:0;background:linear-gradient(135deg,rgba(255,255,255,.18),rgba(0,0,0,.25))} .mu .art>*{position:relative} .mu .art svg{width:26px;height:26px}
-  .mu .eq{display:flex;align-items:flex-end;gap:3px;height:20px} .mu .eq i{width:4px;border-radius:1px;background:var(--mon);height:30%;animation:mueq .9s ease-in-out infinite}
-  .mu .art .eq i{background:#fff} .mu .n .eq{height:14px;gap:2px} .mu .n .eq i{width:3px}
-  .mu .eq i:nth-child(2){animation-delay:-.35s} .mu .eq i:nth-child(3){animation-delay:-.6s}
-  @keyframes mueq{0%,100%{height:30%}50%{height:100%}} @media (prefers-reduced-motion:reduce){.mu .eq i{animation:none;height:70%}}
-  .mu .tr{flex:1 1 0;min-width:0} .mu .tr b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:17px;font-weight:700;line-height:1.3;letter-spacing:-.01em}
-  .mu .tr span{display:block;color:var(--msub);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .mu button{border:0;background:transparent;color:var(--msub);border-radius:999px;width:48px;height:48px;padding:0;display:grid;place-items:center;font:700 14px Inter,sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .1s,color .1s}
-  .mu button svg{width:24px;height:24px} .mu button:active{color:var(--mfg);transform:scale(.94)} .mu button:focus-visible{outline:2px solid var(--mfg);outline-offset:2px} .mu button:disabled{opacity:.4}
-  .mu .ctl{grid-area:ctl;display:flex;align-items:center;gap:6px} .mu #muPrev,.mu #muNext{color:var(--mfg)}
-  .mu button.pp{width:60px;height:60px;background:#fff;color:#000;margin:0 6px} .mu button.pp svg{width:26px;height:26px} .mu button.pp:active{transform:scale(.94)}
-  .mu button.tg{width:44px;height:44px;position:relative} .mu button.tg svg{width:22px;height:22px}
-  .mu button.tg[aria-pressed="true"]{color:var(--mon)} .mu button.tg[aria-pressed="true"]::after{content:"";position:absolute;bottom:4px;left:50%;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--mon)}
-  .mu .sk{grid-area:sk;display:grid;grid-template-columns:40px 1fr 40px;align-items:center;gap:10px;font:500 12px Inter,sans-serif;color:var(--msub);font-variant-numeric:tabular-nums}
-  #muCur{order:-1;text-align:right} #muDur{text-align:left}
-  .mu .sk input{--p:0%;-webkit-appearance:none;appearance:none;width:100%;height:28px;margin:0;background:transparent;cursor:pointer}
-  .mu .sk input::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(90deg,#fff var(--p),rgba(255,255,255,.3) var(--p))}
-  .mu .sk input::-moz-range-track{height:4px;border-radius:2px;background:linear-gradient(90deg,#fff var(--p),rgba(255,255,255,.3) var(--p))}
-  .mu .sk input::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:#fff;margin-top:-5px;border:0;box-shadow:0 2px 4px rgba(0,0,0,.4)}
-  .mu .sk input::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:#fff;border:0}
-  .mu .sk input:active::-webkit-slider-runnable-track{background:linear-gradient(90deg,var(--mon) var(--p),rgba(255,255,255,.3) var(--p))}
-  .mu .q{grid-area:q;border-top:1px solid rgba(255,255,255,.1);padding-top:10px} .mu .qh{margin:6px 0 4px 8px;font-size:15px;font-weight:700;color:var(--mfg)}
-  .mu .qs{max-height:min(42vh,360px);overflow:auto;overscroll-behavior:contain}
-  .mu ol{list-style:none;margin:0;padding:0}
-  .mu ol button{width:100%;height:auto;min-height:54px;border-radius:6px;display:grid;grid-template-columns:28px 1fr;place-items:center start;gap:12px;text-align:left;padding:6px 8px;color:var(--mfg);font:500 15px/1.3 Inter,sans-serif}
-  .mu ol button:active{background:rgba(255,255,255,.1);transform:none} .mu ol button small{display:block;color:var(--msub);font-size:13px;font-weight:400}
-  .mu ol button .n{justify-self:center;display:grid;place-items:center;color:var(--msub);font-size:14px;font-weight:500;font-variant-numeric:tabular-nums}
-  .mu ol button span{min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .mu ol li.now button{color:var(--mon);font-weight:600}
-  .mu .ft{grid-area:ft;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-  .mu select{flex:1 1 200px;min-width:0;max-width:340px;border:0;background:rgba(255,255,255,.1);color:var(--mfg);border-radius:8px;height:44px;padding:0 12px;font:600 14px Inter,sans-serif}
-  .mu select option{background:#282828;color:#fff}
-  .mu button.qb{width:auto;height:44px;padding:0 16px 0 12px;gap:8px;display:flex;align-items:center;border:1px solid rgba(255,255,255,.35);color:var(--mfg);flex:none} .mu button.qb svg{width:18px;height:18px}
-  .mu button.qb[aria-expanded="true"]{border-color:var(--mon);color:var(--mon)}
-  .mu label.dk{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--msub);flex:none;min-height:44px;cursor:pointer}
-  .mu label.dk input{position:absolute;opacity:0;width:1px;height:1px} .mu .sw{width:40px;height:24px;border-radius:999px;background:rgba(255,255,255,.25);position:relative;transition:background .15s;flex:none}
-  .mu .sw::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .15s}
-  .mu label.dk input:checked+.sw{background:var(--mon)} .mu label.dk input:checked+.sw::after{transform:translateX(16px)} .mu label.dk input:focus-visible+.sw{outline:2px solid #fff;outline-offset:2px}
-  .mu .vol{display:flex;align-items:center;gap:6px;flex:none;color:var(--msub);font-size:13px;font-weight:600} .mu .vol input{width:120px;accent-color:var(--mon)}
-  .mu .wake{display:inline-block;background:var(--mon);color:#000;font-weight:700;border-radius:999px;padding:10px 18px;text-decoration:none}
-  .mu .sv{grid-area:sv;color:rgba(255,255,255,.45);font-size:12px} .mu .sv:empty{display:none}
-  .mu .msg{grid-area:msg;color:#ff9a8a;font-size:13px;margin:0} .mu .msg:empty{display:none}
-  body.muon main{padding-bottom:270px}
-  @media(min-width:1000px){
-    .mu{left:auto;right:max(20px,calc((100vw - 1320px) / 2 + 20px));bottom:20px;width:360px;border-radius:12px}
-    .mu .in{grid-template-columns:1fr;grid-template-areas:"hd" "sk" "ctl" "q" "ft" "sv" "msg"} .mu .ctl{justify-content:space-between}
-    .mu select{max-width:none;flex:1 1 0} .mu label.dk{flex-basis:100%} body.muon main{padding-bottom:40px} }
+  /* 18 Dec 2026 (Tate): the Spotify remote (the Spotify app on this tablet, AMA's account), and AMA's own songs when they're uploaded */
+  /* 2 Jan 2027 (Tate: "make it look better like u did with the music page"): the same look as train-ama.com/music. A slim bar with the song's real
+     cover, so the children's names keep the room; tap it for the full screen player (.mu.full): big cover and buttons, the playlists as tiles, and
+     Up next in play order. The full screen goes away by itself 5 minutes before a class ends, or when a message comes in. */
+  @font-face{font-family:Archivo;src:url(/music/archivo.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%;font-display:swap}
+  .mu{--mh:150;--mc:hsl(var(--mh) 38% 26%);--mfg:#f0f1ee;--msub:#abaea9;--mon:#3ddc75;--ease:cubic-bezier(.22,1,.36,1);position:fixed;left:0;right:0;bottom:0;z-index:4;color:var(--mfg);color-scheme:dark;background:#121312;
+    font-family:Archivo,Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;box-shadow:0 -6px 24px rgba(0,0,0,.22);padding:12px 16px max(8px,env(safe-area-inset-bottom));-webkit-tap-highlight-color:transparent}
+  .mu,.mu *{touch-action:manipulation} .mu[hidden],.mu [hidden]{display:none!important}
+  .mu .in{max-width:1320px;margin:0 auto;display:grid;grid-template:"hd ctl xp" auto "sk sk sk" auto "wk wk wk" auto "msg msg msg" auto/minmax(0,1fr) auto auto;column-gap:12px;align-items:center}
+  .mu:not(.full) :is(.ft,.pls,.q,.ph,.qh){display:none}
+  .mu button{border:0;background:transparent;color:var(--mfg);padding:0;display:grid;place-items:center;font:inherit;cursor:pointer;transition:transform .15s var(--ease),background-color .15s var(--ease)}
+  .mu button:focus-visible,.mu .hd:focus-visible{outline:2px solid var(--mfg);outline-offset:2px} .mu button:disabled{opacity:.4} .mu svg{display:block;width:28px;height:28px}
+  .mu .hd{grid-area:hd;display:flex;align-items:center;gap:14px;min-width:0;cursor:pointer}
+  .mu .art,.mu .cv{flex:none;display:grid;place-items:center;overflow:hidden;background:var(--pc,var(--mc)) center/cover;color:rgba(255,255,255,.85)} .mu .art img,.mu .cv img{display:block;width:100%;height:100%;object-fit:cover}
+  .mu .art{width:72px;height:72px;border-radius:6px}
+  .mu .tr{flex:1 1 0;min-width:0} .mu .tr b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;font-size:18px;font-weight:600;line-height:1.2}
+  .mu .tr span{display:block;color:var(--msub);font-size:15px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mu .ctl{grid-area:ctl;display:flex;align-items:center;gap:4px} .mu .ctl button,.mu .xp{width:52px;height:56px;border-radius:50%} .mu .ctl button:active,.mu .xp:active{transform:scale(.94)}
+  .mu .ctl .pp{width:64px;height:64px;background:var(--mfg);color:#121312;margin:0 4px} .mu .ctl .pp svg{width:34px;height:34px} .mu .xp{grid-area:xp;color:var(--msub)}
+  .mu .ctl .tg{position:relative;color:var(--msub)} .mu .ctl .tg svg{width:26px;height:26px} .mu .tg[aria-pressed="true"]{color:var(--mon)} .mu .tg[aria-pressed="true"]::after{content:"";position:absolute;bottom:6px;left:50%;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:var(--mon)}
+  .mu .sk{grid-area:sk;display:grid;grid-template-columns:40px minmax(0,1fr) 40px;gap:10px;align-items:center;font-size:14px;color:var(--msub);font-variant-numeric:tabular-nums;margin-top:2px} #muCur{order:-1;text-align:right}
+  .mu .sk input{--p:0%;--tk:5px;--th:16px;-webkit-appearance:none;appearance:none;display:block;width:100%;height:32px;margin:0;background:transparent;cursor:pointer}
+  .mu .sk input::-webkit-slider-runnable-track{height:var(--tk);border-radius:4px;background:linear-gradient(90deg,var(--mon) var(--p),rgba(240,241,238,.22) var(--p))} .mu .sk input::-moz-range-track{height:var(--tk);border-radius:4px;background:linear-gradient(90deg,var(--mon) var(--p),rgba(240,241,238,.22) var(--p))}
+  .mu .sk input::-webkit-slider-thumb{-webkit-appearance:none;width:var(--th);height:var(--th);margin-top:calc((var(--tk) - var(--th)) / 2);border-radius:50%;background:var(--mfg);border:0} .mu .sk input::-moz-range-thumb{width:var(--th);height:var(--th);border-radius:50%;background:var(--mfg);border:0}
+  .mu .eq{display:flex;align-items:flex-end;gap:3px;height:16px} .mu .eq i{width:4px;height:16px;border-radius:1px;background:var(--mon);transform-origin:50% 100%;animation:mueq .9s ease-in-out infinite alternate} .mu .eq i:nth-child(2){animation-duration:.65s} .mu .eq i:nth-child(3){animation-duration:1.1s}
+  @keyframes mueq{from{transform:scaleY(.3)}to{transform:scaleY(1)}}
+  .mu .wake{grid-area:wk;justify-self:start;background:var(--mfg);color:#121312;font-weight:600;border-radius:999px;padding:12px 20px;text-decoration:none;margin-top:4px}
+  .mu .msg{grid-area:msg;color:#ff9a8a;font-size:15px;margin:0;padding:4px 0} .mu .msg:empty{display:none}
+  body.muon main{padding-bottom:190px} body.muon .dtoast{bottom:170px}
+  /* a phone: the song, play and next; a thin line for how far through. The rest is one tap away */
+  @media(max-width:699px){.mu:not(.full){padding:10px 12px max(10px,env(safe-area-inset-bottom))}.mu:not(.full) .art{width:52px;height:52px;border-radius:4px}.mu:not(.full) .tr b{font-size:16px;-webkit-line-clamp:1}.mu:not(.full) .tr span{font-size:14px}.mu:not(.full) :is(#muPrev,.tg,.xp){display:none}.mu:not(.full) .ctl .pp{width:52px;height:52px}
+    .mu:not(.full) .sk{position:absolute;left:0;right:0;top:0;display:block;margin:0;pointer-events:none}.mu:not(.full) .sk span{display:none}.mu:not(.full) .sk input{--tk:3px;--th:0px;height:3px} body.muon main{padding-bottom:110px} body.muon .dtoast{bottom:96px}}
+  /* a wide screen: a card in the corner under today's changeovers */
+  @media(min-width:1000px){.mu:not(.full){left:auto;right:max(20px,calc((100vw - 1320px) / 2 + 20px));bottom:20px;width:340px;border-radius:14px;padding:14px}.mu:not(.full) .in{grid-template:"hd xp" auto "sk sk" auto "ctl ctl" auto "wk wk" auto "msg msg" auto/minmax(0,1fr) auto;column-gap:4px}
+    .mu:not(.full) .ctl{justify-content:space-between}.mu:not(.full) .art{width:64px;height:64px}.mu:not(.full) .tr b{font-size:17px} body.muon main{padding-bottom:40px} body.muon .dtoast{bottom:24px}}
+  /* full screen */
+  body.mufull{overflow:hidden} .mu.full{top:0;z-index:10;overflow:auto;overscroll-behavior:contain;padding:max(12px,env(safe-area-inset-top)) 24px max(32px,env(safe-area-inset-bottom));background:linear-gradient(180deg,var(--mc),#121312 min(75vh,900px)) #121312;animation:mufull .25s var(--ease)} @keyframes mufull{from{opacity:0;transform:translateY(24px)}}
+  .full .in{max-width:720px;grid-template:"xp ph ." 64px "hd hd hd" auto "sk sk sk" auto "ctl ctl ctl" auto "wk wk wk" auto "msg msg msg" auto "ft ft ft" auto "pls pls pls" auto "q q q" auto/56px minmax(0,1fr) 56px;column-gap:0}
+  .full .xp{width:56px;color:var(--mfg)} .full .xp svg{transform:rotate(180deg)} .mu .ph{grid-area:ph;text-align:center;font-size:18px;font-weight:600;font-variant-numeric:tabular-nums;min-width:0}
+  .full .hd{flex-direction:column;align-items:stretch;gap:24px;cursor:default;margin-top:8px} .full .art{width:min(100%,34vh);height:auto;aspect-ratio:1;margin:0 auto;border-radius:12px;box-shadow:0 16px 48px rgba(0,0,0,.4)} .full .art svg{width:34%;height:auto}
+  .full .tr{flex:none} .full .tr b{font-size:clamp(28px,5.5vw,44px);line-height:1.08;font-weight:800;letter-spacing:-.02em;padding-bottom:2px} .full .tr span{font-size:clamp(18px,2.6vw,22px);color:rgba(240,241,238,.8);margin-top:6px}
+  .full .sk{grid-template-columns:minmax(0,1fr) auto;gap:0;font-size:16px;margin-top:14px;color:rgba(240,241,238,.8)} .full .sk input{grid-column:1/-1;--tk:8px;--th:24px;height:44px} .full #muCur{order:1;text-align:left} .full #muDur{order:2}
+  .full .ctl{justify-content:space-between;margin:10px auto 0;width:100%;max-width:560px} .full .ctl button{width:clamp(56px,11vw,80px);height:clamp(56px,11vw,80px)} .full .ctl svg,.full .ctl .tg svg{width:clamp(30px,5vw,40px);height:clamp(30px,5vw,40px)} .full .ctl .pp{width:clamp(76px,13vw,100px);height:clamp(76px,13vw,100px)} .full .ctl .pp svg{width:50px;height:50px}
+  .full .msg{text-align:center;font-size:17px;padding-top:12px}
+  .mu .ft{grid-area:ft;display:flex;align-items:center;flex-wrap:wrap;gap:4px 20px;margin-top:16px} .mu .sv{flex:1 1 220px;color:var(--msub);font-size:14px} .mu .sv:empty{display:none}
+  .mu select{flex:1 1 220px;min-width:0;border:0;background:rgba(240,241,238,.12);color:var(--mfg);border-radius:8px;height:52px;padding:0 14px;font:600 16px Archivo,sans-serif} .mu select option{background:#262826;color:#fff}
+  .mu label.dk{display:flex;align-items:center;gap:12px;font-size:17px;min-height:52px;cursor:pointer} .mu label.dk input{position:absolute;opacity:0;width:1px;height:1px} .mu .sw{width:48px;height:28px;border-radius:999px;background:rgba(240,241,238,.28);position:relative;transition:background-color .15s;flex:none}
+  .mu .sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .15s var(--ease)} .mu label.dk input:checked+.sw{background:var(--mon)} .mu label.dk input:checked+.sw::after{transform:translateX(20px)} .mu label.dk input:focus-visible+.sw{outline:2px solid #fff;outline-offset:2px}
+  .mu .vol{display:flex;align-items:center;gap:10px;font-size:17px} .mu .vol input{width:160px;accent-color:var(--mon)}
+  .mu .pls{grid-area:pls;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin-top:12px} .mu .pls:empty{display:none}
+  .mu .pls button{display:flex;align-items:center;gap:12px;min-width:0;height:72px;padding:8px;border-radius:8px;text-align:left;background:rgba(240,241,238,.08)} .mu .pls button:active{background:rgba(240,241,238,.2)} .mu .pls button[aria-pressed="true"]{background:rgba(240,241,238,.18)}
+  .mu .pls .cv{width:56px;height:56px;border-radius:4px} .mu .pls span:last-child{min-width:0} .mu .pls b,.mu .pls small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .mu .pls b{font-size:17px;font-weight:600} .mu .pls small{font-size:14px;color:var(--msub)} .mu .pls [aria-pressed="true"] b{color:var(--mon)}
+  .mu .q{grid-area:q} .mu .qh{margin:24px 0 8px;font-size:20px;font-weight:700} .mu ol{list-style:none;margin:0 -8px;padding:0}
+  .mu ol button{width:100%;min-height:68px;display:grid;grid-template-columns:52px minmax(0,1fr);gap:14px;place-items:center stretch;text-align:left;padding:6px 8px;border-radius:8px} .mu ol button:active{background:rgba(240,241,238,.12)} .mu ol .cv{width:52px;height:52px;border-radius:4px;--pc:#2c2f2c}
+  .mu ol b,.mu ol small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .mu ol b{font-size:18px;font-weight:500} .mu ol small{font-size:15px;color:var(--msub);margin-top:2px}
+  @media(max-width:699px){.mu.full{padding-left:18px;padding-right:18px}.mu .pls{grid-template-columns:repeat(2,minmax(0,1fr))}.mu .pls button{height:60px;gap:8px;padding:6px}.mu .pls .cv{width:44px;height:44px}.mu .pls b{font-size:15px}}
+  @media(min-width:1000px){.full .in{max-width:1240px;height:max(100%,660px);grid-template:"xp ph ph" 64px "hd . ft" auto "hd . pls" auto "hd . q" minmax(0,1fr) "sk . q" auto "ctl . q" auto "wk . q" auto "msg . q" auto/minmax(0,1fr) 56px minmax(0,1.15fr)}.full .xp{justify-self:start}.full .ph{justify-self:end}
+    .full .hd{align-self:center}.full .art{width:min(100%,42vh)}.full .ft{margin-top:0}.full .q{align-self:stretch;min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 8px}}
+  @media(prefers-reduced-motion:reduce){.mu,.mu *{animation:none!important;transition:none!important}.mu .eq i{transform:scaleY(.7)}}
 </style>
 </head>
 <body>
@@ -201,7 +201,7 @@
 <div class="isheet" id="isheet" hidden><div class="ibox"><div class="ihd"><img src="/icons/icon-192.png" alt=""><div><b id="ittl">Install Double class</b><span>Opens straight to this page, one tap away.</span></div></div><div id="isteps"></div><div class="irow"><button type="button" id="ino">Not now</button><button type="button" class="go" id="igo">Install</button></div></div></div>
 <div class="dmsg" id="dmsg" role="status" hidden><div><p id="dmT"></p><small id="dmB"></small></div><button type="button" id="dmOk">OK</button></div>
 <main id="main"></main>
-<div class="mu" id="mu" hidden><div class="in"><div class="hd"><div class="art" id="muArt"></div><div class="tr"><b id="muT">Music</b><span id="muA">Spotify on this tablet</span></div></div><div class="sk" id="muSk" hidden><input type="range" id="muSeek" min="0" max="1000" step="1" value="0" aria-label="Where in the song"><span id="muCur">0:00</span><span id="muDur">0:00</span></div><div class="ctl"><button type="button" class="tg" id="muShuf" hidden aria-pressed="true" aria-label="Shuffle" title="Play the songs in a random order"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3.5c2 0 3.2 1 4.3 2.6l2.4 4.8c1.1 1.6 2.3 2.6 4.3 2.6H21M3 17h3.5c1.4 0 2.4-.5 3.2-1.3M14.3 8.3c.8-.8 1.8-1.3 3.2-1.3H21M18 4l3 3-3 3M18 14l3 3-3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" id="muPrev" aria-label="Previous song"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14M19 5.5v13L9 12z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg></button><button type="button" class="pp" id="muPP" aria-label="Play"></button><button type="button" id="muNext" aria-label="Next song"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5v14M5 5.5v13L15 12z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg></button><button type="button" class="tg" id="muLoop" hidden aria-pressed="true" aria-label="Loop" title="Start the playlist again when it ends"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11V9a3 3 0 0 1 3-3h13M17 3l3 3-3 3M20 13v2a3 3 0 0 1-3 3H4M7 21l-3-3 3-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div><div class="q" id="muQ" hidden><div class="qs" id="muQl"></div></div><div class="ft"><select id="muPl" aria-label="Playlist"><option value="">Playlist…</option></select><button type="button" class="qb" id="muQb" hidden aria-expanded="false" aria-controls="muQ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h11M4 12h11M4 18h7M18 14v6M15 17h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Up next</span></button><label class="dk"><input type="checkbox" id="muDuck" role="switch"><span class="sw" aria-hidden="true"></span>Quieter at change-over</label><div class="vol" id="muVolW"><span>Vol</span><input type="range" id="muVol" min="0" max="100" step="5" aria-label="Volume"></div><a class="wake" id="muWake" hidden href="intent://open#Intent;scheme=spotify;package=com.spotify.music;S.browser_fallback_url=https%3A%2F%2Fopen.spotify.com%2F;end">Start Spotify</a></div><small class="sv" id="muSv"></small><p class="msg" id="muMsg"></p></div></div>
+<section class="mu" id="mu" aria-label="Music" hidden><div class="in"><button type="button" class="xp" id="muXp" aria-expanded="false" aria-label="Full screen player"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="ph" id="muPh"></div><div class="hd" id="muHd"><div class="art" id="muArt"></div><div class="tr"><b id="muT">Music</b><span id="muA">Spotify on this tablet</span></div></div><div class="sk" id="muSk" hidden><input type="range" id="muSeek" min="0" max="1000" step="1" value="0" aria-label="Where in the song"><span id="muCur">0:00</span><span id="muDur">0:00</span></div><div class="ctl"><button type="button" class="tg" id="muShuf" hidden aria-pressed="true" aria-label="Shuffle" title="Play the songs in a random order"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3.5c2 0 3.2 1 4.3 2.6l2.4 4.8c1.1 1.6 2.3 2.6 4.3 2.6H21M3 17h3.5c1.4 0 2.4-.5 3.2-1.3M14.3 8.3c.8-.8 1.8-1.3 3.2-1.3H21M18 4l3 3-3 3M18 14l3 3-3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" id="muPrev" aria-label="Previous song"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14M19 5.5v13L9 12z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg></button><button type="button" class="pp" id="muPP" aria-label="Play"></button><button type="button" id="muNext" aria-label="Next song"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5v14M5 5.5v13L15 12z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg></button><button type="button" class="tg" id="muLoop" hidden aria-pressed="true" aria-label="Loop" title="Start the playlist again when it ends"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11V9a3 3 0 0 1 3-3h13M17 3l3 3-3 3M20 13v2a3 3 0 0 1-3 3H4M7 21l-3-3 3-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div><div class="ft"><select id="muPl" aria-label="Playlist"><option value="">Playlist…</option></select><label class="dk"><input type="checkbox" id="muDuck" role="switch"><span class="sw" aria-hidden="true"></span>Quieter at change-over</label><div class="vol" id="muVolW"><span>Vol</span><input type="range" id="muVol" min="0" max="100" step="5" aria-label="Volume"></div><small class="sv" id="muSv"></small></div><div class="pls" id="muPls" role="group" aria-label="Playlists"></div><div class="q" id="muQ"></div><a class="wake" id="muWake" hidden href="intent://open#Intent;scheme=spotify;package=com.spotify.music;S.browser_fallback_url=https%3A%2F%2Fopen.spotify.com%2F;end">Start Spotify</a><p class="msg" id="muMsg" role="status"></p></div></section>
 <script>
 'use strict';
 (() => {
@@ -270,7 +270,7 @@
      the tablet's report every 15 seconds, on both tabs, and goes when OK is tapped, its time is up or it's taken off in AMA OS. */
   const DM = { m: null, ok: '' };
   function dmShow(m) { if (m && m.id === DM.ok) m = null; if (m && new Date(m.until) <= new Date()) m = null; const fresh = m && (!DM.m || DM.m.id !== m.id); DM.m = m; $('dmsg').hidden = !m; if (!m) return;
-    $('dmT').textContent = m.text; $('dmB').textContent = 'From ' + String(m.by || 'AMA').split(' ')[0] + ', ' + new Date(m.at).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }).replace(/\s/g, '').toLowerCase(); $('dmOk').hidden = !device; if (fresh) scrollTo(0, 0); }
+    $('dmT').textContent = m.text; $('dmB').textContent = 'From ' + String(m.by || 'AMA').split(' ')[0] + ', ' + new Date(m.at).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }).replace(/\s/g, '').toLowerCase(); $('dmOk').hidden = !device; if (fresh) { muFull(false); scrollTo(0, 0); } }
   $('dmOk').onclick = async () => { const m = DM.m; if (!m) return; DM.ok = m.id; dmShow(null); for (let i = 0; i < 3; i++) { try { await call({ act: 'dblmsgok', id: m.id, school }); return; } catch (e) { await new Promise((z) => setTimeout(z, 4000)); } } };
   setInterval(() => { if (DM.m) dmShow(DM.m); }, 5000);
   function mainView(fresh) {
@@ -285,7 +285,7 @@
   // ---------- 18 Dec 2026 (Tate): music. The Spotify app plays on this tablet; these buttons control it through AMA OS (Spotify Connect). ----------
   const MU = { t: 0, s: null, lists: false, busy: 0, hot: false, was: null, drag: false };
   const muDev = () => localStorage.getItem('amaDblSpDev') || '';
-  function muStop() { try { AU.pause(); } catch (e) {} clearInterval(MU.t); MU.t = 0; $('mu').hidden = true; document.body.classList.remove('muon'); }
+  function muStop() { muFull(false); try { AU.pause(); } catch (e) {} clearInterval(MU.t); MU.t = 0; $('mu').hidden = true; document.body.classList.remove('muon'); }
   function muStart() { clearInterval(MU.t); $('muDuck').checked = localStorage.getItem('amaDblDuck') !== '0';
     lmLoad().then((on) => { if (on) return; // AMA's own songs uploaded: play those here; otherwise the Spotify remote as before
       muPoll(); MU.t = setInterval(() => { if (document.visibilityState === 'visible' && !MU.busy) muPoll(); }, 5000);
@@ -315,10 +315,10 @@
     LM.L = r.lists; LM.at = Date.now(); if (r.fk) LV.fk = r.fk; LM.on = true; MU.local = true;
     LM.li = Math.max(0, LM.L.findIndex((l) => l.id === keep));
     if (first) { LM.ti = Math.min(+(localStorage.getItem('amaDblMuI') || 0) || 0, LM.L[LM.li].tracks.length - 1); AU.volume = 1; }
-    $('mu').hidden = false; document.body.classList.add('muon'); $('muWake').hidden = true; $('muVolW').hidden = true; // own songs: the tablet's own volume buttons set the loudness
+    $('mu').hidden = false; document.body.classList.add('muon'); $('muWake').hidden = true; $('muVolW').hidden = $('muPl').hidden = true; // own songs: the tablet's own volume buttons set the loudness
     $('muPl').innerHTML = LM.L.map((l, i) => '<option value="' + i + '"' + (i === LM.li ? ' selected' : '') + '>' + esc(l.name) + ' (' + l.tracks.length + ')</option>').join('');
     $('muShuf').hidden = $('muLoop').hidden = false; lmTg();
-    if (first || LM.ord.length !== LM.L[LM.li].tracks.length) lmOrd(); if (first) { const w = +(localStorage.getItem('amaDblMuWant') || 0); if (w && Date.now() - w < 900000) { LM.want = true; lmStop('page reloaded, starting again'); lmSet(true); } else lmSet(false); } lmDraw(); return true;
+    cvLoad(); if (first || LM.ord.length !== LM.L[LM.li].tracks.length) lmOrd(); if (first) { const w = +(localStorage.getItem('amaDblMuWant') || 0); if (w && Date.now() - w < 900000) { LM.want = true; lmStop('page reloaded, starting again'); lmSet(true); } else lmSet(false); } lmDraw(); return true;
   }
   const lmT = () => (LM.L[LM.li] || { tracks: [] }).tracks[LM.ti];
   /* 19 Dec 2026 (Tate: "it takes forever for the music to load"): each song is saved on the tablet the first time (one at a time, in the
@@ -346,7 +346,7 @@
         catch (e) { if (/QuotaExceeded/.test(String(e && e.name))) break; LC.have.add(t.id); setTimeout(() => LC.have.delete(t.id), 600000); await new Promise((ok) => setTimeout(ok, 5000)); } }
     } catch (e) {} finally { LC.run = 0; lcDraw(); } }
   function lcDraw() { const l = LM.L[LM.li]; if (!l || !('caches' in window)) { $('muSv').textContent = ''; return; } const n = l.tracks.length, h = l.tracks.filter((x) => LC.have.has(x.id)).length;
-    $('muSv').textContent = (LV.at ? '· tablet volume ' + LV.lvl + '%' + (lvQuiet() ? ' (too low to count as music on)' : '') + ', checked ' + lvAgo(LV.at) + ' ' : '') + (LV.err && LV.tried ? '· ' + LV.err + ' (' + lvAgo(LV.tried) + ') ' : !LV.at && !LV.tried ? (LV.fk ? '· volume not checked yet ' : '· no FreeKiosk key set in AMA OS ') : '') + (h >= n ? '· all ' + n + ' songs saved on this tablet' : '· saving songs on this tablet: ' + h + ' of ' + n); }
+    $('muSv').textContent = ((LV.at ? '· tablet volume ' + LV.lvl + '%' + (lvQuiet() ? ' (too low to count as music on)' : '') + ', checked ' + lvAgo(LV.at) + ' ' : '') + (LV.err && LV.tried ? '· ' + LV.err + ' (' + lvAgo(LV.tried) + ') ' : !LV.at && !LV.tried ? (LV.fk ? '· volume not checked yet ' : '· no FreeKiosk key set in AMA OS ') : '') + (h >= n ? '· all ' + n + ' songs saved on this tablet' : '· saving songs on this tablet: ' + h + ' of ' + n)).replace(/^· (.)/, (m, c) => c.toUpperCase()); }
   /* 19 Dec 2026 (Tate: "add a scrubber"): drag to move through the song. */
   const SKD = { drag: false }, mmss = (v) => { v = Math.max(0, Math.floor(v || 0)); return Math.floor(v / 60) + ':' + String(v % 60).padStart(2, '0'); };
   function skDraw() { $('muSk').hidden = !LM.on; const d = isFinite(AU.duration) ? AU.duration : 0; $('muDur').textContent = d ? mmss(d) : '0:00';
@@ -364,22 +364,48 @@
   // each song's own colour, from its title: the cover and the tint at the top of the player
   function muHue(k) { let h = 150; for (const c of k || '') h = (h * 31 + c.charCodeAt(0)) % 360; $('mu').style.setProperty('--mh', String(h)); }
   function muPPDraw(playing) { $('muPP').innerHTML = playing ? MUI.pause : MUI.play; $('muPP').setAttribute('aria-label', playing ? 'Pause' : 'Play'); }
-  function lmDraw() { const t = lmT(), n = (LM.L[LM.li] || { tracks: [] }).tracks.length;
-    $('muT').textContent = t ? t.title : 'No songs'; $('muA').textContent = t ? t.artist || (LM.L[LM.li] || {}).name || '' : '';
-    $('muArt').style.backgroundImage = ''; $('muArt').innerHTML = AU.paused ? MUI.note : MUI.eq; muPPDraw(!AU.paused); muHue(t ? t.title + (t.artist || '') : '');
-    $('muQb').hidden = !n; lqDraw();
+  /* 2 Jan 2027: covers, as on the music page: found by AMA OS (one per song name) and kept on the tablet in the same store, so they show with no internet */
+  const CV = new Map(), CVC = new Map(), cvKey = (x) => String(x.id || '').split('/').pop().replace(/\.[a-z0-9]+$/, ''); let cvBusy = false;
+  function cvAvg(im) { try { const c = document.createElement('canvas'); c.width = c.height = 8; const g = c.getContext('2d'); g.drawImage(im, 0, 0, 8, 8); const d = g.getImageData(0, 0, 8, 8).data, s = [0, 0, 0]; for (let i = 0; i < 256; i += 4) for (let k = 0; k < 3; k++) s[k] += d[i + k] / 64;
+    const f = Math.min(1.6, 105 / Math.max(...s, 1)); return 'rgb(' + s.map((x) => Math.round(x * f)).join(',') + ')'; } catch (e) { return ''; } } // dark enough for white words
+  async function cvLoad() { if (cvBusy || !('caches' in window)) return; cvBusy = true;
+    try { const c = await caches.open('ama-music-covers'), cur = LM.L[LM.li], todo = [...new Map([cur, ...LM.L.filter((l) => l !== cur)].flatMap((l) => l.tracks).filter((x) => x.cov && !CV.has(cvKey(x))).map((x) => [cvKey(x), x.cov]))]; let i = 0;
+      await Promise.all([0, 1, 2].map(async () => { while (i < todo.length) { const [k, u] = todo[i++]; try { let r = await c.match('/__muscov/' + k);
+        if (!r) { const n = await fetch(u); if (!n.ok) continue; const b = await n.blob(); if (b.size < 500) continue; r = new Response(b, { headers: { 'content-type': 'image/jpeg' } }); await c.put('/__muscov/' + k, r.clone()); }
+        CV.set(k, URL.createObjectURL(new Blob([await r.arrayBuffer()], { type: 'image/jpeg' })));
+        document.querySelectorAll('#mu [data-c="' + k + '"]').forEach((e) => { e.innerHTML = '<img src="' + CV.get(k) + '" alt="">'; }); const t = lmT(); if (t && cvKey(t) === k) artDraw(); } catch (e) {} } })); } catch (e) {} finally { cvBusy = false; plsDraw(); } }
+  const cvIn = (x) => { const u = x && CV.get(cvKey(x)); return '<span class="cv"' + (x ? ' data-c="' + esc(cvKey(x)) + '"' : '') + '>' + (u ? '<img src="' + u + '" alt="">' : MUI.note) + '</span>'; };
+  function artDraw() { const t = lmT(), k = t ? cvKey(t) : '', u = CV.get(k), a = $('muArt'), tint = (c) => { if (c) $('mu').style.setProperty('--mc', c); else $('mu').style.removeProperty('--mc'); }; a.style.backgroundImage = '';
+    if (!u) { tint(''); a.innerHTML = AU.paused ? MUI.note : MUI.eq; return; } tint(CVC.get(k) || ''); if (a.firstChild && a.firstChild.src === u) return;
+    const im = new Image(); im.alt = ''; im.onload = () => { CVC.set(k, cvAvg(im)); const n = lmT(); if (n && cvKey(n) === k) tint(CVC.get(k)); }; im.src = u; a.replaceChildren(im); }
+  // "Don't Look Down (feat. Usher)", "One More Time - Radio Edit": the name big, the rest small
+  const muName = (t) => { const m = /^(.+?)\s*(?:[([]((?:feat\.?|ft\.?|with|radio|extended|original|club|remaster|[^()[\]]*(?:edit|mix|remix|version|remaster(?:ed)?))[^()[\]]*)[)\]]|\s[-–]\s([^()[\]]*(?:edit|mix|remix|version|remaster(?:ed)?)))$/i.exec(t.title.trim()), x = m ? (m[2] || m[3]).trim() : ''; return { m: m ? m[1] : t.title, x }; };
+  const muSub = (t) => { const x = muName(t).x, a = t.artist || '', who = x.replace(/^(?:feat\.?|ft\.?|with)\s+/i, ''); return [a, x && !(who !== x && a.toLowerCase().includes(who.toLowerCase())) ? x : ''].filter(Boolean).join(', '); };
+  function lmDraw() { const t = lmT(), l = LM.L[LM.li] || { tracks: [] };
+    $('muT').textContent = t ? muName(t).m : 'No songs'; $('muA').textContent = t ? muSub(t) || l.name || '' : '';
+    muPPDraw(!AU.paused); muHue(t ? t.title + (t.artist || '') : ''); artDraw(); plsDraw(); lqDraw();
     if (!MU.drag) $('muVol').value = Math.round(AU.volume * 100 / 5) * 5; }
+  // the full screen player
+  const muIsFull = () => $('mu').classList.contains('full');
+  function muFull(on) { if (on === muIsFull()) return; $('mu').classList.toggle('full', on); document.body.classList.toggle('mufull', on); $('muXp').setAttribute('aria-expanded', String(on)); $('muXp').setAttribute('aria-label', on ? 'Close full screen player' : 'Full screen player');
+    if (on) { $('mu').scrollTop = 0; phDraw(); if (LM.on) { plsDraw(); lqDraw(); } } }
+  /* 2 Jan 2027 (Tate: "5 min before end of class it goes down"): every Little Dragons class today, first, second or on its own, on either tab. Once per
+     class, as its last 5 minutes begin, so someone can open it again after that. */
+  function muDown() { if (!D || !D.pairs) return; const now = nowF() % 1440, ends = [...new Set([...D.pairs.flatMap((p) => [p.first, p.next]), ...(D.singles || [])].map((c) => c.end).filter(Boolean))].filter((e) => now >= mm(e) - 5 && now < mm(e));
+    if (ends.some((e) => !(MU.ends || []).includes(e))) muFull(false); MU.ends = ends; }
+  function phDraw() { if (!muIsFull()) return; let w = school; if (TK.p && D) { const f = phaseOf(TK.p, nowF()); w = f.big === 'Now' ? f.head : f.tag + ', ' + f.big + ' ' + f.lab; } if ($('muPh').textContent !== w) $('muPh').textContent = w; }
+  $('muXp').onclick = () => muFull(!muIsFull()); $('muHd').onclick = () => muFull(true); document.addEventListener('keydown', (e) => { if (e.key === 'Escape') muFull(false); });
+  function plsDraw() { if (!muIsFull()) return; const h = !LM.on || LM.L.length < 2 ? '' : LM.L.map((l, i) => '<button type="button" data-li="' + i + '" aria-pressed="' + (i === LM.li) + '">' + cvIn(l.tracks.find((x) => CV.has(cvKey(x)))) + '<span><b>' + esc(l.name) + '</b><small>' + l.tracks.length + (l.tracks.length === 1 ? ' song' : ' songs') + '</small></span></button>').join('');
+    if (plsDraw.h !== h || !$('muPls').firstChild) { plsDraw.h = h; $('muPls').innerHTML = h; } }
+  $('muPls').onclick = (e) => { const b = e.target.closest('[data-li]'); if (!b || +b.dataset.li === LM.li) return; $('muPl').value = b.dataset.li; $('muPl').dispatchEvent(new Event('change')); cvLoad(); };
   /* 20 Dec 2026 (Tate: "feel like you could make the music player better"): Up next, the playlist in the order it will play from the song on
      now (shuffled order when Shuffle is on), and tap a song to play it straight away. */
-  function lqDraw() { if ($('muQ').hidden) return; const l = LM.L[LM.li] || { tracks: [] }, n = l.tracks.length; if (LM.ord.length !== n) lmOrd();
-    const row = (pi, j) => { const x = l.tracks[LM.ord[pi]]; return x ? '<li' + (j ? '' : ' class="now"') + '><button type="button" data-pi="' + pi + '"' + (j ? '' : ' aria-current="true"') + '><b class="n">' + (j ? j : AU.paused ? MUI.note : MUI.eq) + '</b><span>' + esc(x.title) + (x.artist ? '<small>' + esc(x.artist) + '</small>' : '') + '</span></button></li>' : ''; };
-    let h = '<p class="qh">Now playing</p><ol>' + row(LM.pi, 0) + '</ol>', nx = '';
-    for (let j = 1; j < n; j++) { const pi = (LM.pi + j) % n; if (pi === 0 && !lmLoop()) break; nx += row(pi, j); }
-    h += nx ? '<p class="qh">Next up from ' + esc(l.name) + (lmShuf() ? ', shuffled' : '') + '</p><ol>' + nx + '</ol>' : '<p class="qh">Last song of the playlist</p>';
-    $('muQl').innerHTML = h; }
+  function lqDraw() { if (!muIsFull()) return; if (!LM.on) { $('muQ').innerHTML = ''; return; } const l = LM.L[LM.li] || { tracks: [] }, n = l.tracks.length; if (LM.ord.length !== n) lmOrd();
+    const row = (pi) => { const x = l.tracks[LM.ord[pi]]; return x ? '<li><button type="button" data-pi="' + pi + '">' + cvIn(x) + '<span><b>' + esc(muName(x).m) + '</b><small>' + esc(muSub(x) || l.name) + '</small></span></button></li>' : ''; };
+    let nx = ''; for (let j = 1; j < n; j++) { const pi = (LM.pi + j) % n; if (pi === 0 && !lmLoop()) break; nx += row(pi); }
+    $('muQ').innerHTML = '<h3 class="qh">Up next' + (lmShuf() && nx ? ', shuffled' : '') + '</h3>' + (nx ? '<ol>' + nx + '</ol>' : '<p class="sv">This is the last song of the playlist.</p>'); }
   muPPDraw(false); $('muArt').innerHTML = MUI.note;
-  $('muQb').onclick = () => { const open = $('muQ').hidden; $('muQ').hidden = !open; $('muQb').setAttribute('aria-expanded', String(open)); if (open) { lqDraw(); $('muQl').scrollTop = 0; } };
-  $('muQl').onclick = (e) => { const b = e.target.closest('button[data-pi]'); if (!b) return; const pi = +b.dataset.pi; $('muMsg').textContent = '';
+  $('muQ').onclick = (e) => { const b = e.target.closest('button[data-pi]'); if (!b) return; const pi = +b.dataset.pi; $('muMsg').textContent = '';
     if (pi === LM.pi) { if (AU.paused) $('muPP').click(); return; } LM.pi = pi; LM.ti = LM.ord[pi]; lmSet(true); };
   function lmMove(d, auto) { const n = (LM.L[LM.li] || { tracks: [] }).tracks.length; if (!n) return; if (LM.ord.length !== n) lmOrd();
     let pi = LM.pi + d, go = auto || !AU.paused;
@@ -458,7 +484,7 @@
       if (r.ok) { LV.next = 0; await lvRead(); return; } } catch (e) {} } }
   /* 19 Dec 2026 (Tate: "free kiosk still isn't showing up"): the tablet kept the old page. Every 10 minutes the page checks for a newer version of
      itself and reloads: at once if no music is playing, otherwise when the song ends. AMA OS can also send Reload (Check-in tablets > Tablets). */
-  const DBL_VER = '20270102a';
+  const DBL_VER = '20270102b';
   function dbReload(now) { if (now || !LM.on || AU.paused) { location.reload(); return; } DBV.wait = true; }
   const DBV = { wait: false };
   AU.addEventListener('ended', () => { if (DBV.wait) location.reload(); });
@@ -556,7 +582,7 @@
   }
   function tick() { // every second: the ring, the countdown and the now line, without redrawing the lists
     const h = $('hclock'); if (h) h.textContent = new Date().toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }).replace(/\s/g, '').toLowerCase();
-    if (!$('hero') || !D || !TK.p) return; const f = phaseOf(TK.p, nowF());
+    muDown(); phDraw(); if (!$('hero') || !D || !TK.p) return; const f = phaseOf(TK.p, nowF());
     if (f.ph !== TK.ph) { TK.ph = f.ph; draw(); return; }
     $('rbig').textContent = f.big; $('rlab').textContent = f.lab; $('rhead').textContent = f.head;
     $('rfg').setAttribute('stroke-dashoffset', (CIRC * (1 - f.seg)).toFixed(1)); $('rnow').style.left = 'calc(' + (f.at * 100).toFixed(2) + '% - 1px)';

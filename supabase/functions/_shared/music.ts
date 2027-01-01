@@ -179,10 +179,10 @@ export async function musPlay(page: "double" | "music" = "double") {
   const L = everyone.filter((l) => music ? on(l.id).length : P.get(l.id)?.dbl !== false)
     .map((l) => ({ ...l, tracks: l.tracks.filter((t) => t.here && (!music || on(l.id).some((off) => !off.includes(t.key)))) })).filter((l) => l.tracks.length);
   if (!L.length) return { ok: true, page, lists: [] };
-  const covs = music ? await covSet().catch(() => new Set<string>()) : new Set<string>(), covOf = (k: string) => "c/" + covKey(k) + ".jpg", songs = L.flatMap((l) => l.tracks);
+  const covs = await covSet().catch(() => new Set<string>()), covOf = (k: string) => "c/" + covKey(k) + ".jpg", songs = L.flatMap((l) => l.tracks);
   const all = [...L.flatMap((l) => l.tracks.map((t) => "p/" + l.id + "/" + t.key)), ...new Set(songs.filter((t) => covs.has(covKey(t.key))).map((t) => covOf(t.key)))];
   const r = await fetch(SB + "/storage/v1/object/sign/" + BUCKET, { method: "POST", headers: H, body: JSON.stringify({ expiresIn: 43200, paths: all }) });
   const j = r.ok ? await r.json() as Row[] : [], url = new Map(j.map((x) => [s(x.path), x.signedURL ? SB + "/storage/v1" + s(x.signedURL) : ""]));
   if (music && !r.ok) return { ok: false, lists: [], error: "The music store didn't answer. Try again." };
-  return { ok: true, page, lists: L.map((l) => ({ id: l.id, name: l.name, ...(music ? { schools: P.get(l.id)?.schools ?? {} } : {}), tracks: l.tracks.map((t) => ({ id: l.id + "/" + t.key, size: t.size ?? 0, title: t.title, artist: t.artist, url: url.get("p/" + l.id + "/" + t.key) ?? "", ...(music && url.get(covOf(t.key)) ? { cov: url.get(covOf(t.key)) } : {}) })).filter((t) => t.url) })) };
+  return { ok: true, page, lists: L.map((l) => ({ id: l.id, name: l.name, ...(music ? { schools: P.get(l.id)?.schools ?? {} } : {}), tracks: l.tracks.map((t) => ({ id: l.id + "/" + t.key, size: t.size ?? 0, title: t.title, artist: t.artist, url: url.get("p/" + l.id + "/" + t.key) ?? "", ...(url.get(covOf(t.key)) ? { cov: url.get(covOf(t.key)) } : {}) })).filter((t) => t.url) })) };
 }
