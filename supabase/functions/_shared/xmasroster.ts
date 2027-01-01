@@ -279,7 +279,7 @@ async function depShift(rid: number) { const r = await dep("resource/Roster/" + 
 
 // 2 Jan 2027 (Tate: "fix it so Matside works like Deputy"): Matside's own Deputy import (rs-deputy, every 5 minutes, and sooner after a change
 // logged on Shift changes) already brings across moves, new times, replacements, added and removed shifts, so nobody has to repeat a change there.
-// Its one gap: a shift removed after it has started stays in Matside.
+// A removed shift that already started goes too: up to a week old on the next import, up to two weeks old overnight (rs-deputy, 2 Jan 2027).
 const FOLLOWS = " Matside follows by itself within about 5 minutes.";
 /** Replace, add, publish, copy across. Deputy first (published), then Matside. */
 export async function xrAct(by: string, b: Row) {
@@ -305,10 +305,10 @@ export async function xrAct(by: string, b: Row) {
     return { ok: true, msg: (m.names[s(before.Employee)] || "The shift") + " moved to " + u.school + " (" + u.name + "), published in Deputy." + FOLLOWS };
   }
   if (op === "remove") { // 18 Dec 2026 (Mark: "how do i remove a shift?"): removed in Deputy (the person gets Deputy's notice); Matside follows
-    const rid = n(b.rid), r = await depShift(rid), who = m.names[s(r.Employee)] || "Open shift";
+    const rid = n(b.rid), r = await depShift(rid), who = m.names[s(r.Employee)] || "Open shift", ago = (Date.now() / 1000 - n(r.StartTime)) / 86400;
     if (!s(b.reason).trim()) return { ok: false, error: "Add a reason for removing the shift." };
     const x = await shiftDelete({ name: by }, { id: rid, reason: note(s(b.reason).trim()) }, q);
-    return x.ok ? { ok: true, msg: who + "'s shift is removed in Deputy." + (n(r.StartTime) * 1000 > Date.now() ? FOLLOWS : " It had already started, so Matside keeps it: remove it there too.") } : x;
+    return x.ok ? { ok: true, msg: who + "'s shift is removed in Deputy." + (ago < 6.9 ? FOLLOWS : ago < 13.5 ? " Matside follows by itself overnight." : " It's over two weeks old, so remove it in Matside too.") } : x;
   }
   if (op === "offercancel") { const R = await import("./replace.ts"); return await R.replCancel({ name: by }, { id: n(b.id) }); }
   if (op === "offer" || op === "offernew") { // 18 Dec 2026 (Mark): offer a shift in Deputy to the people picked (Replacements' offer: first to accept gets it)
