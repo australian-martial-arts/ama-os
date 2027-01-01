@@ -293,3 +293,10 @@ A member family can ask when their child can come to class next. Kate uses "My t
 Kate said "Hi, Luna" to Luna's dad (the GHL contact was under the child's name).
 - **Greeting:** both welcome messages say "Hi {{contact.ama_greet}}". AMA OS fills the GHL field **AMA greet** (`callerinfo.ts`) with the EFC contact on that mobile (the account holder, EFC live "Parent"), else the parent on a trial booking, or the staff member's name. A number AMA doesn't know gets "Hi, thanks for calling...".
 - Tried and taken back the same morning (Tate: "no" / "keep it"): Kate reading the last class date from Cancellations, and Missed Call only re-ringing the desk for urgent calls. Both are as before.
+
+## Marrickville desk phones (Yealink T54W, 2 Jan 2027, Tate)
+- 192.168.15.60 = extension 301 (Front Desk), 192.168.15.61 = 302 (Round Table). Both on Wi-Fi, SIP on `australianmartialarts.sip.ashburn.twilio.com`. Sydenham is `syd`.
+- Line keys: 1 Line (GHL), 2 Transfer to the other desk (302 / 301), 3 Redial, 4 **Sydenham** (Transfer to `syd`). DSS key transfers are blind (Features > Transfer).
+- Clock: Time zone +10 with DST location "Australia (Sydney, Melbourne, Canberra)" (it was None, so the phones were an hour behind in summer), 12-hour time.
+- Directory > Remote Phone Book 1 "AMA contacts": amaos-sync `/pb/<PHONEBOOK_KEY>/yealink.xml` (the same list as the Sydenham phonebook, Yealink format), refreshed every 6 hours, with incoming and outgoing call lookup on.
+- Both phones still have the default password for the "user" login: change it on the phone's Security page.
