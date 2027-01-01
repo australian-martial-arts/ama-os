@@ -17,7 +17,7 @@ const save = (key: string, d: unknown) => sql`insert into ama_os.cache (key, dat
 export const CALS: Record<string, string> = { Auburn: "AMA Auburn - Trials", Concord: "AMA Concord - Trials", Marrickville: "AMA Marrickville - Trials", Sydenham: "AMA Sydenham - Trials", Sylvania: "AMA Sylvania - Trials" };
 const PROMOS: Record<string, string> = { promo_1: "member gets free uniform on joining" }; // hub CONFIG.promos
 export type Want = { id: string; title: string; desc: string; start: string; end: string };
-export type Have = { id: string; title: string; desc: string; start: string; end: string };
+export type Have = { id: string; title: string; desc: string; start: string; end: string; made?: string };
 /** The hub's words for one booking (title and description), or the same with no contact found. */
 export function calWords(id: string, cls: string, c: { name: string; phone: string; email: string; tags: string[] } | null) {
   const promo = (c?.tags ?? []).filter((t) => PROMOS[t]).map((t) => "Promo: " + PROMOS[t] + ".").join("\n");
@@ -51,7 +51,7 @@ async function calPlan() {
       const st = new Date(s(e.startTime)), en = e.endTime ? new Date(s(e.endTime)) : new Date(st.getTime() + 36e5); return [{ id, ...calWords(id, s(e.cls) || "Trial", cid ? who.get(cid)! : null), start: st.toISOString(), end: en.toISOString() }]; });
     const have: Have[] = []; let page = "";
     do { const j = await gapi("https://www.googleapis.com/calendar/v3/calendars/" + enc(cal) + "/events?singleEvents=true&maxResults=2500&timeMin=" + enc(new Date(now).toISOString()) + "&timeMax=" + enc(new Date(to).toISOString()) + (page ? "&pageToken=" + enc(page) : ""));
-      for (const x of (j.items ?? []) as Row[]) { const st = (x.start ?? {}) as Row, en = (x.end ?? {}) as Row; have.push({ id: s(x.id), title: s(x.summary), desc: s(x.description), start: s(st.dateTime ?? st.date), end: s(en.dateTime ?? en.date) }); }
+      for (const x of (j.items ?? []) as Row[]) { const st = (x.start ?? {}) as Row, en = (x.end ?? {}) as Row; have.push({ id: s(x.id), title: s(x.summary), desc: s(x.description), start: s(st.dateTime ?? st.date), end: s(en.dateTime ?? en.date), made: s(x.created) }); }
       page = s(j.nextPageToken); } while (page);
     const ours = have.filter((h) => /\[ghl:/.test(h.desc) && ![...skip].some((id) => h.desc.includes("[ghl:" + id + "]")));
     out[loc] = { cal, have: ours.length, d: calDiff(want, ours, now) };
@@ -61,7 +61,12 @@ async function calPlan() {
 /** What the sync would change now: counts only, nothing is written. */
 export async function calPreview() {
   const { out, missing } = await calPlan();
-  return { ok: true, missing, schools: Object.fromEntries(Object.entries(out).map(([l, x]) => [l, { have: x.have, same: x.d.same, add: x.d.add.length, change: x.d.change.length, remove: x.d.remove.length }])) };
+  // 2 Jan 2027: why each one would be taken off, so a clear-out can be judged before the switch (reads GHL only)
+  const why: Row[] = [], G = await import("./ghl.ts"), promo = new Set(await G.promoCids()), list = Object.entries(out).flatMap(([l, x]) => { const ids = new Map<string, number>(); return x.d.remove.map((h) => { const id = /\[ghl:([^\]]+)\]/.exec(h.desc)?.[1] ?? ""; ids.set(id, (ids.get(id) ?? 0) + 1); return { l, h, id }; }); }).slice(0, 80);
+  for (let i = 0; i < list.length; i += 5) await Promise.all(list.slice(i, i + 5).map(async ({ l, h, id }) => {
+    const r = await G.ghl("/calendars/events/appointments/" + id).then((d) => (d.appointment ?? d.event ?? d) as Row).catch((e) => ({ err: s((e as Error).message).slice(0, 60) }) as Row);
+    why.push({ l, title: h.title, start: h.start, made: h.made, id, status: r.err ?? s(r.appointmentStatus ?? r.appoinmentStatus), now: s(r.startTime), cal: s(r.calendarId), promo: promo.has(s(r.contactId)) }); }));
+  return { ok: true, missing, why, schools: Object.fromEntries(Object.entries(out).map(([l, x]) => [l, { have: x.have, same: x.d.same, add: x.d.add.length, change: x.d.change.length, remove: x.d.remove.length }])) };
 }
 export async function calTick() {
   if (!(await canSend("calendar_sync"))) return { ok: true, off: true };
