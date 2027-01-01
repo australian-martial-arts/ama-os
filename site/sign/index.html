@@ -107,7 +107,7 @@ canvas{display:block;width:100%;height:180px;border-radius:12px}
     certWire(d);
     const cv = document.getElementById('cv'), ctx = cv.getContext('2d'); let drawn = 0, down = false, last = null;
     const size = () => { const r = cv.getBoundingClientRect(), k = window.devicePixelRatio || 1; cv.width = r.width * k; cv.height = r.height * k; ctx.setTransform(k, 0, 0, k, 0, 0); ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#111'; drawn = 0; };
-    size(); window.addEventListener('resize', size);
+    size(); let wide = window.innerWidth; window.addEventListener('resize', () => { if (window.innerWidth === wide || !cv.isConnected) return; wide = window.innerWidth; size(); }); // 2 Jan 2027: a phone's address bar sliding away is a resize too, and was wiping the signature
     const pt = (e) => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
     cv.addEventListener('pointerdown', (e) => { down = true; last = pt(e); cv.setPointerCapture(e.pointerId); });
     cv.addEventListener('pointermove', (e) => { if (!down) return; const p = pt(e); ctx.beginPath(); ctx.moveTo(last.x, last.y); ctx.lineTo(p.x, p.y); ctx.stroke(); drawn += Math.abs(p.x - last.x) + Math.abs(p.y - last.y); last = p; });
