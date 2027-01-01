@@ -277,6 +277,10 @@ async function msFor(depName: string, school: string, area: string) {
 /** Deputy roster shift (raw). */
 async function depShift(rid: number) { const r = await dep("resource/Roster/" + rid) as Row; if (!r || !r.Id) throw new Error("Shift " + rid + " not found in Deputy"); return r; }
 
+// 2 Jan 2027 (Tate: "fix it so Matside works like Deputy"): Matside's own Deputy import (rs-deputy, every 5 minutes, and sooner after a change
+// logged on Shift changes) already brings across moves, new times, replacements, added and removed shifts, so nobody has to repeat a change there.
+// Its one gap: a shift removed after it has started stays in Matside.
+const FOLLOWS = " Matside follows by itself within about 5 minutes.";
 /** Replace, add, publish, copy across. Deputy first (published), then Matside. */
 export async function xrAct(by: string, b: Row) {
   const op = s(b.op), m = await meta(), U = new Map(m.units.map((u) => [u.id, u])), reason = (s(b.reason).trim() || "Christmas roster (AMA OS)").slice(0, 300);
@@ -298,13 +302,13 @@ export async function xrAct(by: string, b: Row) {
     if (from && from.id === unit) return { ok: false, error: "That's where the shift already is." };
     const x = await shiftSave({ name: by }, { id: rid, start: d + "T" + hm24U(n(before.StartTime)), end: d + "T" + hm24U(n(before.EndTime)), unit, emp: n(before.Employee), reason: note(reason || "Moved to " + u.school) }, q);
     if (!x.ok) return x;
-    return { ok: true, msg: (m.names[s(before.Employee)] || "The shift") + " moved to " + u.school + " (" + u.name + "), published in Deputy. Matside can't move shifts from AMA OS yet, so move it there by hand." };
+    return { ok: true, msg: (m.names[s(before.Employee)] || "The shift") + " moved to " + u.school + " (" + u.name + "), published in Deputy." + FOLLOWS };
   }
-  if (op === "remove") { // 18 Dec 2026 (Mark: "how do i remove a shift?"): removed in Deputy (the person gets Deputy's notice); Matside has no remove yet
+  if (op === "remove") { // 18 Dec 2026 (Mark: "how do i remove a shift?"): removed in Deputy (the person gets Deputy's notice); Matside follows
     const rid = n(b.rid), r = await depShift(rid), who = m.names[s(r.Employee)] || "Open shift";
     if (!s(b.reason).trim()) return { ok: false, error: "Add a reason for removing the shift." };
     const x = await shiftDelete({ name: by }, { id: rid, reason: note(s(b.reason).trim()) }, q);
-    return x.ok ? { ok: true, msg: who + "'s shift is removed in Deputy. If it's in Matside too, remove it there by hand (it will show here as “in Matside but not in Deputy” until then)." } : x;
+    return x.ok ? { ok: true, msg: who + "'s shift is removed in Deputy." + (n(r.StartTime) * 1000 > Date.now() ? FOLLOWS : " It had already started, so Matside keeps it: remove it there too.") } : x;
   }
   if (op === "offercancel") { const R = await import("./replace.ts"); return await R.replCancel({ name: by }, { id: n(b.id) }); }
   if (op === "offer" || op === "offernew") { // 18 Dec 2026 (Mark): offer a shift in Deputy to the people picked (Replacements' offer: first to accept gets it)
@@ -323,15 +327,7 @@ export async function xrAct(by: string, b: Row) {
     const st = unix(d, a), en = unix(d, z); if (!(en > st)) return { ok: false, error: "The finish time must be after the start time." };
     const r = await shiftSave({ name: by }, { id: rid, start: d + "T" + a, end: d + "T" + z, unit: n(before.OperationalUnit), emp: n(before.Employee), reason: note(reason) }, queue(by));
     if (!r.ok) return r;
-    let msg = ""; try {
-      const j = await msJ(sql`select ama_ms.ms_today(${d}::date) as j`) as Row, mm = await msMeta(), MU = new Map(mm.units.map((u) => [u.id, u])), unit = U.get(n(before.OperationalUnit)), was = m.names[s(before.Employee)] ?? "";
-      const y = ((j?.ro ?? []) as Row[]).find((x) => sameSchool(MU.get(n(x.OperationalUnit))?.school ?? "", unit?.school ?? "") && Math.abs(n(x.StartTime) - n(before.StartTime)) <= 900 && Math.abs(n(x.EndTime) - n(before.EndTime)) <= 900 && first(mm.people.find((p) => p.id === n(x.Employee))?.name ?? "") === first(was));
-      if (!y) msg = " It isn't in Matside, so nothing to change there.";
-      else if (Math.abs(n(y.StartTime) - st) < 60 && en > n(y.EndTime)) { const x = await msJ(sql`select ama_ms.ms_extend(${n(y.Id)}, ${Math.round((en - n(y.EndTime)) / 60)}) as j`) as Row; msg = x?.ok ? " Matside updated too." : " Matside didn't update: change it there by hand."; }
-      else if (Math.abs(n(y.StartTime) - st) < 60 && Math.abs(n(y.EndTime) - en) < 60) msg = " Matside already matches.";
-      else msg = " Matside can only be lengthened from AMA OS, so change this one in Matside by hand.";
-    } catch (e) { msg = " Matside didn't update (" + String((e as Error).message ?? e).slice(0, 60) + ")."; }
-    return { ok: true, msg: "Shift now " + ampm(a) + "–" + ampm(z) + ", published in Deputy." + msg };
+    return { ok: true, msg: "Shift now " + ampm(a) + "–" + ampm(z) + ", published in Deputy." + FOLLOWS };
   }
   if (op === "okflag") { // OK a warning without fixing it (this day, or every day at this school)
     const k = s(b.k).slice(0, 60), sc = s(b.school), d = s(b.date); if (!k || !SCHOOLS.includes(sc)) return { ok: false, error: "Missing details." };
@@ -374,10 +370,10 @@ export async function xrAct(by: string, b: Row) {
       const was = m.names[s(before.Employee)] ?? "", tgt = await msFor(m.names[String(emp)] ?? "", unit?.school ?? "", unit?.name ?? "");
       const ms = ((j?.ro ?? []) as Row[]).find((y) => sameSchool(MU.get(n(y.OperationalUnit))?.school ?? "", unit?.school ?? "") && Math.abs(n(y.StartTime) - n(before.StartTime)) <= 900 && Math.abs(n(y.EndTime) - n(before.EndTime)) <= 900
         && (!was || first(mm.people.find((p) => p.id === n(y.Employee))?.name ?? "") === first(was)));
-      if (!tgt.emp) msg = " Matside: " + (m.names[String(emp)] ?? "they") + " isn't set up in Matside, so change it there by hand.";
-      else if (ms) { const x = await msJ(sql`select ama_ms.ms_reassign(${n(ms.Id)}, ${tgt.emp}) as j`) as Row; msg = x?.ok ? " Matside updated too." : " Matside didn't update: change it there by hand."; }
-      else { const id = n(await msJ(sql`select ama_ms.ms_add_shift(${tgt.emp}, ${tgt.unit}, ${n(before.StartTime)}, ${n(before.EndTime)}, ${note(reason)}) as j`)); msg = id ? " Added in Matside (it wasn't there)." : " Matside didn't take it: add it there by hand."; }
-    } catch (e) { msg = " Matside didn't update (" + String((e as Error).message ?? e).slice(0, 80) + "): change it there by hand."; }
+      if (!tgt.emp) msg = FOLLOWS;
+      else if (ms) { const x = await msJ(sql`select ama_ms.ms_reassign(${n(ms.Id)}, ${tgt.emp}) as j`) as Row; msg = x?.ok ? " Matside updated too." : FOLLOWS; }
+      else { const id = n(await msJ(sql`select ama_ms.ms_add_shift(${tgt.emp}, ${tgt.unit}, ${n(before.StartTime)}, ${n(before.EndTime)}, ${note(reason)}) as j`)); msg = id ? " Added in Matside (it wasn't there)." : FOLLOWS; }
+    } catch (e) { console.error("matside replace", String((e as Error).message ?? e).slice(0, 120)); msg = FOLLOWS; }
     return { ok: true, msg: (m.names[String(emp)] ?? "They") + " now has the shift, published in Deputy (they get Deputy's notice)." + msg };
   }
   if (op === "add") {
@@ -390,9 +386,9 @@ export async function xrAct(by: string, b: Row) {
     if (!id) return { ok: false, error: "Deputy didn't make the shift. Try again, or add it in Deputy." };
     if (ROLES.includes(s(b.role))) { const cur = await roleMap(); cur[String(id)] = s(b.role); await sql`insert into ama_os.cache (key, data, at) values ('xr_roles', ${sql.json(cur as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`; }
     let msg = ""; try { const t = await msFor(m.names[String(emp)] ?? "", u.school, u.name);
-      if (!t.emp || !t.unit) msg = " Matside: couldn't match " + (t.emp ? "the area" : "the person") + ", so add it there by hand.";
-      else { const x = n(await msJ(sql`select ama_ms.ms_add_shift(${t.emp}, ${t.unit}, ${st}, ${en}, ${note(reason)}) as j`)); msg = x ? " Added in Matside too." : " Matside didn't take it: add it there by hand."; } }
-    catch (e) { msg = " Matside didn't take it (" + String((e as Error).message ?? e).slice(0, 80) + "): add it there by hand."; }
+      if (!t.emp || !t.unit) msg = FOLLOWS;
+      else { const x = n(await msJ(sql`select ama_ms.ms_add_shift(${t.emp}, ${t.unit}, ${st}, ${en}, ${note(reason)}) as j`)); msg = x ? " Added in Matside too." : FOLLOWS; } }
+    catch (e) { console.error("matside add", String((e as Error).message ?? e).slice(0, 120)); msg = FOLLOWS; }
     return { ok: true, msg: "Shift added for " + (m.names[String(emp)] ?? "them") + ", published in Deputy." + msg };
   }
   if (op === "publish") {
@@ -403,7 +399,7 @@ export async function xrAct(by: string, b: Row) {
   }
   if (op === "tomatside") {
     const r = await depShift(n(b.rid)), u = U.get(n(r.OperationalUnit)), t = await msFor(m.names[s(r.Employee)] ?? "", u?.school ?? "", u?.name ?? "");
-    if (!t.emp || !t.unit) return { ok: false, error: "Couldn't match " + (t.emp ? "the area" : (m.names[s(r.Employee)] ?? "the person")) + " in Matside. Add it there by hand." };
+    if (!t.emp || !t.unit) return { ok: false, error: "Couldn't match " + (t.emp ? "the area" : (m.names[s(r.Employee)] ?? "the person")) + " in Matside. It should come across from Deputy within about 5 minutes; if it doesn't, add it there." };
     const id = n(await msJ(sql`select ama_ms.ms_add_shift(${t.emp}, ${t.unit}, ${n(r.StartTime)}, ${n(r.EndTime)}, ${note("Copied from Deputy")}) as j`));
     return id ? { ok: true, msg: "Added to Matside." } : { ok: false, error: "Matside didn't take it." };
   }

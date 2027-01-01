@@ -11,6 +11,7 @@ import { day } from "./flows.ts";
 import { appendRecord, rows, stamp, writeRecord } from "./holds.ts";
 import { askDecided, deliver, INFO_EMAIL, owns, routeTo, sendEmail, sendSms, staffQueueFlush, staffTell, uploadPdf } from "./send.ts";
 
+import { designedIf, famHtml, type FamMail, fromText } from "./cxmail.ts";
 type Row = Record<string, unknown>;
 const TZ = "Australia/Sydney";
 const s = (v: unknown) => String(v ?? "").trim();
@@ -129,6 +130,19 @@ export function remindText(d: D, url: string) {
     "If any of these details are incorrect, or you have any questions, please reply to this email or call us on 02 9569 1943.", "", "Kind regards,", "Australian Martial Arts Academy"]);
 }
 export const remindSubject = (d: D) => "Reminder: please sign your AMA membership hold " + (d.ext ? "extension " : "") + "(" + d.id + ")";
+/** 2 Jan 2027 (Tate: "Do the hold emails"): the hold emails in AMA's family email look (cxmail.ts), made from the plain text so the words can't differ. */
+export function holdMail(kind: "link" | "remind" | "signed", d: D, body: string): FamMail {
+  const x = d.ext ? "extension " : "";
+  return { subject: kind === "link" ? signLinkSubject(d) : kind === "remind" ? remindSubject(d) : signedSubject(d), label: "Membership hold " + x + d.id, school: d.location,
+    title: kind === "signed" ? "Your hold " + x + "is confirmed" : kind === "remind" ? "A reminder to sign" : "Please check and sign", blocks: fromText(body, "Check and sign", /medical certificate/) };
+}
+const designed = (kind: "link" | "remind" | "signed", d: D, body: string) => designedIf("holdmail_design", () => holdMail(kind, d, body));
+/** Made-up family, for the Messages screen: a new hold, then an extension. */
+export function holdSample(kind: string) {
+  if (kind !== "link" && kind !== "remind" && kind !== "signed") return [];
+  const url = SIGN_PAGE + "?sample=1", v = { "Request ID": "H1234", "Account holder": "Morgan Sampleton", Students: "Ruby Sampleton", "Trains at": "Marrickville", "Taken by": "Sam", Reason: "medical", Certificate: "tofollow", "Freeze starts": "2027-01-04", "Freeze ends": "2027-02-01", Status: "approved" };
+  return [v, { ...v, "Request ID": "H1235", Extends: "H1234", "Freeze starts": "2027-02-01", "Freeze ends": "2027-02-15" }].map((r) => { const d = details(r), text = kind === "link" ? signLinkText(d, url) : kind === "remind" ? remindText(d, url) : signedText(d, true), m = holdMail(kind, d, text); return { m, text, html: famHtml(m) }; });
+}
 export async function remindSetting() { const r = await sql`select value from ama_os.settings where key = 'hold_remind'`; return s(r[0]?.value) === "on"; }
 
 // ---------- the sign link (AMA OS's own signing page) ----------
@@ -172,7 +186,7 @@ export async function holdTick(id = "") {
       const linkDue = /^approved/i.test(st) && !s(v["Signed at"]) && Math.max(ms(v["Approved at"]), ms(v["Logged at"])) > from;
       if (linkDue && (!linkRes || (!live && ms(v["Agreement sent at"]) > from))) {
         const url = await signUrl("holds", rid), body = signLinkText(d, url), subj = signLinkSubject(d);
-        const r = await deliver(k("link"), { ...fam, record: rid, kind: "link", channel: "email", to: s(v["Email"]), subject: subj, body }, () => sendEmail(v["Mobile"], v["Email"], subj, body));
+        const r = await deliver(k("link"), { ...fam, record: rid, kind: "link", channel: "email", to: s(v["Email"]), subject: subj, body }, async () => sendEmail(v["Mobile"], v["Email"], subj, body, await designed("link", d, body)));
         out.push(rid + " link: " + r);
         if (live && !r.startsWith("already")) {
           const f: Row = { "Sign link sent": r }; if (/^sent/.test(r)) { f["Agreement sent at"] = stamp(); if (/^approved/.test(st)) f["Status"] = "approved - agreement sent"; }
@@ -183,7 +197,7 @@ export async function holdTick(id = "") {
       const sentAt = ms(v["Agreement sent at"]);
       if (remindOn && /^approved/i.test(st) && !s(v["Signed at"]) && sentAt && Date.now() - sentAt > 3 * 864e5 && Date.now() - sentAt < 30 * 864e5 && /@/.test(s(v["Email"]))) {
         const url = await signUrl("holds", rid), body = remindText(d, url), subj = remindSubject(d);
-        out.push(rid + " reminder: " + await deliver(k("remind"), { ...fam, record: rid, kind: "remind", channel: "email", to: s(v["Email"]), subject: subj, body }, () => sendEmail(v["Mobile"], v["Email"], subj, body)));
+        out.push(rid + " reminder: " + await deliver(k("remind"), { ...fam, record: rid, kind: "remind", channel: "email", to: s(v["Email"]), subject: subj, body }, async () => sendEmail(v["Mobile"], v["Email"], subj, body, await designed("remind", d, body))));
       }
       // 3. approved or declined by Mark or Sarah: the others, the staff member and the approver are told
       const ap = isApprover(v["Approved by"]);
@@ -215,7 +229,7 @@ export async function holdTick(id = "") {
           const r = await deliver(k("signed"), { ...fam, record: rid, kind: "signed", channel: "email", to: s(v["Email"]), subject: signedSubject(d), body: signedText(d, true) }, async () => {
             let att = hubUrl ? [hubUrl] : [];
             if (!att.length && pdf.startsWith("amaos:")) { const bytes = await pdfBytes(pdf.slice(6)); if (bytes) { const u = await uploadPdf(v["Mobile"], s(v["Email"]), bytes, "AMA hold " + rid + " - " + d.holder + ".pdf"); if (u) att = [u]; } }
-            return await sendEmail(v["Mobile"], v["Email"], signedSubject(d), signedText(d, att.length > 0), { cc: [INFO_EMAIL], attachments: att });
+            const body = signedText(d, att.length > 0); return await sendEmail(v["Mobile"], v["Email"], signedSubject(d), body, { cc: [INFO_EMAIL], attachments: att, ...await designed("signed", d, body) });
           });
           out.push(rid + " signed copy: " + r);
           if (live && !r.startsWith("already")) await write(rid, { Notes: notes.replace(/\s*\|?\s*Signed copy: AMA OS sends \S*/, "") + (notes ? " | " : "") + "Signed copy: " + r });
@@ -324,7 +338,7 @@ export async function holdDecide(me: { name: string; first: string }, b: Row) {
 export async function holdResend(me: { name: string }, id: string) {
   const v = (await rows()).find((r) => s(r["Request ID"]) === id); if (!v) return { ok: false, error: "Not found" };
   const d = details(v), url = await signUrl("holds", id), body = signLinkText(d, url), subj = signLinkSubject(d);
-  const r = await deliver("hold:" + id + ":link-again-" + Date.now(), { flow: "holds", record: id, kind: "link", channel: "email", to: s(v["Email"]), subject: subj, body }, () => sendEmail(v["Mobile"], v["Email"], subj, body));
+  const r = await deliver("hold:" + id + ":link-again-" + Date.now(), { flow: "holds", record: id, kind: "link", channel: "email", to: s(v["Email"]), subject: subj, body }, async () => sendEmail(v["Mobile"], v["Email"], subj, body, await designed("link", d, body)));
   if (!/^sent|^would/.test(r)) return { ok: false, error: "Not sent: " + r };
   if (/^sent/.test(r)) await writeRecord("Holds", "holds", id, { "Sign link sent": r, "Agreement sent at": stamp(), ...(/^approved/.test(s(v["Status"])) ? { Status: "approved - agreement sent" } : {}) }, me.name);
   return { ok: true, native: true };
