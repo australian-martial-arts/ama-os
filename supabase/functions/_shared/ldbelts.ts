@@ -1,8 +1,8 @@
 // 22 Dec 2026 (Tate): Little Dragons belts and stripes. Every Little Dragons class a child attends is one stripe (a double class is two).
 // Each belt needs a set number of classes (the Little Dragon Belt Achievement Timeline): White 8, Yellow 12, Orange 14, Green 16, Blue 18,
-// Purple 20, Brown 22, Red 24, Red & Black 26, then the Little Dragon Master Belt. A child who has the count shows as Ready on the double class
-// app, and staff with "Promote and correct Little Dragons belts" promote them there; stripes then start again from 0. Staff can also correct a
-// belt or a stripe count. Everyone started at White with 0 stripes on 22 Dec 2026 (Tate). Attendance comes from EFC (checked in or marked
+// Purple 20, Brown 22, Red 24, Red & Black 26, then the Little Dragon Master Belt. A child who has the count goes up by themselves (2 Jan 2027, Tate: autoUp
+// below), any stripes over the count carry on to the new belt, and the double class app shows New belt so the instructor can hand it over. Staff
+// with "Promote and correct Little Dragons belts" can correct a belt or a stripe count. Everyone started at White with 0 stripes on 22 Dec 2026 (Tate). Attendance comes from EFC (checked in or marked
 // attended in a Little Dragons class), read every 10 minutes for today and once each night for the last 3 days. Nothing is texted or emailed.
 import { sql } from "./amaos.ts";
 import { efcGet, efcLoc, SCHOOLS } from "./efc.ts";
@@ -45,6 +45,25 @@ async function ldDay(school: string, ymd: string) {
   return { cls, here };
 }
 
+/** 2 Jan 2027 (Tate: "little dragon should auto promote to their next belt if enough stripes"): everyone (or one child) who has the stripes goes up.
+ *  The belt's count comes off adj and since stays, so spare stripes carry over and a class EFC reports late still counts. The belt and adj are
+ *  checked again as it saves, so two runs at once can't promote twice. Nothing is sent to the family. */
+export const AUTO = "Automatic";
+export async function autoUp(only = ""): Promise<Row[]> {
+  const needs = LADDER.map((l) => l.need), out: Row[] = [];
+  for (let i = 0; i < LADDER.length; i++) { // more than one belt only after a big correction
+    const up = await sql`with r as (
+        select b.member_id, b.name, b.belt, b.adj, (${needs}::int[])[b.belt + 1] as need, b.adj + (select count(*) from ama_os.ld_classes k where k.member_id = b.member_id and k.class_at > b.since)::int as n
+        from ama_os.ld_belts b where b.belt between 0 and ${LADDER.length - 2} and (${only} = '' or b.member_id = ${only})),
+      u as (update ama_os.ld_belts b set belt = b.belt + 1, adj = b.adj - r.need, updated_at = now(), updated_by = ${AUTO} from r
+        where r.n >= r.need and b.member_id = r.member_id and b.belt = r.belt and b.adj = r.adj returning r.member_id, r.name, r.belt, r.n, r.need)
+      insert into ama_os.ld_belt_log (member_id, name, by_name, action, from_belt, to_belt, from_stripes, to_stripes)
+      select member_id, name, ${AUTO}, 'promoted', belt, belt + 1, n, n - need from u returning member_id, to_belt`;
+    if (!up.length) break; out.push(...up.map((x) => ({ id: s(x.member_id), belt: LADDER[Number(x.to_belt)].name })));
+  }
+  return out;
+}
+
 /** Every 10 minutes (today) and at night (the last 3 days): record each Little Dragons class a child attended, once. */
 export async function ldBeltTick(nightly = false) {
   const c = await cfg(), today = ymdNow(), days = (nightly ? [0, 1, 2, 3] : [0]).map((d) => ymdShift(today, -d)).filter((d) => d >= c.start);
@@ -63,10 +82,10 @@ export async function ldBeltTick(nightly = false) {
     }
     if (day.cls.length) out.push({ school, ymd, classes: day.cls.length, attended: day.here.length, newStripes: n });
   }
-  return { ok: true, nightly, out };
+  return { ok: true, nightly, out, promoted: await autoUp() };
 }
 
-type Kid = { id: string; name: string; school: string; belt: number; beltName: string; col: string; next: string; stripes: number; need: number; ready: boolean; since: string };
+type Kid = { id: string; name: string; school: string; belt: number; beltName: string; col: string; next: string; stripes: number; need: number; ready: boolean; up: boolean; since: string };
 /** Belt and stripes for these children (a child with no record yet is White with 0). */
 export async function ldKids(ids: string[], names: Map<string, string> = new Map()): Promise<Kid[]> {
   if (!ids.length) return [];
@@ -75,11 +94,16 @@ export async function ldKids(ids: string[], names: Map<string, string> = new Map
       (select count(*) from ama_os.ld_classes k where k.member_id = b.member_id and k.class_at > b.since)::int as n
     from ama_os.ld_belts b where b.member_id = any(${ids})`;
   const R = new Map(rows.map((r) => [s(r.member_id), r]));
+  // New belt to hand over: went up by itself today, or in the night run (after 8pm) and this is the first class day since
+  const fresh = new Set((await sql`select b.member_id from ama_os.ld_belts b cross join lateral (select (l.at at time zone ${TZ}) as t, l.to_belt from ama_os.ld_belt_log l
+      where l.member_id = b.member_id and l.action = 'promoted' and l.by_name = ${AUTO} order by l.id desc limit 1) l
+    where b.member_id = any(${ids}) and l.to_belt = b.belt and (l.t::date = ${ymdNow()}::date or (extract(hour from l.t) >= 20 and not exists
+      (select 1 from ama_os.ld_classes k where k.member_id = b.member_id and k.ymd > l.t::date and k.ymd < ${ymdNow()}::date)))`).map((r) => s(r.member_id)));
   return ids.map((id) => {
     const r = R.get(id), belt = Math.max(0, Math.min(LADDER.length - 1, Number(r?.belt ?? 0))), L = LADDER[belt];
     const stripes = Math.max(0, Number(r?.n ?? 0) + Number(r?.adj ?? 0));
     return { id, name: s(r?.name) || names.get(id) || "", school: s(r?.school), belt, beltName: L.name, col: L.col, next: LADDER[belt + 1]?.name ?? "",
-      stripes, need: L.need, ready: L.need > 0 && stripes >= L.need, since: r ? new Date(r.since as string).toISOString() : sydAt(c.start, "00:00") };
+      stripes, need: L.need, ready: L.need > 0 && stripes >= L.need, up: fresh.has(id), since: r ? new Date(r.since as string).toISOString() : sydAt(c.start, "00:00") };
   });
 }
 
@@ -96,11 +120,10 @@ export async function ldBeltsView(school: string, booked: Record<string, Record<
   const ld = classes.filter((c) => isLd(c.name)), out = [];
   for (const c of ld) {
     const bk = booked[s(c.id)] ?? {}, ids = Object.keys(bk);
-    const kids = (await ldKids(ids, name)).map((k) => ({ ...k, here: !!bk[k.id] })).sort((a, b) => Number(b.ready) - Number(a.ready) || a.name.localeCompare(b.name));
+    const kids = (await ldKids(ids, name)).map((k) => ({ ...k, here: !!bk[k.id] })).sort((a, b) => Number(b.up || b.ready) - Number(a.up || a.ready) || a.name.localeCompare(b.name));
     out.push({ id: s(c.id), name: s(c.name), start: s(c.start), end: s(c.end), kids });
   }
-  const ready = (await sql`select count(*)::int as n from ama_os.ld_belts b where b.belt < ${LADDER.length - 1} and b.school = ${school}
-    and (select count(*) from ama_os.ld_classes k where k.member_id = b.member_id and k.class_at > b.since) + b.adj >= (${LADDER.map((l) => l.need)}::int[])[b.belt + 1]`)[0]?.n ?? 0;
+  const ready = new Set(out.flatMap((c) => c.kids).filter((k) => k.up || k.ready).map((k) => k.id)).size; // new belts to hand over in today's classes
   return { ok: true, classes: out, ladder: LADDER, readyAtSchool: ready };
 }
 
@@ -114,6 +137,7 @@ export async function ldBeltSet(by: string, b: Row) {
   let belt = k.belt, stripes = k.stripes, action = "";
   if (b.op === "promote") {
     if (k.belt >= LADDER.length - 1) return { ok: false, error: k.name.split(" ")[0] + " already has the Master Belt." };
+    if (!k.ready) return { ok: false, error: (k.name || name).split(" ")[0] + " is on " + k.beltName + " with " + k.stripes + " of " + k.need + " stripes. They may have just gone up." }; // an old screen can't promote twice
     belt = k.belt + 1; stripes = 0; action = "promoted";
     await sql`update ama_os.ld_belts set belt = ${belt}, since = now(), adj = 0, updated_at = now(), updated_by = ${by} where member_id = ${id}`;
   } else if (b.op === "set") {
@@ -127,6 +151,7 @@ export async function ldBeltSet(by: string, b: Row) {
   } else return { ok: false, error: "What should change?" };
   await sql`insert into ama_os.ld_belt_log (member_id, name, by_name, action, from_belt, to_belt, from_stripes, to_stripes)
     values (${id}, ${k.name || name}, ${by}, ${action}, ${k.belt}, ${belt}, ${k.stripes}, ${stripes})`;
+  await autoUp(id); // enough stripes now: up they go
   const [now] = await ldKids([id], new Map([[id, name]]));
   return { ok: true, kid: now, msg: action === "promoted" ? (k.name || name).split(" ")[0] + " is now " + LADDER[belt].name + "." : "Saved." };
 }
