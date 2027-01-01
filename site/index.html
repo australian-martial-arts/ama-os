@@ -4974,17 +4974,21 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       { k: 'cost', t: 'Cost', d: 'Money is tight', offer: 'Smaller package', say: 'Rather than stopping altogether, we can drop to fewer classes a week so it costs less, and keep their progress going. Would you like me to work out what that would come to?' },
       { k: 'injury', t: 'Injury or illness', d: 'Can’t train for a while', offer: 'Medical freeze', say: 'If it’s an injury or illness, we can pause payments for up to 6 weeks with a medical certificate, so there’s no need to cancel. Let’s do that instead.', freeze: true },
       { k: 'holiday', t: 'Going away', d: 'Holidays or travel', offer: 'Make-up classes', say: 'You’re already not paying for holiday weeks. About four weeks a year is taken out of your regular amount, so there’s nothing to cancel. We’ll make the classes up when you’re back.' },
+      { k: 'busy', neu: true, t: 'Too busy or other activities', d: 'Another sport, study, too much on', offer: 'Smaller package', say: 'That’s a lot to juggle. Plenty of families drop to fewer classes a week for a while instead of stopping, so they keep their belt and their progress. Would that take some pressure off?' },
       { k: 'interest', t: 'Lost interest', d: 'Not enjoying it, wants to stop', offer: 'Instructor chat', say: 'Before you decide, can I book a free 10-minute chat with their instructor before class? Kids often hit a flat patch, and a quick one-on-one with someone they look up to can make a real difference.' },
       { k: 'unhappy', t: 'Unhappy with something', d: 'A complaint about the school', offer: '', say: 'I’m sorry to hear that, and thank you for telling me. I’m going to pass this straight to Sarah so it’s looked at properly.', complaint: true },
       { k: 'other', t: 'Something else', d: 'Anything not listed', offer: '', say: 'Let them talk, write it down in their words, and see if any of the options below would help.' }];
     var CX_OFFERS = ['Switch school', 'Change days/times', 'Smaller package', 'Instructor chat'];
+    /* 2 Jan 2027 (Tate): the offer has to be answered before a cancellation is logged (it was blank on most), and "nothing offered" says why. The why goes
+       in the staff notes, never in Offered: the family sees Offered on the form they sign as "Options discussed". Mark and Tate first; everyone = true. */
+    var CXOFFER_ALL = false, CXOFFER_PREVIEW = ['mark', 'tate'], CX_NONE = [['none:They had already decided', 'Nothing', 'They had already decided'], ['none:Haven’t spoken to them yet', 'Nothing yet', 'They emailed or texted, and we haven’t spoken']];
     function cxForm(pre) {
       pre = pre || {}; var box = pre.box || $('cxfBox'); if (!box) return; if (pre.box && $('cxfBox')) $('cxfBox').innerHTML = '';
       var pad = function (n) { return (n < 10 ? '0' : '') + n; }, ymd = function (d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
       var parse = function (s) { var p = String(s || '').split('-'); return p.length === 3 ? new Date(+p[0], +p[1] - 1, +p[2]) : null; };
       var addD = function (s, n) { var d = parse(s); if (!d) return ''; d.setDate(d.getDate() + n); return ymd(d); };
       var nice = function (s) { var d = parse(s); return d ? d.toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : ''; };
-      var today = ymd(new Date()), C = { reason: '', outcome: '', emailIn: '', push: '', look: null, fam: null, kids: [] };
+      var today = ymd(new Date()), C = { reason: '', outcome: '', emailIn: '', push: '', look: null, fam: null, kids: [] }, NEW = CXOFFER_ALL || CXOFFER_PREVIEW.indexOf(ME.first) > -1;
       var lab = function (t, id) { return '<label class="hf-l"' + (id ? ' for="' + id + '"' : '') + '>' + t + '</label>'; };
       var F = function (id, label, type, extra) { return lab(label, id) + (type === 'area' ? '<textarea id="' + id + '" rows="3">' + esc(pre[id] || '') + '</textarea>' : '<input id="' + id + '" type="' + (type || 'text') + '" value="' + esc(pre[id] || '') + '"' + (extra || '') + '>'); };
       var pick = function (id, opts) { return '<div class="hf-pick" data-for="' + id + '">' + opts.map(function (o) { return '<button type="button" data-v="' + esc(o[0]) + '" aria-pressed="false">' + o[1] + (o[2] ? '<small>' + o[2] + '</small>' : '') + '</button>'; }).join('') + '</div><input type="hidden" id="' + id + '" value="">'; };
@@ -4994,7 +4998,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         '<details id="cxMan"' + (pre.cxMobile ? ' open' : '') + '><summary>Family details' + (pre.cxMobile ? '' : ' (fill in by hand)') + '</summary><div class="hf-2">' + F('cxFirst', 'Account holder first name') + F('cxLast', 'Last name') + F('cxMobile', 'Mobile', 'tel') + F('cxEmail', 'Email', 'email') + '</div>' +
         F('cxKids', 'Students who are stopping') + '</details><p class="tsum" id="cxJoin" style="margin:8px 0 0"></p></div>' +
         '<div class="hf-step"><h3><span>2</span>School</h3>' + pick('cxLoc', ['Marrickville', 'Sydenham', 'Concord', 'Auburn', 'Sylvania'].map(function (x) { return [x, x]; })) + '</div>' +
-        '<div class="hf-step"><h3><span>3</span>Why are they stopping?</h3><p class="tsum" style="margin:0 0 8px">Pick the closest, then try the offer before anything is logged as a cancellation.</p>' + pick('cxWhy', CX_REASONS.map(function (r) { return [r.k, esc(r.t), esc(r.d)]; })) + '<div id="cxSay"></div></div>' +
+        '<div class="hf-step"><h3><span>3</span>Why are they stopping?</h3><p class="tsum" style="margin:0 0 8px">Pick the closest, then try the offer before anything is logged as a cancellation.</p>' + pick('cxWhy', CX_REASONS.filter(function (r) { return NEW || !r.neu; }).map(function (r) { return [r.k, esc(r.t), esc(r.d)]; })) + '<div id="cxSay"></div></div>' +
         '<div class="hf-step" id="cxNotice" hidden><h3><span>4</span>Notice and final payment</h3><p class="note" style="margin:0 0 8px">' + esc(CX_TERMS) + '</p>' +
         lab('Have they emailed info@australianmartialarts.com.au?') + pick('cxEin', [['yes', 'Yes'], ['no', 'Not yet', 'We email them a link to sign. The 30 days start when they sign.'], ['inperson', 'In person to a head instructor', 'Mark, Sarah, Hakan, Ridvan or Busra only']]) +
         '<div id="cxEinBits"></div>' + F('cxWanted', 'When do they want their last class? (optional)', 'date', ' min="' + today + '"') + '<div id="cxShort"></div>' +
@@ -5010,15 +5014,18 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       var draw = function () {
         var r = R(), s = $('cxSay');
         if (!r) s.innerHTML = '';
-        else if (!s.dataset.k || s.dataset.k !== r.k) { s.dataset.k = r.k; var offers = r.k === 'unhappy' ? [] : r.offer ? [r.offer] : CX_OFFERS;
+        else if (!s.dataset.k || s.dataset.k !== r.k) { s.dataset.k = r.k; var offers = r.k === 'unhappy' ? [] : r.offer ? [r.offer] : CX_OFFERS, words = NEW ? v('cxWords') : '';
+          if (NEW) offers = (r.offer ? [r.offer] : []).concat(CX_OFFERS.filter(function (o) { return o !== r.offer; }));
           s.innerHTML = '<div class="hf-say"><b>Say this</b>' + esc(r.say) + '</div>' +
             (r.freeze ? '<p class="hf-warn">Use the hold form for the pause: <button type="button" class="chip" id="cxToHold">Open the hold form</button> Come back here only if they still want to cancel.</p>' : '') +
             (r.complaint ? '<p class="hf-warn">This goes to Sarah as a complaint as well as being logged.</p>' : '') +
             tidyTag('family') + F('cxWords', 'In their words', 'area') + tidyBtn('cxWords', 'family', 'cancel', 'Shown on the form they sign, as \u201cWhat you told us\u201d.') +
-            (offers.length ? lab('What did you offer?', 'cxOffer') + '<select id="cxOffer"><option value="">Choose</option>' + offers.concat(['Nothing - they had already decided']).map(function (o) { return '<option>' + esc(o) + '</option>'; }).join('') + '</select>' : '') +
-            lab('What happened?') + '<div class="chips"><button type="button" class="chip" data-out="stay">They’re staying</button><button type="button" class="chip" data-out="go">Still want to cancel</button></div>';
+            (NEW ? lab('What did you offer them?') + pick('cxOffer', offers.map(function (o) { return [o, esc(o), o === r.offer ? 'Suggested' : '']; }).concat(CX_NONE)) : offers.length ? lab('What did you offer?', 'cxOffer') + '<select id="cxOffer"><option value="">Choose</option>' + offers.concat(['Nothing - they had already decided']).map(function (o) { return '<option>' + esc(o) + '</option>'; }).join('') + '</select>' : '') +
+            '<div id="cxOut">' + lab('What happened?') + '<div class="chips"><button type="button" class="chip" data-out="stay">They’re staying</button><button type="button" class="chip" data-out="go">Still want to cancel</button></div></div>';
+          if (words) $('cxWords').value = words; // changing the reason used to empty what was typed
           C.outcome = ''; if ($('cxToHold')) $('cxToHold').onclick = function () { var p = { hfFirst: v('cxFirst'), hfLast: v('cxLast'), hfMobile: v('cxMobile'), hfEmail: v('cxEmail'), hfKids: v('cxKids'), hfLoc: v('cxLoc') }; osOpen('holds'); var n = 0, t = setInterval(function () { if ($('hfBox') || ++n > 40) { clearInterval(t); if ($('hfBox')) { holdForm(p); $('hfBox').scrollIntoView({ block: 'start' }); } } }, 150); }; }
         Array.prototype.forEach.call(box.querySelectorAll('[data-out]'), function (b) { b.setAttribute('aria-pressed', b.dataset.out === C.outcome ? 'true' : 'false'); });
+        if (NEW && $('cxOut')) $('cxOut').hidden = !v('cxOffer');
         $('cxNotice').hidden = C.outcome !== 'go';
         /* 18 Dec 2026 (Tate: "can't edit that field at all"): build the date fields once; every redraw used to rebuild them (the email date went back to today) */
         if ($('cxEinBits').dataset.e !== C.emailIn) { $('cxEinBits').innerHTML = C.emailIn === 'yes' ? F('cxEdate', 'Date their email arrived', 'date', ' max="' + today + '"') : ''; $('cxEinBits').dataset.e = C.emailIn; if ($('cxEdate')) $('cxEdate').value = today; }
@@ -5033,7 +5040,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         $('cxJoin').innerHTML = L && L.found ? 'Joined <b>' + esc(L.joinedText) + '</b> (' + (L.months == null ? '?' : L.months) + ' months)' + (L.packages ? ' · ' + esc(L.packages) : '') + (L.promos ? ' · promo: ' + esc(L.promos) : '') + '.' + (L.under12 ? ' <b>Under 12 months</b>: a discounted or free uniform or equipment balance is payable on the final payment.' : ' Over 12 months, so no uniform balance.') : L ? 'Not on the Enrolments tab, so check their join date in EFC for the uniform balance.' : '';
         var t = $('cxSum'), saved = staying();
         t.className = 'hf-terms' + (saved ? ' in' : C.outcome === 'go' && short() && C.push === 'yes' ? ' out' : '');
-        t.innerHTML = !r ? 'Find the family and choose why they are stopping.' : !C.outcome ? 'Try the offer, then choose what happened.' : saved ? '<b>Logged as a save.</b> Nothing goes to the family or EFC. If they changed school, days or package, update EFC as normal.' :
+        t.innerHTML = !r ? 'Find the family and choose why they are stopping.' : !C.outcome ? (NEW && !v('cxOffer') ? 'Choose what you offered them.' : 'Try the offer, then choose what happened.') : saved ? '<b>Logged as a save.</b> Nothing goes to the family or EFC. If they changed school, days or package, update EFC as normal.' :
           !C.emailIn ? 'Choose whether they have emailed their notice.' : C.emailIn === 'no' ? '<b>Waiting for signature.</b> They are emailed a link to sign; the 30 days start on the day they sign.' :
           short() && C.push === 'yes' ? '<b>Needs Mark or Sarah.</b> Until one of them says yes, the 30 days stand (to ' + esc(nice(e)) + ').' : '<b>Notice running</b> to ' + esc(nice(e)) + '. They are emailed a link to check the details and sign.';
         $('cxGo').textContent = saved ? 'Log the save' : 'Log the cancellation';
@@ -5059,6 +5066,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       $('cxMobile').onchange = look;
       box.addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b || !box.contains(b)) return;
         var pk = b.parentNode && b.parentNode.dataset && b.parentNode.dataset.for;
+        if (NEW && (pk || b.dataset.out || b.dataset.push)) $('cxMsg').textContent = '';
         if (pk) { setPick(pk, b.dataset.v); if (pk === 'cxWhy') C.reason = b.dataset.v; if (pk === 'cxEin') C.emailIn = b.dataset.v; draw(); return; }
         if (b.dataset.out) { C.outcome = b.dataset.out; draw(); return; }
         if (b.dataset.push) { C.push = b.dataset.push; draw(); } });
@@ -5074,9 +5082,10 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         if (!v('cxKids')) return need(C.fam ? 'Tap at least one student.' : 'Add the students who are stopping.', !C.fam);
         if (!v('cxLoc')) return need('Choose the school.');
         if (!r) return need('Choose why they are stopping.');
-        var offer = v('cxOffer');
+        var offer = v('cxOffer'), none = /^none:/.test(offer) ? offer.slice(5) : ''; if (none) offer = '';
+        if (NEW && !offer && !none) return need('Choose what you offered them.');
         if (!C.outcome) return need('Choose what happened.');
-        if (saved && (!offer || /^Nothing/.test(offer))) return need('Choose the offer that kept them.');
+        if (saved && (!offer || /^Nothing/.test(offer)) && !(NEW && r.complaint)) return need('Choose the offer that kept them.');
         if (!saved) {
           if (!C.emailIn) return need('Have they emailed their notice yet?');
           if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v('cxEmail'))) return need('Add the parent’s email: the cancellation is emailed to them to sign.', 1);
@@ -5087,7 +5096,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         formPrev('cxpreview', { first: v('cxFirst'), last: v('cxLast'), mobile: v('cxMobile'), email: v('cxEmail'), students: v('cxKids'), location: v('cxLoc'),
           reason: r.k, reasonText: r.t, words: v('cxWords'), offered: offer && !/^Nothing/.test(offer) ? offer : '', saved: saved, complaint: !!r.complaint,
           emailIn: saved ? '' : C.emailIn, emailDate: C.emailIn === 'yes' ? v('cxEdate') || today : today, wanted: saved ? '' : v('cxWanted'), pushBack: C.push === 'yes',
-          uniform: saved ? '' : ($('cxUniBox').hidden ? 'No balance - member over 12 months' : v('cxUni')), joined: L.joined || '', months: L.months == null ? '' : L.months, notes: v('cxNotes'), lastPay: v('cxLastPay') }, m, function cxSave(P) {
+          uniform: saved ? '' : ($('cxUniBox').hidden ? 'No balance - member over 12 months' : v('cxUni')), joined: L.joined || '', months: L.months == null ? '' : L.months, notes: [v('cxNotes'), none ? 'Nothing offered: ' + none.charAt(0).toLowerCase() + none.slice(1) : ''].filter(Boolean).join(' | '), lastPay: v('cxLastPay') }, m, function cxSave(P) {
         $('cxGo').disabled = true; m.className = 'msg'; m.textContent = 'Saving...';
         hubAct(Object.assign({ kind: 'cancel' }, P)).then(function (j) {
           $('cxGo').disabled = false;
