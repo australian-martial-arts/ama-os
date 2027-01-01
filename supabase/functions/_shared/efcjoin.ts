@@ -87,6 +87,27 @@ export function planFrom(cf: Row, today: Date, school: string, later = ""): Plan
   return { today: Number(t.body.signUpFee), first: Number(t.body.firstPaymentAmount), date: s(t.body.firstPaymentDate), weekly: Number(t.body.followingPaymentAmount),
     fees: t.promo || extraOf(cf) ? "joining costs" : "uniform and joining fees", freeWeek: !t.weekToday }; // a promotion or a one-off changes what is in it
 }
+/** 2 Jan 2027 (Tate): a family already paying by direct debit never gets a second sign-up, even when the recommendation said "existing family: No":
+ *  the office changes the payment they have. Only payments that repeat count. */
+export type Payer = { every: string; label: string };
+const EVERY: Record<string, string> = { week: "a week", twoWeeks: "a fortnight", fourWeeks: "every four weeks", month: "a month", year: "a year" };
+export function payerFrom(subs: { d: string; f: string; a: number }[]): Payer | null {
+  const on = subs.filter((x) => EVERY[x.f] && x.a > 0).sort((a, b) => b.a - a.a); if (!on.length) return null;
+  return { every: on.every((x) => x.f === on[0].f) ? on[0].f : "", label: on.map((x) => x.d + " $" + x.a + " " + EVERY[x.f]).join(" + ") };
+}
+/** From AMA OS's own daily copy of EFC (every school). */
+export async function payerOf(phone: string): Promise<Payer | null> {
+  const m9 = phone.replace(/\D/g, "").slice(-9); if (m9.length < 9) return null;
+  const rows = await sql`select x.subs from ama_os.efc_people p join ama_os.efc_subs x using (member_id) where p.m9 = ${m9} and p.left_on is null`;
+  return payerFrom(rows.flatMap((r) => ((r.subs ?? []) as Row[]).map((x) => ({ d: s(x.d), f: s(x.f), a: Number(x.a) || 0 }))));
+}
+/** From EFC itself, at the moment a link would be made. Throws when EFC doesn't answer, so no link is made on a guess. */
+export async function payerLive(phone: string, get: (path: string) => Promise<{ code: number; body: unknown }>, today: string): Promise<Payer | null> {
+  const q = await get("/members/query?telephone=" + encodeURIComponent(phone) + "&pageSize=20"); if (q.code !== 200) throw new Error("EFC member search " + q.code);
+  const subs = (await Promise.all(listOf(q.body).map(async (m) => { const r = await get("/members/" + s(m.id ?? m.memberId) + "/subscriptions"); if (r.code !== 200) throw new Error("EFC subscriptions " + r.code);
+    const o = (r.body ?? {}) as Row; return Array.isArray(r.body) || !Array.isArray(o.subscriptions) ? listOf(r.body) : o.subscriptions as Row[]; }))).flat();
+  return payerFrom(subs.filter((x) => x.cancelled !== true && !s(x.cancelledOn) && (!s(x.endDate) || s(x.endDate).slice(0, 10) >= today)).map((x) => ({ d: s(x.description), f: s(x.frequency), a: Number(x.followingPaymentAmount) || 0 })));
+}
 const laterDay = async (cid: string) => s(((await sql`select data from ama_os.cache where key = ${"later_start:" + cid}`.catch(() => []))[0]?.data as Row | undefined)?.day);
 export async function planFor(cid: string, cf: Row, school: string) { return await joinMode() === "off" ? null : planFrom(cf, new Date(), school, await laterDay(cid)); }
 /** The terms of the link a family already has (they come back to the form after sending it). */
@@ -152,6 +173,9 @@ export async function joinLink(cid: string, cf: Row, fam: { first: string; last:
   const isTest = /test/i.test(fam.first + " " + fam.last);
   if (mode === "off" || (mode === "test" && !isTest)) return { skip: "switched " + mode };
   const school = SCHOOLS.includes(fam.location) ? fam.location : SCHOOLS.find((x) => x === s(cf[JF.recLocation])) ?? "";
+  const own = await payerOf(fam.phone).catch(() => null);
+  const pays = (p: Payer) => ({ skip: "already pays EFC " + p.label, payer: p });
+  if (own) return pays(own);
   const later = await laterDay(cid);
   const t = termsOf(cf, await packages(), new Date(), school, later);
   if (!t.ok) { if (!preview) await sql`insert into ama_os.audit (actor, action, detail) values ('AMA OS (joining form)', 'joinefclink', ${sql.json({ cid, school, mode, result: "skipped", error: t.why } as never)})`.catch(() => {}); return { skip: t.why }; }
@@ -159,6 +183,7 @@ export async function joinLink(cid: string, cf: Row, fam: { first: string; last:
   const log = async (result: string, extra: Row) => { await sql`insert into ama_os.audit (actor, action, detail) values ('AMA OS (joining form)', 'joinefclink', ${sql.json({ cid, school, mode, result, terms: t.body, ...extra } as never)})`.catch(() => {}); };
   try {
     const loc = await efcLoc(school);
+    const live = await payerLive(fam.phone, (p) => efcGetFull(school, "/version/1/locations/" + loc + p), sydDate(new Date())); if (live) { await log("skipped", { error: "already pays EFC" }); return pays(live); }
     const m = await memberFor(school, loc, { ...fam });
     const r = await efcWrite(school, "POST", "/version/1/locations/" + loc + "/members/" + m.id + "/sign-up", t.body, { "Idempotency-Key": crypto.randomUUID() });
     const url = s((r.body ?? {}).url);

@@ -129,6 +129,9 @@ pre{white-space:pre-wrap;font-size:12.5px;background:#f2f5f3;border-radius:10px;
   const sydToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Sydney', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
   function payRows(fp) { // [label, amount, what it is]
     const r = D.rec || {}, p = fp || D.plan, w = Number((D.plan || {}).weekly || r.weekly), fees = (D.plan || {}).fees || 'joining costs', free = (D.plan || {}).freeWeek, cap = (x) => x.charAt(0).toUpperCase() + x.slice(1);
+    if (D.payer && Number(r.weekly)) { // 2 Jan 2027 (Tate): they already pay by direct debit, so that payment is changed, shown the way they pay it
+      const wk = Number(r.weekly), up = Number(r.upfront) - wk, two = D.payer.every === 'twoWeeks', on = 'on the direct debit you already have';
+      return (up > 0.005 ? [['To get started', up, 'Joining costs']] : []).concat([two ? ['Each fortnight', wk * 2, money(wk) + ' a week, ' + on] : ['Each week', wk, on.charAt(0).toUpperCase() + on.slice(1)]]); }
     if (!p || !p.date || !w) { const up = Number(r.upfront); return r.weekly ? (isFinite(up) && up ? [['To get started', up, '']] : []).concat([['Each week', Number(r.weekly), '']]) : []; }
     const today = Number(p.today) || 0, first = Number(fp ? fp.amount : p.first), now = p.date <= sydToday(), out = [], same = Math.abs(first - w) < 0.005;
     if (today) out.push(['Today', today, cap(fees)]);
@@ -213,7 +216,7 @@ pre{white-space:pre-wrap;font-size:12.5px;background:#f2f5f3;border-radius:10px;
       (ms.length ? '<div class="card" style="padding:8px 18px">' + ms.map((m) => '<div class="pl"><div><b>' + esc(m.name || 'Member') + '</b><small>' + esc(m.tier) + (CLASSES(m.tier) ? ' \u00b7 ' + CLASSES(m.tier) : '') + '</small></div></div>').join('') + '</div>' : '') +
       payBoxes() +
       (r.weekly ? '<p class="muted" style="margin:-4px 0 14px">Your weekly rate increases by 3% every 52 weeks from the start of your membership.</p>' : '') +
-      '<div class="card"><b>Three quick steps</b><div class="stp"><i class="y">1</i><span><b>Joining form</b> \u00b7 about 2 minutes, saves as you go</span></div><div class="stp"><i>2</i><span><b>Payment setup</b> \u00b7 a secure link from our billing partner</span></div><div class="stp"><i>3</i><span><b>First class</b> \u00b7 see you on the mats</span></div>' +
+      '<div class="card"><b>Three quick steps</b><div class="stp"><i class="y">1</i><span><b>Joining form</b> \u00b7 about 2 minutes, saves as you go</span></div><div class="stp"><i>2</i><span>' + (D.payer ? '<b>Payments</b> \u00b7 nothing to set up, we\u2019ll update the direct debit you already have' : '<b>Payment setup</b> \u00b7 a secure link from our billing partner') + '</span></div><div class="stp"><i>3</i><span><b>First class</b> \u00b7 see you on the mats</span></div>' +
       '<button class="btn" id="startF" type="button">Start the joining form</button></div>' +
       '<p class="muted" style="text-align:center">Something not right? Call 02 9569 1943 or reply to our text.</p>';
     document.getElementById('startF').onclick = () => { intro = false; render(); window.scrollTo(0, 0); };
@@ -288,7 +291,7 @@ pre{white-space:pre-wrap;font-size:12.5px;background:#f2f5f3;border-radius:10px;
       (pay ? '<div style="text-align:left;margin-top:14px"><div class="stp"><i style="background:var(--g2);color:#fff">&#10003;</i><span style="color:var(--mut)"><s>Joining form</s></span></div><div class="stp"><i class="y">2</i><span><b>Payment setup, now</b></span></div><div class="stp"><i>3</i><span>First class</span></div>' +
         '<div class="terms" style="margin:14px 0"><b>Who you\u2019ll see</b><br>Our billing partner, Educational Funding Company (EFC), runs AMA\u2019s direct debits, so their page shows their name, not ours. Have your bank or card details ready.</div>' + amounts +
         (PW ? '<div id="pwBox"><a class="btn" id="pwGo" href="' + esc(pay) + '" target="efcpay" rel="noopener">Set up payments now</a></div>' : '<a class="btn" href="' + esc(pay) + '" rel="noopener">Set up payments now</a>') + '<p class="muted" style="text-align:center">We\u2019ve also texted and emailed you this link, so you can do it later.</p></div>'
-      : '<p class="muted">Next: we\u2019ll set up your payments with our billing partner, Educational Funding Company, and be in touch. Your enrolment is confirmed once that\u2019s done.</p>') +
+      : D.payer ? amounts + '<p class="muted">There\u2019s nothing for you to set up: we\u2019ll update the direct debit you already have.</p>' : '<p class="muted">Next: we\u2019ll set up your payments with our billing partner, Educational Funding Company, and be in touch. Your enrolment is confirmed once that\u2019s done.</p>') +
       '<p class="muted">We\u2019ve emailed you a copy of your signed form, with the membership terms. Questions? Call us on 02 9569 1943.</p>');
     if (pay && PW) payWatch(pay, first);
     window.scrollTo(0, 0);

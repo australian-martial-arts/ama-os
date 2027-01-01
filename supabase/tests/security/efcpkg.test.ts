@@ -176,3 +176,14 @@ Deno.test("joining form: what the family is told is exactly what their EFC link 
   assertEquals(P({ [JF.params]: "f=205&x=-50" }), [0, 190, "2026-12-29", J, false]);
   assertEquals(P({ [JF.summary]: "Existing family member: Yes" }), null);
 });
+
+import { payerFrom, payerLive } from "../../functions/_shared/efcjoin.ts";
+Deno.test("a family already paying is found, whichever child the payment is on, and a silent EFC never counts as no", async () => {
+  const sub = (x: Record<string, unknown>) => ({ description: "2x kickstarter", frequency: "twoWeeks", followingPaymentAmount: 187, ...x });
+  const get = (subs: Record<string, unknown[]>, code = 200) => (p: string) => Promise.resolve(p.startsWith("/members/query") ? { code: 200, body: { records: Object.keys(subs).map((id) => ({ id })) } } : { code, body: { records: subs[p.split("/")[2]] } });
+  assertEquals(await payerLive("+61400000000", get({ a: [], b: [sub({})] }), "2027-01-02"), { every: "twoWeeks", label: "2x kickstarter $187 a fortnight" });
+  assertEquals(await payerLive("+61400000000", get({ a: [sub({ cancelled: true }), sub({ endDate: "2026-11-05T00:00:00" }), sub({ frequency: "once" })] }), "2027-01-02"), null);
+  assertEquals(await payerLive("+61400000000", get({}), "2027-01-02"), null);
+  let threw = false; try { await payerLive("+61400000000", get({ a: [] }, 500), "2027-01-02"); } catch { threw = true; } assertEquals(threw, true);
+  assertEquals(payerFrom([{ d: "A", f: "week", a: 50 }, { d: "B", f: "twoWeeks", a: 90 }])?.every, "");
+});

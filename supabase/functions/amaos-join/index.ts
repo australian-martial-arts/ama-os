@@ -11,7 +11,7 @@ import { cors, sql } from "../_shared/amaos.ts";
 import { key as secretKey } from "../_shared/keys.ts";
 import { agreementPdf } from "../_shared/signpdf.ts";
 import { joiningTerms } from "../_shared/terms.ts";
-import { joinLink, planFor, planSent } from "../_shared/efcjoin.ts";
+import { joinLink, payerOf, planFor, planSent } from "../_shared/efcjoin.ts";
 import { photoOn, readPhotos, savePhotos } from "../_shared/joinphoto.ts";
 
 type Row = Record<string, unknown>;
@@ -91,7 +91,8 @@ async function load(cid: string) {
   // 29 Dec 2026 (Tate): a recommendation sent after their last form (changed or resent) opens the form fresh, so they can submit the new one
   const done = await sql`select j.at from ama_os.joins j where j.cid = ${cid} and j.result like 'ok%'
     and not exists (select 1 from ama_os.audit a where a.action = 'recsend' and a.detail->>'cid' = ${cid} and a.at > j.at) order by j.at desc limit 1`;
-  return { ok: true, known, plan: await planFor(cid, cf, loc), firstPay: done.length ? await planSent(cid) : null, photos: await photoOn(/test/i.test(s(c.firstName) + " " + s(c.lastName))), draft: d.length ? d[0].data : null, draftAt: d.length ? d[0].at : null, submittedAt: done.length ? done[0].at : null, pay: done.length ? payOf(cf) : "",
+  const payer = await payerOf(s(c.phone)).catch(() => null); // already pays by direct debit: that payment is changed, so no first payment or link
+  return { ok: true, known, payer: payer ? { every: payer.every } : null, plan: payer ? null : await planFor(cid, cf, loc), firstPay: done.length ? await planSent(cid) : null, photos: await photoOn(/test/i.test(s(c.firstName) + " " + s(c.lastName))), draft: d.length ? d[0].data : null, draftAt: d.length ? d[0].at : null, submittedAt: done.length ? done[0].at : null, pay: done.length ? payOf(cf) : "",
     rec: { location: r.loc, weekly: r.weekly, upfront: r.upfront, members: r.members, memberships: s(cf[F.memberships]) },
     ...(await joiningTerms(TERMS, TERMS_VERSION).then((t) => ({ terms: t.lines, version: t.version }))), agree: AGREE, photoNo: PHOTO_NO, locations: LOCATIONS, programs: PROGRAMS };
 }
@@ -214,6 +215,8 @@ Deno.serve(async (req) => {
         const L = await joinLink(cid, cf, { first: v.first_name, last: v.last_name, phone: mobile(v.phone), email: v.email, student: v.names[0] ?? "", dob: v.dobs[0] ?? "", location: v.location, names: v.names.slice(0, v.count), dobs: v.dobs.slice(0, v.count) });
         if ("link" in L && L.link && "terms" in L && L.terms) firstPay = { amount: Number((L.terms as Row).firstPaymentAmount), date: s((L.terms as Row).firstPaymentDate), today: Number((L.terms as Row).signUpFee) || 0 };
         if ("link" in L && L.link) await ghl("/contacts/" + cid, "PUT", { customFields: [{ id: F.efc, field_value: L.link }, { id: F.manual, field_value: "No" }] });
+        else if ("payer" in L && L.payer) { await ghl("/contacts/" + cid, "PUT", { customFields: [{ id: F.manual, field_value: "Yes" }] }); // the office's job, as for any existing family: no link goes out
+          warn = (warn ? warn + "; " : "") + L.skip + ": change that payment, don't set up a second one"; }
         else if ("fail" in L && L.fail) warn = (warn ? warn + "; " : "") + "own EFC link failed, kept the usual link (" + String(L.fail).slice(0, 100) + ")";
       } catch (e) { console.log("join efc link " + cid + " " + e); }
       await ghl(`/contacts/${cid}/workflow/${WORKFLOW}`, "POST", {});
