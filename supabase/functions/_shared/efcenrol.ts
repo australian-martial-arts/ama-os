@@ -48,8 +48,10 @@ export type Student = { name: string; dob: string; code: string; art: string };
 export type Family = { first: string; last: string; phone: string; email: string };
 
 /** Queue a family when their link is made. */
-export async function queueEnrol(cid: string, school: string, head: string, fam: Family, students: Student[], start: string) {
-  await sql`insert into ama_os.join_enrol (cid, school, head, data, status) values (${cid}, ${school}, ${head}, ${sql.json({ fam, students, start } as never)}, 'waiting')`;
+export async function queueEnrol(cid: string, school: string, head: string, fam: Family, students: Student[], start: string, pay?: { url: string; expires: string; terms: Row }) {
+  await sql`insert into ama_os.join_enrol (cid, school, head, data, status, url, expires, terms) values (${cid}, ${school}, ${head}, ${sql.json({ fam, students, start } as never)}, 'waiting', ${pay?.url ?? null}, ${pay?.expires ?? null}, ${pay ? sql.json(pay.terms as never) : null})`;
+  // a family who sent the form again has one place in the queue, so one payment never enrols them twice
+  await sql`update ama_os.join_enrol set status = 'replaced' where cid = ${cid} and status = 'waiting' and id < (select max(id) from ama_os.join_enrol where cid = ${cid})`;
 }
 
 const syd = () => new Date().toLocaleDateString("en-CA", { timeZone: "Australia/Sydney" });
@@ -130,19 +132,20 @@ export async function enrolFamily(job: Row, force = false) {
 
 /** The timer: every queued family whose link is still live. */
 export async function enrolTick() {
-  const jobs = await sql`select id, cid, school, head, data, at from ama_os.join_enrol where status = 'waiting' and at > now() - interval '14 days' order by id limit 20`;
+  const jobs = await sql`select id, cid, school, head, data, at, url from ama_os.join_enrol where status = 'waiting'
+    and case when url is null then at > now() - interval '14 days' else expires > now() - interval '1 day' end order by checked_at nulls first, id limit 20`; // a lasting link is only asked about while an EFC link is live
   const res: Row[] = [];
   for (const j of jobs) {
     try {
       const r = await enrolFamily(j as Row);
-      if ("wait" in r) { await sql`update ama_os.join_enrol set status = ${r.wait === "lapsed" ? "lapsed" : "waiting"}, log = ${sql.json(r as never)} where id = ${j.id}`; res.push({ id: j.id, ...r }); continue; }
+      if ("wait" in r) { await sql`update ama_os.join_enrol set status = ${r.wait === "lapsed" && !j.url ? "lapsed" : "waiting"}, checked_at = now(), log = ${sql.json(r as never)} where id = ${j.id}`; res.push({ id: j.id, ...r }); continue; }
       const bad = (r.students as Row[]).some((x) => x.error);
       await sql`update ama_os.join_enrol set status = ${bad ? "partial" : "done"}, log = ${sql.json(r as never)}, done_at = now() where id = ${j.id}`;
       await sql`insert into ama_os.audit (actor, action, detail) values ('AMA OS (enrolment)', 'joinenrol', ${sql.json({ cid: j.cid, school: j.school, ...r } as never)})`.catch(() => {});
       res.push({ id: j.id, status: bad ? "partial" : "done" });
-    } catch (e) { res.push({ id: j.id, error: String((e as Error).message ?? e).slice(0, 160) }); }
+    } catch (e) { await sql`update ama_os.join_enrol set checked_at = now() where id = ${j.id}`.catch(() => {}); res.push({ id: j.id, error: String((e as Error).message ?? e).slice(0, 160) }); }
   }
-  await sql`update ama_os.join_enrol set status = 'expired' where status = 'waiting' and at <= now() - interval '14 days'`.catch(() => {});
+  await sql`update ama_os.join_enrol set status = 'expired' where status = 'waiting' and case when url is null then at <= now() - interval '14 days' else at <= now() - interval '60 days' and expires < now() - interval '1 day' end`.catch(() => {});
   return { ok: true, checked: jobs.length, res };
 }
 

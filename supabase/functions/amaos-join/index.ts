@@ -151,7 +151,7 @@ Deno.serve(async (req) => {
       return json({ ok: true });
     }
     if (act === "paystate") { // 29 Dec 2026 (Tate, preview): the done screen waits while EFC's page is open and shows "Payments set up" once EFC says the sign-up is complete
-      const j = await sql`select school, head from ama_os.join_enrol where cid = ${cid} order by at desc limit 1`;
+      const j = await sql`select school, head from ama_os.join_enrol where cid = ${cid} order by id desc limit 1`;
       if (!j.length) return json({ ok: true, state: "none" });
       const hit = PAYC.get(cid); if (hit && Date.now() - hit.at < 4000) return json({ ok: true, state: hit.state });
       try {
@@ -161,6 +161,9 @@ Deno.serve(async (req) => {
         return json({ ok: true, state });
       } catch (e) { console.log("join paystate " + cid + " " + e); return json({ ok: true, state: "unknown" }); }
     }
+    if (act === "payopen") { // 2 Jan 2027 (Tate): the payment link that doesn't expire (site/pay/)
+      const r = await (await import("../_shared/efcpay.ts")).payOpen(cid, async () => /^yes/i.test(s((await contact(cid)).cf[F.manual])));
+      return json({ ok: true, ...r }); }
     if (act !== "submit") return json({ ok: false, error: "Unknown request" });
     const { v, missing } = check((b.data ?? {}) as Row), sig = s(b.sig), preview = !!b.preview;
     if (missing.length) return json({ ok: false, error: "Please add " + missing.join(", ") + "." });
