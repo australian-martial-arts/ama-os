@@ -30,7 +30,7 @@ async function ghlContacts(): Promise<{ first: string; last: string; phone: stri
   return out;
 }
 
-async function build(): Promise<{ xml: string; count: number; at: string }> {
+async function build(): Promise<{ xml: string; yxml: string; count: number; at: string }> {
   const staff = (await sql`select name, phone from ama_os.staff where coalesce(phone, '') <> '' and active`)
     .map((x) => { const n = s(x.name).split(/\s+/); return { first: n[0] ?? "", last: (n.slice(1).join(" ") + " (AMA staff)").trim(), phone: s(x.phone) }; });
   const seen = new Set<string>(), rows: { first: string; last: string; phone: string }[] = [];
@@ -41,10 +41,13 @@ async function build(): Promise<{ xml: string; count: number; at: string }> {
   }
   const xml = '<?xml version="1.0" encoding="UTF-8"?>\n<AddressBook>\n' + rows.map((c) =>
     `<Contact><FirstName>${esc(c.first || c.last)}</FirstName><LastName>${esc(c.first ? c.last : "")}</LastName><Phone type="Mobile"><phonenumber>${esc(c.phone)}</phonenumber><accountindex>1</accountindex></Phone></Contact>`).join("\n") + "\n</AddressBook>\n";
-  return { xml, count: rows.length, at: new Date().toISOString() };
+  // 2 Jan 2027 (Tate: the Marrickville Yealink T54Ws, 301 and 302): the same list in Yealink's remote phone book format
+  const yxml = '<?xml version="1.0" encoding="UTF-8"?>\n<YealinkIPPhoneDirectory>\n' + rows.map((c) =>
+    `<DirectoryEntry><Name>${esc([c.first, c.last].filter(Boolean).join(" "))}</Name><Telephone>${esc(c.phone)}</Telephone></DirectoryEntry>`).join("\n") + "\n</YealinkIPPhoneDirectory>\n";
+  return { xml, yxml, count: rows.length, at: new Date().toISOString() };
 }
 /** The phonebook, renewed every 6 hours (an older copy is served at once and renewed behind it). */
-export async function phonebook() { return await cachedNow("phonebook_xml", 6 * 3600, build); }
+export async function phonebook() { const pb = await cachedNow("phonebook_xml", 6 * 3600, build); return pb.yxml ? pb : await build(); }
 export async function phonebookKeyOk(given: string) {
   const want = s((await sql`select value from ama_os.connections where name = 'PHONEBOOK_KEY'`)[0]?.value);
   if (!want || given.length !== want.length) return false; let d = 0; for (let i = 0; i < want.length; i++) d |= want.charCodeAt(i) ^ given.charCodeAt(i); return d === 0;
