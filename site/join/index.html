@@ -133,10 +133,11 @@ pre{white-space:pre-wrap;font-size:12.5px;background:#f2f5f3;border-radius:10px;
       const wk = Number(r.weekly), up = Number(r.upfront) - wk, two = D.payer.every === 'twoWeeks', on = 'on the direct debit you already have';
       return (up > 0.005 ? [['To get started', up, 'Joining costs']] : []).concat([two ? ['Each fortnight', wk * 2, money(wk) + ' a week, ' + on] : ['Each week', wk, on.charAt(0).toUpperCase() + on.slice(1)]]); }
     if (!p || !p.date || !w) { const up = Number(r.upfront); return r.weekly ? (isFinite(up) && up ? [['To get started', up, '']] : []).concat([['Each week', Number(r.weekly), '']]) : []; }
-    const today = Number(p.today) || 0, first = Number(fp ? fp.amount : p.first), now = p.date <= sydToday(), out = [], same = Math.abs(first - w) < 0.005;
+    const two = (D.plan || {}).per === 2, each = two ? w * 2 : w, wks = two ? 'fortnight' : 'week'; // 2 Jan 2027 (Tate): some families pay fortnightly
+    const today = Number(p.today) || 0, first = Number(fp ? fp.amount : p.first), now = p.date <= sydToday(), out = [], same = Math.abs(first - each) < 0.005;
     if (today) out.push(['Today', today, cap(fees)]);
-    if (!same) out.push([now ? 'Today' : 'First payment, ' + dNice(p.date), first, first > w ? cap(fees) + (free ? ' and a week of classes' : ' and first week') : 'Your first week, less your discount']);
-    out.push([same ? (now ? 'Each week, from today' : 'Each week from ' + dNice(p.date)) : 'Then each week from ' + dNice(dPlus(p.date, 7)), w, 'Direct debit, paid in advance']);
+    if (!same) out.push([now ? 'Today' : 'First payment, ' + dNice(p.date), first, first > each ? cap(fees) + (free ? ' and a ' + wks + ' of classes' : ' and first ' + wks) : 'Your first ' + wks + ', less your discount']);
+    out.push([same ? (now ? 'Each ' + wks + ', from today' : 'Each ' + wks + ' from ' + dNice(p.date)) : 'Then each ' + wks + ' from ' + dNice(dPlus(p.date, two ? 14 : 7)), each, two ? money(w) + ' a week, paid in advance' : 'Direct debit, paid in advance']);
     return out;
   }
   const payBoxes = (fp) => { const a = payRows(fp); return a.length ? '<div class="mny' + (a.length === 1 ? ' one' : a.length === 3 ? ' three' : '') + '">' + a.map((x, i) => '<div class="' + (i ? 'b' : 'a') + '"><span>' + esc(x[0]) + '</span><strong' + (i ? ' style="color:var(--g)"' : '') + '>' + money(x[1]) + '</strong>' + (x[2] ? '<span>' + esc(x[2]) + '</span>' : '') + '</div>').join('') + '</div>' +

@@ -182,8 +182,20 @@ Deno.test("a family already paying is found, whichever child the payment is on, 
   const sub = (x: Record<string, unknown>) => ({ description: "2x kickstarter", frequency: "twoWeeks", followingPaymentAmount: 187, ...x });
   const get = (subs: Record<string, unknown[]>, code = 200) => (p: string) => Promise.resolve(p.startsWith("/members/query") ? { code: 200, body: { records: Object.keys(subs).map((id) => ({ id })) } } : { code, body: { records: subs[p.split("/")[2]] } });
   assertEquals(await payerLive("+61400000000", get({ a: [], b: [sub({})] }), "2027-01-02"), { every: "twoWeeks", label: "2x kickstarter $187 a fortnight" });
-  assertEquals(await payerLive("+61400000000", get({ a: [sub({ cancelled: true }), sub({ endDate: "2026-11-05T00:00:00" }), sub({ frequency: "once" })] }), "2027-01-02"), null);
+  assertEquals(await payerLive("+61400000000", get({ a: [sub({ cancelled: true }), sub({ endDate: "2026-11-05T00:00:00" }), sub({ endDate: "2027-01-14T00:00:00" }), sub({ frequency: "once" })] }), "2027-01-02"), null);
   assertEquals(await payerLive("+61400000000", get({}), "2027-01-02"), null);
   let threw = false; try { await payerLive("+61400000000", get({ a: [] }, 500), "2027-01-02"); } catch { threw = true; } assertEquals(threw, true);
   assertEquals(payerFrom([{ d: "A", f: "week", a: 50 }, { d: "B", f: "twoWeeks", a: 90 }])?.every, "");
+});
+
+import { twoWeeksPkg } from "../../functions/_shared/efcjoin.ts";
+Deno.test("a family paying fortnightly: two weeks at a time on the fortnightly package, and no link without one", () => {
+  const today = new Date("2027-01-02T02:00:00Z"), cf = { [JF.combo]: "K,K,K", [JF.weekly]: "128.00", [JF.dueToday]: "128.00", [JF.promotion]: "None", [JF.params]: "w=128.00&u=128.00&f=0.00&x=0.00&ls=2027-01-14&fq=2" };
+  const t = termsOf(cf, { "K,K,K": "weekly", "2W": "two" }, today, "Marrickville"); assertEquals(t.ok && t.body, { packageId: "two", signUpFee: 0, firstPaymentDate: "2027-01-14", firstPaymentAmount: 256, followingPaymentAmount: 256 });
+  assertEquals(planFrom(cf, today, "Marrickville"), { today: 0, first: 256, date: "2027-01-14", weekly: 128, per: 2, fees: "uniform and joining fees", freeWeek: false });
+  if (t.ok) { const n = noteOf(cf, t, ["A", "B", "C"], "Marrickville", today); assertEquals(/Family weekly: \$128\.00, taken as \$256\.00 a fortnight/.test(n) && /then \$256\.00 a fortnight\./.test(n), true); }
+  assertEquals(termsOf(cf, { "K,K,K": "weekly" }, today, "Marrickville"), { ok: false, why: "no fortnightly package in EFC" }); // never the weekly one
+  const fees = termsOf({ ...cf, [JF.params]: "w=128&u=333&f=205&x=0&fq=2" }, { "2W": "two" }, today, "Marrickville"); assertEquals(fees.ok && [fees.body.firstPaymentAmount, fees.body.followingPaymentAmount], [461, 256]);
+  const P = (name: string, frequency: string, id: string) => ({ id, name, subscription: { frequency } });
+  assertEquals(twoWeeksPkg({ records: [P("Once Per Week Free Uniform", "twoWeeks", "x"), P("AMA Fortnightly", "week", "y"), P("AMA Fortnightly", "twoWeeks", "z")] }), "z"); assertEquals(twoWeeksPkg({ records: [] }), "");
 });

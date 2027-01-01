@@ -28,6 +28,10 @@ export async function joinMode(): Promise<"off" | "test" | "on"> {
   const v = s((await sql`select value from ama_os.settings where key = 'join_efc_links'`.catch(() => []))[0]?.value);
   return v === "on" || v === "test" ? v : "off";
 }
+const TWO = "2W"; // the key for the fortnightly package
+/** EFC's package for fortnightly payments at this school: named "AMA Fortnightly", taken every two weeks. */
+export const twoWeeksPkg = (body: unknown) => { const p = listOf(body).find((x) => /^ama fortnightly\b/i.test(s(x.name ?? x.title)) && s((x.subscription as Row | undefined)?.frequency) === "twoWeeks"); return p ? s(p.id ?? p.packageId) : ""; };
+export const fortnightly = (cf: Row) => new URLSearchParams(s(cf[JF.params])).get("fq") === "2";
 const money = (v: unknown) => { const x = s(v).replace(/[$,\s]/g, ""); if (!x) return NaN; return /^nothing$/i.test(x) ? 0 : Number(x); };
 const sydDate = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
 
@@ -51,7 +55,9 @@ export function termsOf(cf: Row, pkg: Record<string, string>, today: Date, schoo
   const key = s(cf[JF.combo]).split(",").map((x) => x.trim().toUpperCase()).filter(Boolean).sort().join(",");
   if (/existing family member:\s*yes/i.test(s(cf[JF.summary]))) return { ok: false as const, why: "existing family: the office sets up payment" };
   if (!SCHOOLS.includes(school)) return { ok: false as const, why: "no school" };
-  const packageId = pkg[key]; if (!packageId) return { ok: false as const, why: "no package for " + (key || "this mix") };
+  // 2 Jan 2027 (Tate): paid fortnightly (fq=2 from the recommendation). How often EFC takes it comes from the package, so these use the one named
+  // "AMA Fortnightly" (twoWeeksPkg); the amounts are always this family's own, two weeks at a time
+  const per = q.get("fq") === "2" ? 2 : 1, packageId = pkg[per === 2 ? TWO : key]; if (!packageId) return { ok: false as const, why: per === 2 ? "no fortnightly package in EFC" : "no package for " + (key || "this mix") };
   const weekly = [money(cf[JF.weekly]), money(q.get("w"))].find((n) => Number.isFinite(n) && n > 0);
   const fee = [money(cf[JF.dueToday]), money(q.get("u"))].find((n) => Number.isFinite(n) && n >= 0);
   if (weekly === undefined) return { ok: false as const, why: "no weekly amount" };
@@ -73,18 +79,19 @@ export function termsOf(cf: Row, pkg: Record<string, string>, today: Date, schoo
   // "same for uniform": both go in EFC's own joining fee (signUpFee, taken as they sign up); the first debit is then just the week
   const far = start !== today && later > sydDate(new Date(today.getTime() + ON_SPOT_AFTER_DAYS * 864e5));
   const now = far ? Math.max(0, signUp) : 0;
-  if (r2(signUp - now + weekly) <= 0) return { ok: false as const, why: "the discount covers the whole first payment" };
-  const body: Row = { packageId, signUpFee: now, firstPaymentDate: sydDate(weekToday ? start : new Date(start.getTime() + 7 * 864e5)), firstPaymentAmount: r2(signUp - now + weekly), followingPaymentAmount: r2(weekly) };
-  return { ok: true as const, key, promo, weekToday, later: start === today ? "" : later, body };
+  const each = r2(weekly * per);
+  if (r2(signUp - now + each) <= 0) return { ok: false as const, why: "the discount covers the whole first payment" };
+  const body: Row = { packageId, signUpFee: now, firstPaymentDate: sydDate(weekToday ? start : new Date(start.getTime() + 7 * 864e5)), firstPaymentAmount: r2(signUp - now + each), followingPaymentAmount: each };
+  return { ok: true as const, key, per, promo, weekToday, later: start === today ? "" : later, body };
 }
 
 /** 2 Jan 2027 (Tate: "have this show correctly for different dates"): what the family is told they pay and when, from the same terms as
  *  their EFC link, so the joining form can't say something else. Amounts never include the package, which only EFC needs. */
-export type Plan = { today: number; first: number; date: string; weekly: number; fees: string; freeWeek: boolean };
+export type Plan = { today: number; first: number; date: string; weekly: number; fees: string; freeWeek: boolean; per?: number }; // per 2: taken every fortnight (weekly is still a week's worth)
 export function planFrom(cf: Row, today: Date, school: string, later = ""): Plan | null {
   const any = new Proxy({} as Record<string, string>, { get: () => "any" });
   const t = termsOf(cf, any, today, SCHOOLS.includes(school) ? school : SCHOOLS[0], later); if (!t.ok) return null; // existing families: the office sets payment up
-  return { today: Number(t.body.signUpFee), first: Number(t.body.firstPaymentAmount), date: s(t.body.firstPaymentDate), weekly: Number(t.body.followingPaymentAmount),
+  return { today: Number(t.body.signUpFee), first: Number(t.body.firstPaymentAmount), date: s(t.body.firstPaymentDate), weekly: Math.round(Number(t.body.followingPaymentAmount) / t.per * 100) / 100, ...(t.per === 2 ? { per: 2 } : {}),
     fees: t.promo || extraOf(cf) ? "joining costs" : "uniform and joining fees", freeWeek: !t.weekToday }; // a promotion or a one-off changes what is in it
 }
 /** 2 Jan 2027 (Tate): a family already paying by direct debit never gets a second sign-up, even when the recommendation said "existing family: No":
@@ -103,10 +110,20 @@ export async function payerOf(phone: string): Promise<Payer | null> {
 }
 /** From EFC itself, at the moment a link would be made. Throws when EFC doesn't answer, so no link is made on a guess. */
 export async function payerLive(phone: string, get: (path: string) => Promise<{ code: number; body: unknown }>, today: string): Promise<Payer | null> {
+  const soon = sydDate(new Date(new Date(today + "T02:00:00Z").getTime() + 45 * 864e5)); // cancelled in EFC with its last payment still to come: it's ending, so not one to change
   const q = await get("/members/query?telephone=" + encodeURIComponent(phone) + "&pageSize=20"); if (q.code !== 200) throw new Error("EFC member search " + q.code);
   const subs = (await Promise.all(listOf(q.body).map(async (m) => { const r = await get("/members/" + s(m.id ?? m.memberId) + "/subscriptions"); if (r.code !== 200) throw new Error("EFC subscriptions " + r.code);
     const o = (r.body ?? {}) as Row; return Array.isArray(r.body) || !Array.isArray(o.subscriptions) ? listOf(r.body) : o.subscriptions as Row[]; }))).flat();
-  return payerFrom(subs.filter((x) => x.cancelled !== true && !s(x.cancelledOn) && (!s(x.endDate) || s(x.endDate).slice(0, 10) >= today)).map((x) => ({ d: s(x.description), f: s(x.frequency), a: Number(x.followingPaymentAmount) || 0 })));
+  return payerFrom(subs.filter((x) => x.cancelled !== true && !s(x.cancelledOn) && (!s(x.endDate) || s(x.endDate).slice(0, 10) > soon)).map((x) => ({ d: s(x.description), f: s(x.frequency), a: Number(x.followingPaymentAmount) || 0 })));
+}
+/** What the form shows: the daily copy says they pay, so EFC is asked whether that's still so (the office may have cancelled it since). */
+export async function payerNow(phone: string): Promise<Payer | null> {
+  const own = await payerOf(phone); if (!own) return null;
+  try {
+    const at = await sql`select distinct p.school from ama_os.efc_people p join ama_os.efc_subs x using (member_id) where p.m9 = ${phone.replace(/\D/g, "").slice(-9)} and p.left_on is null and jsonb_array_length(coalesce(x.subs, '[]')) > 0`;
+    for (const r of at) { const school = s(r.school), loc = await efcLoc(school), p = await payerLive(phone, (x) => efcGetFull(school, "/version/1/locations/" + loc + x), sydDate(new Date())); if (p) return p; }
+    return null;
+  } catch (e) { console.log("payer check " + String(e).slice(0, 120)); return own; } // EFC didn't answer: keep to what we know
 }
 const laterDay = async (cid: string) => s(((await sql`select data from ama_os.cache where key = ${"later_start:" + cid}`.catch(() => []))[0]?.data as Row | undefined)?.day);
 export async function planFor(cid: string, cf: Row, school: string) { return await joinMode() === "off" ? null : planFrom(cf, new Date(), school, await laterDay(cid)); }
@@ -118,25 +135,25 @@ export async function planSent(cid: string) {
 
 const $ = (n: number) => "$" + n.toFixed(2);
 /** The note on the family's EFC profile: what each student pays and why (discounts, special rate, promotion) and the link's terms. Pure. */
-export function noteOf(cf: Row, t: { promo: string; weekToday: boolean; later?: string; body: Row }, names: string[], school: string, today: Date) {
+export function noteOf(cf: Row, t: { promo: string; weekToday: boolean; later?: string; per?: number; body: Row }, names: string[], school: string, today: Date) {
   const sum = s(cf[JF.summary]), line = (k: string) => (sum.split("\n").find((l) => l.toLowerCase().startsWith(k.toLowerCase())) ?? "").slice(k.length).trim();
   const rows = JF.pkg.map((id, i) => ({ name: s(names[i]) || "Student " + (i + 1), pkg: s(cf[id]), rate: money(cf[JF.rate[i]]) })).filter((r) => r.pkg);
   const disc = Math.max(0, rows.length - 2); // 25% off from the third member, on the cheapest (the page's rule)
   const off = new Set(rows.map((r, i) => i).filter((i) => !/special rate/i.test(rows[i].pkg)).sort((a, b) => (rows[a].rate || 0) - (rows[b].rate || 0)).slice(0, disc));
   const special = (s(sum).match(/SPECIAL RATE approved by[^\n]*/) ?? [""])[0].replace(/\s*(MANUAL BILLING - do not use the standard EFC package\.|Payment: the family gets their own EFC link[^\n]*)$/, "").trim();
-  const b = t.body, wk = Number(b.followingPaymentAmount), spot = Number(b.signUpFee || 0), fee = Math.round((Number(b.firstPaymentAmount) - wk) * 100) / 100; // the fees in the first debit
+  const two = t.per === 2, b = t.body, each = Number(b.followingPaymentAmount), wk = two ? each / 2 : each, spot = Number(b.signUpFee || 0), fee = Math.round((Number(b.firstPaymentAmount) - each) * 100) / 100; // the fees in the first debit
   const out = ["AMA OS: membership breakdown (" + school + ", joining form " + sydDate(today) + ")", ""];
   out.push("Students:");
   for (const [i, r] of rows.entries()) out.push("- " + r.name + ": " + r.pkg + (Number.isFinite(r.rate) ? ", " + $(r.rate) + "/week" : "") + (off.has(i) && Number.isFinite(r.rate) ? " (25% family discount, normally " + $(r.rate / 0.75) + ")" : "") + (/special rate/i.test(r.pkg) ? " (special rate)" : ""));
   if (!rows.length && line("Members:")) out.push("- " + line("Members:"));
-  out.push("", "Family weekly: " + $(wk) + (disc ? " (family discount applied)" : ""));
-  out.push("First debit: " + $(Number(b.firstPaymentAmount)) + " on " + s(b.firstPaymentDate) + " = " + (spot || !fee ? "" : fee < 0 ? "discount -" + $(-fee) + " + " : "uniform and joining " + $(fee) + " + ") + (t.weekToday ? "first week " : "second week (first week free) ") + $(wk) + ". " + (spot ? "Uniform and joining " + $(spot) + " is paid at sign-up, as they start more than 2 weeks away." : "Nothing is taken at sign-up."));
+  out.push("", "Family weekly: " + $(wk) + (two ? ", taken as " + $(each) + " a fortnight" : "") + (disc ? " (family discount applied)" : ""));
+  out.push("First debit: " + $(Number(b.firstPaymentAmount)) + " on " + s(b.firstPaymentDate) + " = " + (spot || !fee ? "" : fee < 0 ? "discount -" + $(-fee) + " + " : "uniform and joining " + $(fee) + " + ") + (two ? "first fortnight " : t.weekToday ? "first week " : "second week (first week free) ") + $(each) + ". " + (spot ? "Uniform and joining " + $(spot) + " is paid at sign-up, as they start more than 2 weeks away." : "Nothing is taken at sign-up."));
   const inc = line("First payment includes:").replace(/\.\s*Referrers get.*$/, ""); if (inc) out.push("Fees include: " + inc);
   if (t.later) out.push("Starts later: " + t.later + ". First debit " + s(b.firstPaymentDate) + ".");
   if (t.promo) out.push("Promotion: " + t.promo + " (free uniform, first week free; debits start " + s(b.firstPaymentDate) + ")");
   if (special) out.push("Special rate: " + special.replace(/^SPECIAL RATE /, ""));
   const by = line("Recommended by:"); if (by) out.push("Recommended by: " + by);
-  out.push("", "Payment link terms (made by AMA OS): sign-up " + $(Number(b.signUpFee || 0)) + ", first debit " + $(Number(b.firstPaymentAmount)) + " on " + s(b.firstPaymentDate) + ", then " + $(wk) + " a week.");
+  out.push("", "Payment link terms (made by AMA OS): sign-up " + $(Number(b.signUpFee || 0)) + ", first debit " + $(Number(b.firstPaymentAmount)) + " on " + s(b.firstPaymentDate) + ", then " + $(each) + (two ? " a fortnight." : " a week."));
   return out.join("\n");
 }
 async function addNote(school: string, loc: string, memberId: string, text: string) {
@@ -173,12 +190,14 @@ export async function joinLink(cid: string, cf: Row, fam: { first: string; last:
   const isTest = /test/i.test(fam.first + " " + fam.last);
   if (mode === "off" || (mode === "test" && !isTest)) return { skip: "switched " + mode };
   const school = SCHOOLS.includes(fam.location) ? fam.location : SCHOOLS.find((x) => x === s(cf[JF.recLocation])) ?? "";
-  const own = await payerOf(fam.phone).catch(() => null);
+  const own = await payerNow(fam.phone).catch(() => null);
   const pays = (p: Payer) => ({ skip: "already pays EFC " + p.label, payer: p });
   if (own) return pays(own);
   const later = await laterDay(cid);
-  const t = termsOf(cf, await packages(), new Date(), school, later);
-  if (!t.ok) { if (!preview) await sql`insert into ama_os.audit (actor, action, detail) values ('AMA OS (joining form)', 'joinefclink', ${sql.json({ cid, school, mode, result: "skipped", error: t.why } as never)})`.catch(() => {}); return { skip: t.why }; }
+  const two = fortnightly(cf); let pk = await packages();
+  if (two && SCHOOLS.includes(school)) try { const r = await efcGetFull(school, "/version/1/locations/" + (await efcLoc(school)) + "/packages"); pk = { ...pk, [TWO]: r.code === 200 ? twoWeeksPkg(r.body) : "" }; } catch { /* no link: the office sets it up */ }
+  const t = termsOf(cf, pk, new Date(), school, later);
+  if (!t.ok) { if (!preview) await sql`insert into ama_os.audit (actor, action, detail) values ('AMA OS (joining form)', 'joinefclink', ${sql.json({ cid, school, mode, result: "skipped", error: t.why } as never)})`.catch(() => {}); return { skip: t.why, office: two }; } // the usual link is weekly, so it's never kept for a fortnightly family
   if (preview) return { skip: "preview", terms: t.body, note: noteOf(cf, t, fam.names ?? [fam.student], school, new Date()) };
   const log = async (result: string, extra: Row) => { await sql`insert into ama_os.audit (actor, action, detail) values ('AMA OS (joining form)', 'joinefclink', ${sql.json({ cid, school, mode, result, terms: t.body, ...extra } as never)})`.catch(() => {}); };
   try {
@@ -193,7 +212,7 @@ export async function joinLink(cid: string, cf: Row, fam: { first: string; last:
     let enrol = ""; try { await queueEnrol(cid, school, m.id, { first: fam.first, last: fam.last, phone: fam.phone, email: fam.email }, studentsOf(cf, fam.names ?? [fam.student], fam.dobs ?? [fam.dob]), t.later || "", keep ? { url, expires: expires || new Date(Date.now() + 6 * 864e5).toISOString(), terms: t.body } : undefined); enrol = "queued"; } catch (e) { enrol = "failed " + String(e).slice(0, 120); }
     await log("ok", { member: m.id, created: m.created, expires, note, enrol, lasting: keep && enrol === "queued" });
     return { link: keep && enrol === "queued" ? PAY_URL + cid : url, terms: t.body };
-  } catch (e) { const msg = String((e as Error).message ?? e).slice(0, 240); await log("failed", { error: msg }); return { fail: msg }; }
+  } catch (e) { const msg = String((e as Error).message ?? e).slice(0, 240); await log("failed", { error: msg }); return { fail: msg, office: two }; }
 }
 
 /** Mark/Tate check: replay a submitted joining form through the link step without making anything (why it was or wasn't made). */

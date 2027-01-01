@@ -77,6 +77,8 @@ boot = r'''<div id="amaOsWait">Loading…</div>
         var ex = window.__amaExtra && Number(window.__amaExtra.delta) || 0; out.joining_link_params += '&x=' + ex.toFixed(2); } } /* referral discounts and management's one-offs */ } catch (e) {}
     // and each member's martial art (scripts/rec_art.js), so AMA OS enrols each child on the right EFC program and class group
     try { if (window.amaArts && out.joining_link_params) { var ar = window.amaArts(); if (ar.some(Boolean)) out.joining_link_params += '&a=' + ar.join(','); } } catch (e) {}
+    // and how often they pay (scripts/rec_art.js): fortnightly is fq=2
+    try { if (window.amaEveryVal && window.amaEveryVal() === '2' && out.joining_link_params) out.joining_link_params += '&fq=2'; } catch (e) {}
     // and "Start at a later date": the day, so the link's first payment falls on it
     try { var lc = document.getElementById('amaLaterChk'), ld = document.getElementById('amaLaterDate');
       if (lc && lc.checked && ld && /^\d{4}-\d{2}-\d{2}$/.test(ld.value) && out.joining_link_params) out.joining_link_params += '&ls=' + ld.value; } catch (e) {}

@@ -14,6 +14,8 @@ const cases = [
   ['promo-later', plan(75, 59, 38, 59, J, true), [['Today', '$75.00', 'Joining costs'], ['Each week from ' + nice(38), '$59.00']]],
   ['nofees', plan(0, 120, 0, 120), [['Each week, from today', '$120.00']]],
   ['discount-later', plan(0, 70, 31, 120, J), [['First payment, ' + nice(31), '$70.00', 'Your first week, less your discount'], ['Then each week from ' + nice(38), '$120.00']]],
+  ['fortnight', { ...plan(0, 256, 13, 128, J), per: 2 }, [['Each fortnight from ' + nice(13), '$256.00', '$128.00 a week, paid in advance']]],
+  ['fortnight-fees', { ...plan(0, 461, 0, 128), per: 2 }, [['Today', '$461.00', 'Uniform and joining fees and first fortnight'], ['Then each fortnight from ' + nice(14), '$256.00', '$128.00 a week, paid in advance']]],
   ['office', null, [['To get started', '$264.00'], ['Each week', '$59.00']]],
   ['pays-already', null, [['To get started', '$205.00', 'Joining costs'], ['Each fortnight', '$118.00', '$59.00 a week, on the direct debit you already have']], { every: 'twoWeeks' }],
 ];
