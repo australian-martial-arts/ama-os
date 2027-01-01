@@ -19,7 +19,7 @@ Deno.test({ name: "belt edits: read, save to EFC, checks, and gradings don't put
   await db.unsafe(`drop schema if exists ama_os cascade; create schema ama_os; create table ama_os.cache (key text primary key, data jsonb, at timestamptz default now()); create table ama_os.connections (name text primary key, value text);
     create table ama_os.audit (id bigserial, at timestamptz default now(), actor text, actor_login text, role text, action text, detail jsonb);
     create table ama_os.grading_new_belts (full_name text, efc_member_id text, school text, programme text, belt_from text, new_belt text, grading_date date, passed_at timestamptz)`);
-  for (const f of ["0216_belt_sync", "0239_belt_edits"]) await db.unsafe(Deno.readTextFileSync(new URL(`../../migrations/${f}.sql`, import.meta.url)).replace(/^\s*(revoke|grant) [^;]*;/gm, ""));
+  for (const f of ["0216_belt_sync", "0240_belt_edits"]) await db.unsafe(Deno.readTextFileSync(new URL(`../../migrations/${f}.sql`, import.meta.url)).replace(/^\s*(revoke|grant) [^;]*;/gm, ""));
   await db`insert into ama_os.grading_new_belts values ('Test Student', ${MID}, 'Marrickville', 'Taekwondo', 'Orange Belt', 'Green Belt', current_date - 20, now() - interval '20 days')`;
   await db`insert into ama_os.cache (key, data) values (${"mh_enrol_" + MID}, '[]')`;
   await planTick(); assertEquals((await db`select status from ama_os.belt_sync`)[0].status, "same");
