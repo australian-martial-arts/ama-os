@@ -662,7 +662,8 @@ body{background:#eceee8 !important}
     'body.amaNew #step2 .quote{display:none!important}body.amaNew #step2>.btns{display:block!important;margin:0!important}' +
     'body.amaNew .amawrap #agree{width:100%!important;border-radius:12px!important;padding:14px!important;background:' + G + '!important;font-size:15.5px!important;font-weight:600!important;letter-spacing:0!important;text-transform:none!important;box-shadow:none!important}' +
     '.amaDue{margin-top:14px;background:#E4F1E8;border-radius:12px;padding:12px 14px;font-size:13.5px}.amaDue .ln{margin-top:4px}.amaDue .ln small{display:block;color:#5a6b62;font-size:12px}' +
-    '.amaDue .tt{border-top:1px solid #c9dccf!important;font-size:16px!important}.amaNote{font-size:12.5px;color:#5a6b62;margin-top:10px;line-height:1.45}.amaWarn{margin-top:10px;background:#FFF3D6;border-radius:10px;padding:10px 12px;font-size:13px;color:#5c4400}';
+    '.amaDue .tt{border-top:1px solid #c9dccf!important;font-size:16px!important}.amaNote{font-size:12.5px;color:#5a6b62;margin-top:10px;line-height:1.45}.amaWarn{margin-top:10px;background:#FFF3D6;border-radius:10px;padding:10px 12px;font-size:13px;color:#5c4400}' +
+    '.amaDue .amaDay{border-top:0!important;margin-top:0!important;padding-top:0!important}.amaDue+.amaDue{margin-top:8px}';
   document.head.appendChild(css);
 
   var NAMES = { G: ['Gold', '3 classes a week'], K: ['Kickstarter', '2 classes a week'], U: ['Unlimited', 'Any class, any day'], P: ['Gold +', '4 classes a week'], W: ['1 Per Week', '1 class a week'] };
@@ -735,6 +736,7 @@ body{background:#eceee8 !important}
     var m = [];
     if (!val('fn')) m.push('first name'); if (!val('ph')) m.push('mobile'); if (!val('em')) m.push('email'); if (!val('loc')) m.push('location');
     if (!val('staff')) m.push('staff member'); if (!val('why')) m.push('why'); if (!val('whynow')) m.push('why now'); if (!val('score')) m.push('importance score'); if (!val('tf')) m.push('timeframe');
+    if ($('amaLaterChk') && $('amaLaterChk').checked && !val('amaLaterDate')) m.push('the start date');
     if (students().some(function (x) { return !x.c; })) m.push('a membership for every member');
     [].forEach.call(document.querySelectorAll('.amaOneWkWhy'), function (r) { if (r.offsetParent && r.value.trim().length < 4) m.push('a reason for 1 Per Week'); });
     return m;
@@ -770,6 +772,28 @@ body{background:#eceee8 !important}
   function linesOf(id) { var el = $(id); if (!el) return []; return [].map.call(el.querySelectorAll('.line'), function (l) { var sp = l.children, d = sp[0], dd = d ? d.cloneNode(true) : null, sub = '';
     if (dd) { var inner = dd.querySelector('span'); if (inner) { sub = inner.textContent.trim(); inner.remove(); } }
     return { t: dd ? dd.textContent.replace(/\s+/g, ' ').trim().replace(/ \u2014 /, ' \u00b7 ') : '', sub: sub, v: sp[sp.length - 1] ? sp[sp.length - 1].textContent.trim() : '' }; }); }
+  // 2 Jan 2027 (Tate): a later start, shown as what's paid today and what's paid on the day. More than 2 weeks away: the joining and uniform fees
+  // today, the first week on the start date. Within 2 weeks: nothing today, all of it on the start date (the same rule as their EFC link, efcjoin.ts).
+  function later() {
+    var c = $('amaLaterChk'), d = val('amaLaterDate'); if (!c || !c.checked || !/^\d{4}-\d{2}-\d{2}$/.test(d) || val('promoSel') === 'Black Friday') return null; // Black Friday has its own wording
+    var now = new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Sydney' }).format(new Date()), plus = function (x, n) { var q = new Date(x + 'T12:00:00Z'); q.setUTCDate(q.getUTCDate() + n); return q.toISOString().slice(0, 10); };
+    if (d <= now) return null;
+    var say = function (x) { return new Date(x + 'T12:00:00Z').toLocaleDateString('en-AU', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).replace(/,/g, ''); };
+    var ut = ($('uptot') || {}).textContent || '', due = ut === 'Nothing' ? 0 : moneyOf(ut), wk = moneyOf(($('wktot') || {}).textContent), st = typeof state !== 'undefined' && state || {};
+    var week = typeof st.firstWeekToday === 'number' ? st.firstWeekToday : 0, fees = Math.max(0, Math.round((due - week) * 100) / 100), free = week === 0, far = d > plus(now, 14);
+    return { far: far, free: free, fees: fees, week: wk, start: say(d), pay: say(free ? plus(d, 7) : d), today: far ? fees : 0, then: Math.round(((far ? 0 : fees) + wk) * 100) / 100 };
+  }
+  var usd = function (n) { return '$' + n.toFixed(2); };
+  function laterHtml(L, up) {
+    var ln = function (a, b, s) { return '<div class="ln"><span>' + esc(a) + (s ? '<small>' + esc(s) + '</small>' : '') + '</span><span>' + esc(b) + '</span></div>'; };
+    var sum = up.reduce(function (x, y) { return x + moneyOf(y.v); }, 0), adj = Math.round((L.fees - sum) * 100) / 100;
+    var fees = up.filter(function (x) { return moneyOf(x.v) > 0; }).map(function (x) { return ln(x.t, x.v, x.sub); }).join('') + (Math.abs(adj) > 0.004 ? ln(adj < 0 ? 'Discount' : 'Other items', (adj < 0 ? '-' : '') + usd(Math.abs(adj))) : '');
+    var box = function (h, body, n) { return '<div class="amaDue"><div class="tt amaDay"><span>' + esc(h) + '</span><span>' + usd(n) + '</span></div>' + body + '</div>'; };
+    return '<div class="sub" style="margin-top:14px">Starts ' + esc(L.start) + (L.free ? '. First week free, so payments start ' + esc(L.pay) : '') + '</div>' +
+      box('Today', L.today ? fees : ln(L.fees ? 'Nothing to pay until they start' : 'No joining or uniform fee', ''), L.today) +
+      box(L.pay, (L.far ? '' : fees) + ln(L.free ? 'First weekly payment' : 'First week', usd(L.week)), L.then) +
+      '<div class="sub" style="margin-top:8px">Then ' + usd(L.week) + ' each week.</div>';
+  }
   function readyHtml() {
     var wk = linesOf('wklines'), up = linesOf('uplines'), wt = ($('wktot') || {}).textContent || '', ut = ($('uptot') || {}).textContent || '';
     var upSum = up.reduce(function (t, x) { return t + moneyOf(x.v); }, 0), utN = ut === 'Nothing' ? 0 : moneyOf(ut), wtN = moneyOf(wt), rest = Math.round((utN - upSum) * 100) / 100;
@@ -777,8 +801,8 @@ body{background:#eceee8 !important}
     var man = $('manual'), warn = man && !man.classList.contains('hide') && man.textContent.trim() ? '<div class="amaWarn">' + man.innerHTML + '</div>' : '';
     return '<div class="amaH">The offer</div>' + wk.map(function (x) { return '<div class="ln"><span>' + esc(x.t) + '</span><span>' + esc(x.v) + '</span></div>'; }).join('') +
       '<div class="tt"><span>Each week</span><span>' + esc(wt) + '</span></div><div class="sub">Direct debit, paid in advance' + (wk.length > 2 ? '. Third member onwards 25% off' : '') + '</div>' +
-      '<div class="amaDue"><div style="font-weight:700">Due today</div>' + up.map(function (x) { return '<div class="ln"><span>' + esc(x.t) + (x.sub ? '<small>' + esc(x.sub) + '</small>' : '') + '</span><span>' + esc(x.v) + '</span></div>'; }).join('') + extra +
-      '<div class="tt"><span>Total today</span><span>' + esc(ut === 'Nothing' ? '$0.00' : ut) + '</span></div></div>' + warn +
+      (later() ? laterHtml(later(), up) : '<div class="amaDue"><div style="font-weight:700">Due today</div>' + up.map(function (x) { return '<div class="ln"><span>' + esc(x.t) + (x.sub ? '<small>' + esc(x.sub) + '</small>' : '') + '</span><span>' + esc(x.v) + '</span></div>'; }).join('') + extra +
+      '<div class="tt"><span>Total today</span><span>' + esc(ut === 'Nothing' ? '$0.00' : ut) + '</span></div></div>') + warn +
       '<div class="amaNote">The weekly rate goes up 3% every 52 weeks from the start of the membership.</div>';
   }
 
@@ -790,14 +814,16 @@ body{background:#eceee8 !important}
     var plans = st.map(function (x, i) { var p = window.__amaSmartPick ? window.__amaSmartPick(x.row) : null, rec = p && p.code === x.c;
       return '<div class="pl' + (rec ? ' rec' : '') + '">' + (rec ? '<span class="bdg">OUR RECOMMENDATION</span>' : '') + '<small>' + esc(names[i] + (x.age ? ', ' + x.age : '')) + '</small>' +
         '<h3>' + esc(NAMES[x.c] ? NAMES[x.c][0] + ' · ' + NAMES[x.c][1] : '') + '</h3><p>' + esc(WHY[x.c] || '') + '</p><div class="tags"><span>' + esc(EACH[x.c] || '') + '</span><span>' + esc(uniText(x.c)) + '</span></div></div>'; }).join('');
-    var wk = ($('wktot') || {}).textContent || '', td = ($('uptot') || {}).textContent || '', why = val('why'), tf = val('tf');
+    var wk = ($('wktot') || {}).textContent || '', td = ($('uptot') || {}).textContent || '', why = val('why'), tf = val('tf'), L = later();
     var d = document.createElement('div'); d.id = 'amaFam';
     d.innerHTML = '<div class="in"><div class="k">Australian Martial Arts' + (val('loc') ? ' · ' + esc(val('loc')) : '') + '</div>' +
       '<h1>' + esc(val('fn') || 'Here') + ', here’s the plan for ' + esc(who) + '</h1>' +
       '<p class="lead">' + (why ? 'You told us: ' + esc((why.length > 140 ? why.slice(0, 137) + '…' : why).replace(/([^.!?…])$/, '$1.')) : '') + (tf && !/no fixed/i.test(tf) ? (why ? ' ' : '') + 'You’d like to see a change within ' + esc(tf) + '.' : '') + '</p>' +
       '<div class="plans">' + plans + '</div>' +
       '<div class="money"><div class="wk"><div class="s">Each week, by direct debit</div><div class="big">' + esc(wk) + '</div><div class="s">Paid in advance. 30 days’ notice to stop.</div></div>' +
-      '<div class="td"><div class="s">To get started today</div><div class="big">' + esc(td === 'Nothing' ? '$0.00' : td) + '</div><div class="s">' + esc(($('upsub') || {}).textContent || 'Joining fees and uniforms.') + '</div></div></div>' +
+      (L ? '<div class="td"><div class="s">Today</div><div class="big">' + usd(L.today) + '</div><div class="s">' + (L.today ? 'Joining and uniform fees.' : 'Nothing to pay today.') + '</div></div>' +
+        '<div class="td"><div class="s">' + esc(L.pay) + '</div><div class="big">' + usd(L.then) + '</div><div class="s">' + (L.far || !L.fees ? (L.free ? 'First weekly payment.' : 'First week.') : 'Joining and uniform fees, plus the first ' + (L.free ? 'weekly payment.' : 'week.')) + '</div></div></div>' :
+      '<div class="td"><div class="s">To get started today</div><div class="big">' + esc(td === 'Nothing' ? '$0.00' : td) + '</div><div class="s">' + esc(($('upsub') || {}).textContent || 'Joining fees and uniforms.') + '</div></div></div>') +
       '<div class="steps"><span><b>1</b>We text you a link now</span><span>→</span><span><b>2</b>2-minute joining form</span><span>→</span><span><b>3</b>Set up payments</span><span>→</span><span><b>4</b>First class</span></div></div>';
     var x = document.createElement('button'); x.type = 'button'; x.id = 'amaFamX'; x.textContent = 'Back to staff view';
     x.onclick = function () { d.remove(); x.remove(); try { document.fullscreenElement && document.exitFullscreen(); } catch (e) {} };
