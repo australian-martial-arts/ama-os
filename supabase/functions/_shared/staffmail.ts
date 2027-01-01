@@ -18,7 +18,7 @@ const br = (v: V) => esc(v).replace(/\r?\n/g, "<br>");
 const head = (t: string) => `<tr><td style="${F}padding:22px 24px 6px;font-size:15px;line-height:20px;font-weight:bold;color:${INK}">${esc(t)}</td></tr>`;
 const rows = (L: [string, V][]) => `<tr><td style="padding:0 24px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${L.map(([k, v]) =>
   `<tr><td width="38%" valign="top" style="${F}padding:9px 12px 9px 0;border-top:1px solid ${LINE};font-size:14px;line-height:20px;color:${MUTE}">${esc(k)}</td><td valign="top" style="${F}padding:9px 0;border-top:1px solid ${LINE};font-size:15px;line-height:21px;color:${INK};word-break:break-word">${br(v)}</td></tr>`).join("")}</table></td></tr>`;
-const btn = (t: string, u: string, main: boolean) => `<td style="padding:0 8px 8px 0"><a href="${esc(u)}" style="${F}display:inline-block;padding:11px 16px;border-radius:6px;font-size:15px;line-height:20px;font-weight:bold;text-decoration:none;border:1px solid ${G};${main ? `background:${G};color:#ffffff` : `background:#ffffff;color:${G}`}">${esc(t)}</a></td>`;
+const btn = (t: string, u: string, main: boolean) => `<a href="${esc(u)}" style="${F}display:inline-block;white-space:nowrap;margin:0 8px 8px 0;padding:11px 16px;border-radius:6px;font-size:15px;line-height:20px;font-weight:bold;text-decoration:none;border:1px solid ${G};${main ? `background:${G};color:#ffffff` : `background:#ffffff;color:${G}`}">${esc(t)}</a> `;
 
 export function staffHtml(m: StaffMail): string {
   const [bg, fg] = TONE[m.tone], facts = kept(m.facts), kids = (m.students ?? []).filter((k) => s(k.name) || s(k.plan)), more = (m.more ?? []).map(([t, L]) => [t, kept(L)] as [string, [string, V][]]).filter(([, L]) => L.length);
@@ -29,7 +29,7 @@ export function staffHtml(m: StaffMail): string {
     `<tr><td style="padding:22px 24px 0"><span style="${F}display:inline-block;padding:5px 10px;border-radius:4px;background:${bg};color:${fg};font-size:14px;line-height:18px;font-weight:bold">${esc(m.label)}</span></td></tr>` +
     `<tr><td style="${F}padding:12px 24px 0;font-size:25px;line-height:31px;font-weight:bold;color:${INK}">${esc(m.who)}</td></tr>` +
     (m.line ? `<tr><td style="${F}padding:5px 24px 0;font-size:16px;line-height:23px;color:${MUTE}">${esc(m.line)}</td></tr>` : "") +
-    (B ? `<tr><td style="padding:16px 24px 0"><table role="presentation" cellpadding="0" cellspacing="0"><tr>${B}</tr></table></td></tr>` : "") +
+    (B ? `<tr><td style="padding:16px 24px 0">${B}</td></tr>` : "") +
     (m.note ? `<tr><td style="${F}padding:10px 24px 0;font-size:16px;line-height:23px;color:${INK}">${esc(m.note)}</td></tr>` : "") +
     (m.todo?.length ? `<tr><td style="padding:10px 24px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${bg};border-radius:6px"><tr><td style="${F}padding:14px 16px;font-size:16px;line-height:23px;color:${INK}"><strong>To do</strong>${m.todo.map((x, i) => `<br>${m.todo!.length > 1 ? i + 1 + ". " : ""}${esc(x)}`).join("")}</td></tr></table></td></tr>` : "") +
     (kids.length ? head(kids.length === 1 ? "Student" : kids.length + " students") + `<tr><td style="padding:0 24px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${kids.map((k) =>
