@@ -1204,15 +1204,11 @@ Deno.serve(async (req) => {
     if (b.act === "clogs" && ["mark", "tate"].includes(String(me.name).toLowerCase().split(" ")[0])) return json({ ok: true, rows: await sql`select at, actor, action, detail from ama_os.audit where action like 'client:%' order by at desc limit 30` });
     if (b.act === "migration") { // 8 Dec 2026 (Mark): the live progress bar at the top of AMA OS, Mark and Tate only
       if (!can(me, "diag")) return json({ ok: false }, 403);
-      const { MIGRATION } = await import("../_shared/migration.ts");
-      // 12 Dec 2026 (Mark: "is this updating?"): texts and timers moved are counted live from the one-owner switches
-      const au = await sql`select key, owner from ama_os.automations`, own = au.filter((r) => r.owner === "amaos").map((r) => String(r.key));
-      const TIMER_OF: Record<string, string> = { hold_care: "holdCareDaily", cancel_care: "cxCareHourly", enquiry_alerts: "enquiryAlerts", referral_texts: "refDaily", trial_checks: "sendTrialChecks", trial_staff_list: "sendDueTick" }; // hub timers that stand down once AMA OS owns the job
-      // 22 Dec 2026 (Mark: "keep updating the progress bar"): screens that switched over by themselves once they matched the hub count as done by AMA OS
-      const W = await import("../_shared/wave3.ts"); let sw = 0; for (const k of MIGRATION.viaKinds ?? []) if (await W.w3Ok(k)) sw++;
-      const A = MIGRATION.actions, actions = { ...A, native: A.native + sw, viaHub: A.viaHub - sw };
-      const msgs = (await sql`select count(*)::int n from ama_os.settings where key like 'msg:%'`)[0]?.n ?? 0;
-      return json({ ok: true, ...MIGRATION, viaKinds: undefined, actions, msgSwitches: msgs, automations: { moved: own.length, total: au.length }, timers: { moved: own.filter((k) => TIMER_OF[k]).length, total: MIGRATION.timers.total },
+      const { MIGRATION, migNow } = await import("../_shared/migration.ts"), W = await import("../_shared/wave3.ts");
+      // 12 Dec 2026 (Mark: "is this updating?"): texts and timers count live from the one-owner switches; 22 Dec: and screens that switched over once they matched the hub; 2 Jan 2027: and camp, Stars and the recommendation log
+      const au = (await sql`select key, owner from ama_os.automations`).map((r) => ({ key: String(r.key), owner: String(r.owner) })), on: string[] = []; for (const k of MIGRATION.viaKinds) if (await W.w3Ok(k)) on.push(k);
+      const f = (await sql`select (select value from ama_os.settings where key = 'camp_native') as camp, (select is_on from ama_os.stars_settings limit 1) as stars, (select count(*)::int from ama_os.settings where key like 'msg:%') as msgs`)[0] ?? {};
+      return json({ ok: true, ...MIGRATION, viaKinds: undefined, ...migNow(au, on, /"on"\s*:\s*true/.test(String(f.camp ?? "")), f.stars === true), msgSwitches: f.msgs ?? 0,
         nativeSwitches: Object.values(NATIVE).filter(Boolean).length });
     }
     // 8 Dec 2026 (Tate): Staff access. Everyone's AMA OS permissions as ticks (ama_os.permissions); 'access' needed to see or change them.

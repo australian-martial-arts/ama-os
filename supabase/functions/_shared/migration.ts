@@ -1,16 +1,19 @@
 // 8 Dec 2026 (Mark): the live "moving to AMA OS" bar at the top of AMA OS (Mark and Tate only). Update with every build,
 // together with the Progress tracker in the Claude Doc "Hub to AMA OS: what's left to move".
 export const MIGRATION = {
-  at: "2026-12-27T09:55:00+11:00",
-  actions: { total: 237, native: 143, viaHub: 29, hubOnly: 65 }, // hub actions: done by AMA OS itself / work from AMA OS but the hub does it / not in AMA OS yet
-  viaKinds: ["absvideo", "bbcsignup", "campapprove", "campcash", "camprefund", "campswap", "cgd", "docopen", "epblist", "epbnewstaff", "epbsave", "evcal", "gmoney", "gnums", "gradelist", "gradepace", "ihub", "ldg", "mhub", "mvid", "pno", "preplink", "prepsess", "prepview", "reclog", "skills", "stars", "upcoming", "xmashub"],
+  at: "2027-01-02T10:05:00+11:00",
+  actions: { total: 237, native: 160, viaHub: 27, hubOnly: 50 }, // 2 Jan 2027: +2 Toolkit links and signed documents, +15 public pages (signing 6, Parents' Night Out 3, events 3, parties 3); migNow adds the ones that switch by themselves. hub actions: done by AMA OS itself / work from AMA OS but the hub does it / not in AMA OS yet
+  viaKinds: ["absvideo", "campapprove", "campcash", "camprefund", "campswap", "cgd", "epblist", "epbnewstaff", "epbsave", "evcal", "gmoney", "gnums", "gradelist", "gradepace", "ihub", "ldg", "mhub", "mvid", "pno", "preplink", "prepsess", "prepview", "reclog", "skills", "stars", "upcoming", "xmashub"],
   lists: { native: 18, total: 18 }, // daily staff lists
   timers: { moved: 0, total: 26 },
   automations: { moved: 0, total: 21 },
   connections: ["EFC (read and write)", "GHL", "Deputy (read and write)", "Google"],
   friday: "Fri 11 Dec: every staff member works in AMA OS",
-  next: ["Staff screens still passed to the hub: gradings, prep, shop, camp money, PNO and events, absentee actions", "Hub timers that send nothing (reports, syncs) run by AMA OS", "Hub texts moved one at a time, arriving switched off in Messages for Mark to switch on", "Public pages and booking forms off hub links (with Tate); then the data cut-over"],
+  next: ["Switch over what is already built: holiday camp, the recommendation log, and the hub's quiet jobs (calendars, grading sheet, pay report, emails into GHL, EFC billing, shop checks)", "Build or finish: absentee texts, prep sessions and their reminders, new staff from Employment packs, move videos", "Hub texts moved one at a time, with Mark's OK", "Prep booking and referral join pages off hub links; then the data cut-over"],
   recent: [
+    { at: "Sat 2 Jan, 10:05am", what: "Bar brought up to date. Now counted as AMA OS's own: signing pages for holds, cancellations and changes, Parents' Night Out booking, events calendar pages, party booking pages, the Toolkit links, signed documents and AMA Stars. Camp, the recommendation log and every hub timer now count themselves when they switch. A hub timer only counts once all its jobs have moved." },
+    { at: "Sat 2 Jan", what: "Little Dragons go up a belt by themselves once they have the stripes. Belts in other programs can be changed from the family page. Cancellation, hold and Parents' Night Out emails have AMA's new look." },
+    { at: "Tue 29 Dec", what: "Staff management run by AMA OS for everyone. Grading belts kept in step in EFC." },
     { at: "Wed 23 Dec, 9:45am", what: "Moved: Message instructor, Today & coming up, Little Dragons grading and Belt curriculum (each checked identical to the hub first). The bar now only counts as 'through the hub' the staff actions AMA OS really hands over; ones no screen uses any more (old screens since rebuilt, public pages) count with the hub-only work." },
     { at: "Tue 22 Dec, 5:30pm", what: "Messages: every automatic text, email and staff alert in one place by section (66), with the exact words, who gets it, when, whether it is on, and its own switch (Mark and Tate). Workflows: each section drawn step by step. The progress bar now counts screens that switched over by themselves." },
     { at: "Tue 22 Dec, 4:00pm", what: "Trials audit: every missed or unreported trial now lands on the Trials follow-up list (no report, cancelled, step by step to day 90). Rebook texts and the morning after-trial nudge built and waiting for Mark's OK. Hub v592: absent text when a trial is marked absent late." },
@@ -78,3 +81,20 @@ export const MIGRATION = {
     { at: "Tue 8 Dec, 12pm", what: "My Day native." },
   ],
 };
+
+/** Hub timer -> the switches (ama_os.automations) that must all be AMA OS's before the timer has nothing left to do. Timers that also do other hub
+ *  work (staffDailyReport, mydayWarm, hubMgmtWarm, payClockTick2 and so on) aren't here, so they never count as moved. */
+const TIMER_JOBS: Record<string, string[]> = {
+  holdCareDaily: ["hold_care", "referral_texts"], refDaily: ["referral_texts"], enquiryAlerts: ["enquiry_alerts"], sendTrialChecks: ["trial_checks"], laterDaily: ["later_starts"], starsTick: ["stars"],
+  cxCareHourly: ["cancel_care", "efc_use"], sendDueTick: ["trial_staff_list", "trial_family_texts", "close_sale_texts", "new_member_texts", "exec_remind", "winback_texts", "pay_report", "efc_billing"],
+  syncCalendars: ["calendar_sync"], gnSync: ["grading_sheet"], cbSkipSync: ["toolkit_skip"], mailInTick: ["mail_in"], lateHuDaily: ["late_huddle"], campPaidTick: ["camp_texts"], absAutoSend: ["absentee_texts"], prepReminders: ["prep_reminders"],
+};
+const CAMP = ["campapprove", "campcash", "camprefund", "campswap"];
+/** The bar's numbers now. owners: each automation and who has it; on: the AMA OS screens that matched the hub at their last check; camp and stars:
+ *  whether AMA OS runs them (they have their own switch). Pure. */
+export function migNow(owners: { key: string; owner: string }[], on: string[], camp: boolean, stars: boolean) {
+  const own = new Set(owners.filter((r) => r.owner === "amaos").map((r) => r.key)); if (stars) own.add("stars");
+  const moved = MIGRATION.viaKinds.filter((k) => on.includes(k) || (k === "stars" && stars) || (k === "reclog" && own.has("rec_log")) || (camp && CAMP.includes(k))).length, A = MIGRATION.actions;
+  return { actions: { ...A, native: A.native + moved, viaHub: A.viaHub - moved }, automations: { moved: owners.filter((r) => own.has(r.key)).length, total: owners.length },
+    timers: { moved: Object.values(TIMER_JOBS).filter((j) => j.every((k) => own.has(k))).length, total: MIGRATION.timers.total } };
+}
