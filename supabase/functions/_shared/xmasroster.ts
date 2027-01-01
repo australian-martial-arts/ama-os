@@ -423,7 +423,9 @@ const XMAS_PLAN: unknown = [{"d":"Mon 21 Dec","s":[["Marrickville",[["Phu","9:30
  *  Every 10 minutes, for shifts still to come in the Christmas period: a Deputy shift whose Matside twin (same school, start and finish
  *  within 15 minutes) has someone else is given to the Deputy person in Matside (a replacement); a Deputy shift with nothing in Matside
  *  is added there. Matside shifts with no Deputy shift are left (Matside has no remove) and stay flagged on the roster. Logged in the audit. */
+export const XR_SYNC_ON = false; // 1 Jan 2027: off. Matside's own Deputy import (rs-deputy-quick, every 5 minutes) already keeps Matside in step; one owner
 export async function xrSync() {
+  if (!XR_SYNC_ON) return { ok: true, skipped: "off: Matside's own Deputy import does this" };
   const now = Math.floor(Date.now() / 1000), today = ymd(new Date());
   if (today > TO) return { ok: true, skipped: "after the Christmas period" };
   const from = today > FROM ? today : FROM;
