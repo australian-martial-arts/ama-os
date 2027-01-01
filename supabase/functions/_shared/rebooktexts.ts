@@ -19,21 +19,23 @@ function names(child: unknown, parent: unknown) {
   const k = kids.length < 2 ? (kids[0] ?? "") : kids.slice(0, -1).join(", ") + " and " + kids[kids.length - 1];
   return { first: first || "there", kids: k, self };
 }
+// 1 Jan 2027 (Tate, trial review): these invite a family back, so each one says how to stop them (Spam Act). GHL blocks texts to anyone who replies STOP.
+const OPT_OUT = " Reply STOP to opt out.";
 export function rebookText(step: "day3" | "day14" | "monthly" | "cancelled", child: unknown, parent: unknown, loc: string) {
   const n = names(child, parent), poss = n.self ? "your" : n.kids + "'s", them = n.self ? "you" : n.kids;
-  if (step === "day3") return "Hi " + n.first + ", just checking in after " + poss + " missed trial at AMA " + loc + ". We'd love to see " + them + " on the mats. Would you like another time? Just reply here and we'll book one in.";
-  if (step === "day14") return "Hi " + n.first + ", we still have a free trial waiting for " + them + " at AMA " + loc + ". If you'd like to give it another go, just reply and we'll find a class that suits. No pressure at all.";
-  if (step === "monthly") return "Hi " + n.first + ", it's AMA " + loc + ". If " + (n.self ? "you'd" : n.kids + " would") + " still like to try martial arts, " + (n.self ? "your" : "the") + " free trial is still waiting. Reply anytime and we'll book a class that suits.";
-  return "Hi " + n.first + ", we saw " + poss + " trial at AMA " + loc + " was cancelled. No problem at all. Would you like to book another time? Just reply here and we'll find a class that suits.";
+  if (step === "day3") return "Hi " + n.first + ", just checking in after " + poss + " missed trial at AMA " + loc + ". We'd love to see " + them + " on the mats. Would you like another time? Just reply here and we'll book one in." + OPT_OUT;
+  if (step === "day14") return "Hi " + n.first + ", we still have a free trial waiting for " + them + " at AMA " + loc + ". If you'd like to give it another go, just reply and we'll find a class that suits. No pressure at all." + OPT_OUT;
+  if (step === "monthly") return "Hi " + n.first + ", it's AMA " + loc + ". If " + (n.self ? "you'd" : n.kids + " would") + " still like to try martial arts, " + (n.self ? "your" : "the") + " free trial is still waiting. Reply anytime and we'll book a class that suits." + OPT_OUT;
+  return "Hi " + n.first + ", we saw " + poss + " trial at AMA " + loc + " was cancelled. No problem at all. Would you like to book another time? Just reply here and we'll find a class that suits." + OPT_OUT;
 }
 // 30 Dec 2026 (Tate): the same steps for a family who paid for a class pass (2 classes and a t-shirt) online: never "free trial". Nobody can
 // have one until the class pass page is switched on, which needs Mark's OK on these words.
 export function passRebookText(step: "day3" | "day14" | "monthly" | "cancelled", child: unknown, parent: unknown, loc: string) {
   const n = names(child, parent), poss = n.self ? "your" : n.kids + "'s", has = n.self ? "you still have" : n.kids + (/ and /.test(n.kids) ? " still have" : " still has");
-  if (step === "day3") return "Hi " + n.first + ", just checking in after " + poss + " missed class at AMA " + loc + ". Would you like another time? Just reply here and we'll book one in.";
-  if (step === "day14") return "Hi " + n.first + ", " + has + " a class to use at AMA " + loc + ". Just reply and we'll find a time that suits.";
-  if (step === "monthly") return "Hi " + n.first + ", it's AMA " + loc + ". " + has[0].toUpperCase() + has.slice(1) + " a class to use. Reply anytime and we'll book it in.";
-  return "Hi " + n.first + ", we saw " + poss + " class at AMA " + loc + " was cancelled. No problem at all. Would you like to book another time? Just reply here and we'll find one that suits.";
+  if (step === "day3") return "Hi " + n.first + ", just checking in after " + poss + " missed class at AMA " + loc + ". Would you like another time? Just reply here and we'll book one in." + OPT_OUT;
+  if (step === "day14") return "Hi " + n.first + ", " + has + " a class to use at AMA " + loc + ". Just reply and we'll find a time that suits." + OPT_OUT;
+  if (step === "monthly") return "Hi " + n.first + ", it's AMA " + loc + ". " + has[0].toUpperCase() + has.slice(1) + " a class to use. Reply anytime and we'll book it in." + OPT_OUT;
+  return "Hi " + n.first + ", we saw " + poss + " class at AMA " + loc + " was cancelled. No problem at all. Would you like to book another time? Just reply here and we'll find one that suits." + OPT_OUT;
 }
 function stepFor(kind: string, days: number): { step: "day3" | "day14" | "monthly" | "cancelled"; tag: string } | null {
   if (kind === "cancelled") return days >= 1 && days <= 6 ? { step: "cancelled", tag: "cancelled" } : null;

@@ -13,6 +13,9 @@ sent twice: the same timers send it.
 | Attended, 9am next day | thank-you text (`s3auto.ts`) | same |
 | Recommendation sent, not joined | day 7 email, day 14 text | same |
 
+The day 3, 14, 30, 60, 90 and cancelled texts all end "Reply STOP to opt out." (1 Jan 2027). They are off until Mark OKs the words: on the Messages
+screen, switching any one of them on starts all four (`trial_rebook_texts`), so switch off any that shouldn't send first.
+
 **Far-ahead bookings:** website bookings are confirmed however far ahead the class is. Staff bookings more than about 15 days ahead still get
 no confirmation text or email, as before.
 
