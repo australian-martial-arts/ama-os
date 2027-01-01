@@ -7,7 +7,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const html = await readFile(new URL('../../site/double/index.html', import.meta.url), 'utf8'), os = await readFile(new URL('../../site/index.html', import.meta.url), 'utf8');
 const LAD = [['White', 8, '#fff'], ['Yellow', 12, '#ffd200'], ['Orange', 14, '#f28c28'], ['Green', 16, '#1b9a3d'], ['Blue', 18, '#1e63d0'], ['Purple', 20, '#7a3fc0'], ['Brown', 22, '#7a4a21'], ['Red', 24, '#d62828'], ['Red & Black', 26, '#d62828'], ['Little Dragon Master', 0, '#111']].map(([name, need, col]) => ({ name, need, col }));
 const kid = (id, name, belt, stripes) => ({ id, name, belt, stripes, beltName: LAD[belt].name, col: LAD[belt].col, need: LAD[belt].need, next: (LAD[belt + 1] || {}).name || '', ready: LAD[belt].need > 0 && stripes >= LAD[belt].need, here: true });
-const KIDS = [kid('1', 'Ava Sample', 1, 3), kid('2', 'Ben Example', 0, 8), kid('3', 'Cal Testing', 8, 20), kid('4', '<b>Dee</b> Made-up', 9, 0)];
+const KIDS = [kid('1', 'Ava Sample', 1, 3), kid('2', 'Ben Example', 0, 8), kid('3', 'Cal Testing', 8, 20), kid('4', '<b>Dee</b> Made-up', 9, 0), { ...kid('5', 'Eli Pretend', 1, 1), up: true }];
 const M = (text) => ({ id: 'm' + text.length, text, by: 'Tester Person', at: new Date().toISOString(), until: new Date(Date.now() + 36e5).toISOString() });
 const S = { msg: null, calls: [], fail: false }, b = await chromium.launch(), shot = (p, n) => process.env.SHOTS ? p.screenshot({ path: process.env.SHOTS + '/' + n + '.png' }) : null, errs = []; let n = 0; const ok = (v, w) => { assert.ok(v, w); n++; }, eq = (x, y, w) => { assert.deepEqual(x, y, w); n++; };
 async function open(w, h, dark) {
@@ -26,6 +26,8 @@ try {
   await p.locator('.dtabs button').nth(1).click(); await p.click('[data-kid="1"]'); const sel = () => p.locator('.bts [aria-pressed=true]').textContent(), cnt = () => p.textContent('#bsC'), will = () => p.textContent('#bsW');
   eq(await p.locator('.bts button').count(), 10); eq(await sel(), 'Yellow'); eq(await cnt(), '3'); ok(await p.locator('#bsOk').isDisabled(), 'nothing changed yet'); eq(await p.locator('.sts button').count(), 12);
   ok(await p.evaluate(() => [...document.querySelectorAll('.be .bts button,.be .stp button,.be .sts button,.be .row2 button')].every((x) => { const r = x.getBoundingClientRect(); return r.width >= 44 && r.height >= 44; })), 'everything is big enough to tap');
+  await p.click('[data-n="12"]'); eq(await will(), 'Ava will be Yellow, 12 of 12 stripes. That’s enough stripes, so they’ll go up to Orange.'); await p.click('[data-n="3"]'); // 2 Jan 2027: up by themselves
+  eq(await p.textContent('[data-kid="5"] .rdy'), 'New belt: Yellow'); eq(await p.locator('[data-promo="5"]').count(), 0);
   await p.click('[data-n="7"]'); eq(await cnt(), '7'); await p.click('[data-n="7"]'); eq(await cnt(), '6', 'tapping the last stripe takes it off'); await p.click('[data-d="1"]'); eq(await cnt(), '7'); eq(await will(), 'Ava will be Yellow, 7 of 12 stripes.'); await shot(p, 'editor');
   await p.click('[data-b="2"]'); eq(await cnt(), '0', 'a new belt starts at 0'); eq(await p.locator('.sts button').count(), 14); await p.click('[data-b="1"]'); eq(await cnt(), '3', 'back to what they had');
   await p.click('[data-b="2"]'); await p.click('[data-d="1"]'); await p.mouse.click(5, 5); eq(await p.locator('.bsheet').count(), 1, 'a stray tap keeps the change'); S.fail = true; await p.click('#bsOk'); await p.waitForFunction(() => /Not saved/.test(document.getElementById('bsE').textContent)); eq(await cnt(), '1'); S.fail = false;

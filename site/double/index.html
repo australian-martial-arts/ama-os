@@ -647,7 +647,7 @@
     return '<div class="dtabs"><button data-tab="dbl" class="' + (TAB === 'dbl' ? 'on' : '') + '">Double class</button><button data-tab="belts" class="' + (TAB === 'belts' ? 'on' : '') + '">Belts' + n + '</button></div>'; }
   function tabsWire() { document.querySelectorAll('[data-tab]').forEach((b) => { b.onclick = () => { TAB = b.dataset.tab; if (TAB === 'belts') { drawBelts(); beltsLoad(); } else draw(); }; }); }
   /* 22 Dec 2026 (Tate): Little Dragons belts. Today's Little Dragons classes at this school with each child's belt and stripes (one per class
-     attended, from EFC). A child with all their stripes shows Ready; staff with the permission promote them, or tap a child to fix a belt or count. */
+     attended, from EFC). A child with all their stripes goes up by themselves and shows New belt that day (2 Jan 2027); staff with the permission tap a child to fix a belt or count. */
   async function beltsLoad() { if (BLbusy) return; BLbusy = 1;
     try { const sc = school, r = await call({ act: 'ldbelts', school, q: TAB === 'belts' ? BLq : '' }); if (sc !== school) { BLbusy = 0; return beltsLoad(); } if (r.ok) { BL = r; BLat = Date.now(); } else BL = Object.assign({}, BL || {}, { error: r.error || 'Could not load.' }); }
     catch (e) { BL = Object.assign({}, BL || {}, { error: e.message || 'No internet just now.' }); }
@@ -658,7 +658,7 @@
   function kidRow(k, edit) {
     const sub = k.need ? k.stripes + ' of ' + k.need + ' stripes' + (k.stripes > k.need ? ' (+' + (k.stripes - k.need) + ')' : '') : 'Master Belt';
     return '<div class="bk' + (k.here === false ? ' away' : '') + '" data-kid="' + esc(k.id) + '">' + beltChip(k) + '<span><b>' + esc(k.name || 'Someone (in EFC)') + '</b><small>' + (k.need ? esc(k.beltName) + ' · ' : '') + esc(sub) + (k.here === false ? ' · not checked in' : '') + '</small>' + stripes(k) + '</span>' +
-      (k.ready ? (edit ? '<button class="rdy" data-promo="' + esc(k.id) + '">Ready: ' + esc(k.next.replace('Little Dragon ', '')) + '</button>' : '<span class="rdy">Ready</span>') : edit ? '<button type="button" class="bed" aria-label="Change ' + esc(k.name) + '">Change</button>' : '<span></span>') + '</div>'; }
+      (k.up ? '<span class="rdy">New belt: ' + esc(k.beltName.replace('Little Dragon ', '')) + '</span>' : k.ready ? (edit ? '<button class="rdy" data-promo="' + esc(k.id) + '">Ready: ' + esc(k.next.replace('Little Dragon ', '')) + '</button>' : '<span class="rdy">Ready</span>') : edit ? '<button type="button" class="bed" aria-label="Change ' + esc(k.name) + '">Change</button>' : '<span></span>') + '</div>'; }
   function drawBelts() {
     const d = BL || {}, edit = !!d.canEdit, foc = document.activeElement && document.activeElement.id === 'bq';
     let h = '<div class="mainc">' + tabsBar() + '<input class="bfind" id="bq" placeholder="Find a Little Dragon (any school)" value="' + esc(BLq) + '" autocomplete="off">';
@@ -667,7 +667,7 @@
     else if (BLq.trim().length >= 2) { const L = d.search || []; h += L.length ? '<div class="bcls"><h3>Found ' + L.length + '</h3>' + L.map((k) => kidRow(k, edit)).join('') + '</div>' : '<div class="empty"><b>No one found</b>Try their first name or surname.</div>'; }
     else if (!(d.classes || []).length) h += '<div class="empty"><b>No Little Dragons classes today</b>at ' + esc(d.school || school) + '. Find a child by name above.</div>';
     else h += (d.classes || []).map((c) => '<div class="bcls"><h3>' + esc(c.name) + '<small>' + t12(c.start) + ' · ' + c.kids.length + ' booked</small></h3>' + (c.kids.length ? c.kids.map((k) => kidRow(k, edit)).join('') : '<p class="foot" style="margin:10px">No one booked.</p>') + '</div>').join('');
-    h += '<p class="foot">One stripe for each Little Dragons class attended (from EFC, every 10 minutes).' + (edit ? ' Tap a child to fix their belt or stripes.' : ' Promoting and fixing belts needs “Promote and correct Little Dragons belts” in Staff access.') + '</p></div>';
+    h += '<p class="foot">One stripe for each Little Dragons class attended (from EFC, every 10 minutes). With enough stripes they go up to the next belt automatically.' + (edit ? ' Tap a child to fix their belt or stripes.' : ' Fixing belts needs “Promote and correct Little Dragons belts” in Staff access.') + '</p></div>';
     $('main').innerHTML = h; tabsWire();
     const q = $('bq'); let qt = 0; q.oninput = () => { BLq = q.value; clearTimeout(qt); qt = setTimeout(beltsLoad, 350); }; if (foc) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
     beltsWire(edit);
@@ -682,8 +682,8 @@
   function chkNow() { const d = D || {}, now = nowF(), seen = {}; if (!d.belts) return [];
     return (d.pairs || []).flatMap((p) => [p.first, p.next]).concat(d.singles || []).filter((c) => { const k = c.start + '|' + c.end + '|' + c.name; if (!c.end || seen[k]) return false; seen[k] = 1; return now >= mm(c.end) - CHKM && now < mm(c.end); }); }
   function chkCard(c) {
-    const b = BL || {}, k0 = (b.classes || []).find((x) => x.start === c.start && x.end === c.end && x.name === c.name), kids = k0 ? k0.kids.filter((k) => k.here) : [], away = k0 ? k0.kids.length - kids.length : 0, rd = kids.filter((k) => k.ready).length, m = Math.max(1, Math.ceil(mm(c.end) - nowF()));
-    return '<section class="chk"><div class="ch1"><div><h2>Check belts</h2><p>' + esc(c.name) + ' ' + t12(c.start) + (k0 ? ' · ' + kids.length + ' in class' + (rd ? ' · ' + rd + ' ready for the next belt' : '') : '') + '</p></div><div class="left"><b>' + m + ' min</b>left</div></div>' +
+    const b = BL || {}, k0 = (b.classes || []).find((x) => x.start === c.start && x.end === c.end && x.name === c.name), kids = k0 ? k0.kids.filter((k) => k.here) : [], away = k0 ? k0.kids.length - kids.length : 0, rd = kids.filter((k) => k.up || k.ready).length, m = Math.max(1, Math.ceil(mm(c.end) - nowF()));
+    return '<section class="chk"><div class="ch1"><div><h2>Check belts</h2><p>' + esc(c.name) + ' ' + t12(c.start) + (k0 ? ' · ' + kids.length + ' in class' + (rd ? ' · ' + rd + (rd === 1 ? ' new belt' : ' new belts') + ' to give out' : '') : '') + '</p></div><div class="left"><b>' + m + ' min</b>left</div></div>' +
       (kids.length ? '<div class="cg">' + kids.map((k) => kidRow(k, !!b.canEdit)).join('') + '</div>' : '<p class="foot">' + (k0 ? 'No one is checked in to this class yet.' : b.error ? esc(b.error) : 'Loading belts…') + '</p>') +
       (kids.length && (b.canEdit || away) ? '<p class="foot">' + (b.canEdit ? 'Tap a child to fix their belt or stripes. ' : '') + (away ? away + ' booked but not checked in.' : '') + '</p>' : '') + '</section>'; }
   const findKid = (id) => { const d = BL || {}; for (const c of d.classes || []) for (const k of c.kids) if (k.id === id) return k; return (d.search || []).find((k) => k.id === id); };
@@ -711,18 +711,18 @@
       if ($('bsT').children.length !== need) $('bsT').innerHTML = Array.from({ length: need }, (_, i) => '<button type="button" data-n="' + (i + 1) + '" aria-label="' + (i + 1) + ' stripes">' + (i + 1) + '</button>').join('');
       sh.querySelectorAll('[data-n]').forEach((x) => x.classList.toggle('on', +x.dataset.n <= n));
       sh.querySelector('[data-d="-1"]').disabled = n <= 0; sh.querySelector('[data-d="1"]').disabled = n >= 60;
-      $('bsW').textContent = ch ? first + ' will be ' + say(b, n) + (need && n >= need ? '. Ready for the next belt' : '') + '.' : ''; $('bsOk').disabled = busy || !ch; };
+      $('bsW').textContent = ch ? first + ' will be ' + say(b, n) + (need && n >= need ? '. That’s enough stripes, so they’ll go up to ' + nm(L[b + 1]) : '') + '.' : ''; $('bsOk').disabled = busy || !ch; };
     const key = (e) => { if (e.key === 'Escape') close(); }, close = () => { document.removeEventListener('keydown', key); sh.remove(); }; document.addEventListener('keydown', key);
     sh.onclick = (e) => { if (busy || !sh.isConnected) return; if (e.target === sh) { if (b === k.belt && n === k.stripes) close(); return; } // a stray tap outside never throws a change away
       const t = e.target.closest('button'); if (!t) return; const d = t.dataset; $('bsE').textContent = '';
       if (d.b) { const v = +d.b; if (v !== b) { b = v; n = v === k.belt ? k.stripes : 0; } } else if (d.n) n = +d.n === n ? n - 1 : +d.n; else if (d.d) n = Math.max(0, Math.min(60, n + +d.d)); else return; paint(); };
     $('bsX').onclick = () => { if (!busy) close(); };
     $('bsOk').onclick = async () => { const s0 = $('bsOk'), stop = (w) => { busy = false; s0.textContent = 'Save'; $('bsE').textContent = w; paint(); }; busy = true; s0.disabled = true; s0.textContent = 'Saving…';
-      try { const r = await call({ act: 'ldbeltset', op: 'set', member: id, belt: b, stripes: n, school }); if (!r.ok) return stop(r.error || 'That didn’t work.'); close(); toast(first + ': ' + say(b, n) + '. Saved.'); beltsLoad(); }
+      try { const r = await call({ act: 'ldbeltset', op: 'set', member: id, belt: b, stripes: n, school }); if (!r.ok) return stop(r.error || 'That didn’t work.'); close(); toast(first + ': ' + (r.kid ? say(r.kid.belt, r.kid.stripes) : say(b, n)) + '. Saved.'); beltsLoad(); }
       catch (e) { stop(e instanceof TypeError ? 'No internet just now. Try again.' : e.message); } };
     paint();
     try { const r = await call({ act: 'ldbeltlog', member: id, school }); const l = (r.log || []);
-      $('bsL').innerHTML = l.length ? l.map((x) => '<li>' + esc(new Date(x.at).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' })) + ': ' + esc(x.by.split(' ')[0]) + (x.action === 'promoted' ? ' promoted to ' + esc(x.to) : ' set ' + esc(x.to) + ', ' + x.ts + ' stripes (was ' + esc(x.from) + ', ' + x.fs + ')') + '</li>').join('') : '<li>No changes yet.</li>'; }
+      $('bsL').innerHTML = l.length ? l.map((x) => '<li>' + esc(new Date(x.at).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' })) + ': ' + (x.by === 'Automatic' ? 'Went up to ' + esc(x.to) + ' automatically' : esc(x.by.split(' ')[0]) + (x.action === 'promoted' ? ' promoted to ' + esc(x.to) : ' set ' + esc(x.to) + ', ' + x.ts + ' stripes (was ' + esc(x.from) + ', ' + x.fs + ')')) + '</li>').join('') : '<li>No changes yet.</li>'; }
     catch (e) { $('bsL').innerHTML = ''; } }
   function draw() {
     if (TAB === 'belts') { if ((D || {}).belts) return drawBelts(); TAB = 'dbl'; }
