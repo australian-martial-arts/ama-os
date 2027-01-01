@@ -7,7 +7,7 @@ import { sql } from "./amaos.ts";
 import { efcGet, efcLoc, SCHOOLS } from "./efc.ts";
 import { splitsFor } from "./efcnotes.ts";
 import { ldBeltsOpen, ldFamily } from "./ldbelts.ts";
-import { newBelts } from "./newbelts.ts";
+import { beltEdits, decide, newBelts } from "./newbelts.ts";
 import { makeupFor } from "./makeup.ts";
 import { famKey, famWallet, starsCfg } from "./stars.ts";
 import { tab } from "./wave1.ts";
@@ -83,14 +83,15 @@ type LdKid = { beltName: string; next: string; stripes: number; need: number; re
 /** Every belt a student holds, one a programme, main one first (Taekwondo, then Little Dragons, then the one they train in most).
  *  ld = the Little Dragons stripes list, g = their Grading EFC row (Taekwondo classes needed), grades = EFC's belt in each programme, passes = Toolkit
  *  grading passes, newest first. EFC gives some people a starting white in programmes they've never trained in: those are left out. */
-export function beltsOf(ld: LdKid | null, g: Row | null, grades: Row[], passes: { programme: string; belt: string; date: string }[]): Belt[] {
+export function beltsOf(ld: LdKid | null, g: Row | null, grades: Row[], passes: { programme: string; belt: string; date: string; since?: string }[]): Belt[] {
   const by = new Map<string, Belt>(), start = (b: Belt) => /^white( (belt|sash|band))?$/i.test(b.name);
   for (const r of grades) { const prog = progOf(r.programme), since = dayOf(r.promoted_on), have = by.get(prog); if (!have || since > have.since) by.set(prog, { prog, name: bare(r.belt), next: "", done: Number(r.classes) || 0, need: 0, unit: "classes", ready: false, since }); }
   if (g) { const prog = progOf(g["Programme"]), need = Number(g["Classes needed"]) || 0, done = Number(g["Classes since belt"]) || 0, since = dayOf(g["Promoted"]), have = by.get(prog);
     if (s(g["Belt"]) && (!have || since >= have.since)) by.set(prog, { prog, name: bare(g["Belt"]), next: bare(g["Next belt"]), done, need, unit: "classes", ready: need > 0 && done >= need, since }); }
   // a grading pass newer than EFC's belt wins, in its own programme only; the class count then belongs to the old belt, so it is left out
   const seen = new Set<string>(); for (const p of passes) { const prog = progOf(p.programme); if (seen.has(prog)) continue; seen.add(prog); const have = by.get(prog);
-    if (!have || p.date > have.since) by.set(prog, { prog, name: bare(p.belt), next: "", done: 0, need: 0, unit: "classes", ready: false, since: p.date }); }
+    if (p.since && have && have.name === bare(p.belt) && have.since === p.since) continue; // EFC's copy has the hand change already
+    if (!have || p.date > have.since) by.set(prog, { prog, name: bare(p.belt), next: "", done: 0, need: 0, unit: "classes", ready: false, since: p.since ?? p.date }); }
   const LD = "Little Dragons", tk = by.get("Taekwondo"), le = by.get(LD), up = !!tk && (!start(tk) || tk.done > 0 || (!!le && tk.since > le.since)); // moved up from Little Dragons
   if (up) by.delete(LD); else if (ld) by.set(LD, { prog: LD, name: ld.beltName, next: ld.next, done: ld.stripes, need: ld.need, unit: "stripes", ready: ld.ready, since: "" });
   if (!up && by.has(LD)) by.delete("Taekwondo");
@@ -217,9 +218,10 @@ export async function famPlus(b: Row, me: { name: string; money: boolean; makeup
     past || !me.makeup ? Promise.resolve(null) : soft("make-up classes", () => makeupFor(m9s), null), // 30 Dec 2026
     me.money ? soft("what they pay for", () => splitsFor(mem.map((m) => s(m["Member ID"]))), []) : Promise.resolve([]), // 30 Dec 2026 (Tate): who pays for what, a week
   ]);
+  const edits = await beltEdits(), rule = decide(passes, edits); // 2 Jan 2027: a belt changed by hand beats the gradings before it
   const full = mem.map((m, i) => { const id = s(m["Member ID"]), g = grading.find((r) => s(r["Member ID"]) === id), k = ld.find((x) => x.id === id), E = efc[i], name = s(m["Student"]);
     const own = passes.filter((p) => p.mid === id), hist = own.map((p) => ({ d: p.date, from: bare(p.from), belt: bare(p.belt), prog: progOf(p.programme) }));
-    const belts = beltsOf(k ?? null, g ?? null, grades.filter((r) => s(r.efc_id) === id), own), belt = belts[0] ?? null;
+    const belts = beltsOf(k ?? null, g ?? null, grades.filter((r) => s(r.efc_id) === id), rule.filter((p) => p.mid === id)), belt = belts[0] ?? null;
     return { mid: id, ref: s(m["Reference"]), name, age: s(m["Age"]), school: s(m["School"]), groups: s(m["Groups"]), joined: dayOf(m["Enrolled on"]), last: dayOf(m["Last attended"]), month: Number(m["Classes this month"]) || 0, total: Number(m["Total classes"]) || 0,
       overdue: Number(m["Overdue"]) || 0, belt, belts, history: hist, subs: tidySubs(E.subs, today), pays: tidyPays(E.pays), subsOk: !E.bad.includes("memberships"), training: E.bad.includes("classes") ? null : trainingOf(E.books, today), bad: E.bad }; });
   const cov = covered(full, accts), all = [...full, ...accts];

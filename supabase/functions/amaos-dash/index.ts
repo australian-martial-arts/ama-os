@@ -997,6 +997,9 @@ Deno.serve(async (req) => {
       const X = await import("../_shared/xmashours.ts");
       try { return json(await X.xmasSms({ name: String(me.name), email: String(me.email) }, b as unknown as Record<string, unknown>)); } catch (e) { return json({ ok: false, error: String((e as Error).message ?? e).slice(0, 200) }); }
     }
+    if (b.act === "beltedit") { // 2 Jan 2027 (Tate): change a belt in EFC from the family page (beltedit.ts). Mark and Tate first
+      if (!["mark", "tate"].includes(String(me.first))) return json({ ok: false, error: "Changing belts in EFC is for Mark and Tate for now." }, 403);
+      const BE = await import("../_shared/beltedit.ts"), q = b as unknown as Record<string, unknown>; return json(q.op === "set" ? await BE.beltSet(String(me.name), q) : await BE.beltGet(q)); }
     if (b.act === "famplus") { // 29 Dec 2026 (Tate): the new family page: memberships, payments, belts, training, bookings (read only). Payment data only with the pay permission.
       if (!familyOk(me) || hubRole === "instructor") return json({ ok: false, error: "Family details need the Family, Trials, Book or Calls screen (Staff access)." }, 403);
       try { return json(await (await import("../_shared/famplus.ts")).famPlus(b as unknown as Record<string, unknown>, { name: String(me.name), money, makeup: ["mark", "tate"].includes(String(me.first)) })); } catch (e) { console.log("famplus " + String((e as Error).message ?? e).slice(0, 200)); return json({ ok: false, error: "Couldn't get the payments and belts just now." }); }

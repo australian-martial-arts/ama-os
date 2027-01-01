@@ -1,0 +1,42 @@
+// 2 Jan 2027: a belt changed by hand in EFC from the family page (_shared/beltedit.ts). Local Postgres, a pretend EFC, invented students.
+import { assert, assertEquals } from "jsr:@std/assert@1";
+import { testDb } from "./_db.ts";
+Deno.env.set("AMA_OS_DB_URL", Deno.env.get("TEST_DB_URL") ?? "postgres://postgres@localhost:54329/postgres");
+Deno.env.set("EFC_API_KEY_MARRICKVILLE", "test");
+const MID = "11111111-1111-4111-8111-111111111111", db = testDb(), real = globalThis.fetch, puts: { path: string; body: Record<string, string> }[] = [];
+const G = [{ id: "g1", name: "White Belt", rank: 1 }, { id: "g3", name: "Green Belt", rank: 3 }, { id: "g2", name: "Orange Belt", rank: 2 }];
+let now = { name: "Green Belt", promoted: "2026-12-05" } as { name: string; promoted: string }, refuse = 0;
+const J = (x: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(x), { status }));
+globalThis.fetch = ((u: string | URL | Request, i?: RequestInit) => { const url = new URL(String(u)), p = url.pathname; if (!/efcaquila/.test(url.host)) return real(u, i);
+  if (p.endsWith("/identity")) return J({ locations: [{ id: "L1" }] });
+  if (i?.method === "PUT") { const body = JSON.parse(String(i.body)); puts.push({ path: p, body }); if (refuse) return J({}, refuse); now = { name: G.find((g) => g.id === body.gradeId)!.name, promoted: body.promotedOn }; return J({ grade: { name: now.name } }); }
+  if (p.endsWith("/enrolment")) return J({ status: "enrolled", programmes: [{ programmeId: "P1", name: "Taekwondo", grade: now }, { programmeId: "P9", name: "Taekwondo - Little Dragon", grade: { name: "White Belt" } }] });
+  if (p.endsWith("/programmes")) return J({ records: [{ id: "P1", name: "Taekwondo" }] });
+  if (p.endsWith("/P1/grades")) return J({ records: G }); return J({}, 404); }) as typeof fetch;
+const B = await import("../../functions/_shared/beltedit.ts"), N = await import("../../functions/_shared/newbelts.ts"), { beltsOf } = await import("../../functions/_shared/famplus.ts"), { planTick } = await import("../../functions/_shared/efcbelts.ts");
+const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date());
+Deno.test({ name: "belt edits: read, save to EFC, checks, and gradings don't put the old belt back", sanitizeOps: false, sanitizeResources: false, fn: async () => {
+  await db.unsafe(`drop schema if exists ama_os cascade; create schema ama_os; create table ama_os.cache (key text primary key, data jsonb, at timestamptz default now()); create table ama_os.connections (name text primary key, value text);
+    create table ama_os.audit (id bigserial, at timestamptz default now(), actor text, actor_login text, role text, action text, detail jsonb);
+    create table ama_os.grading_new_belts (full_name text, efc_member_id text, school text, programme text, belt_from text, new_belt text, grading_date date, passed_at timestamptz)`);
+  for (const f of ["0216_belt_sync", "0240_belt_edits"]) await db.unsafe(Deno.readTextFileSync(new URL(`../../migrations/${f}.sql`, import.meta.url)).replace(/^\s*(revoke|grant) [^;]*;/gm, ""));
+  await db`insert into ama_os.grading_new_belts values ('Test Student', ${MID}, 'Marrickville', 'Taekwondo', 'Orange Belt', 'Green Belt', current_date - 20, now() - interval '20 days')`;
+  await db`insert into ama_os.cache (key, data) values (${"mh_enrol_" + MID}, '[]')`;
+  await planTick(); assertEquals((await db`select status from ama_os.belt_sync`)[0].status, "same");
+  const q = { member: MID, school: "Marrickville" }, g = await B.beltGet(q) as { ok: boolean; progs: { name: string; belt: string; belts: { name: string }[] }[] };
+  assert(g.ok); assertEquals(g.progs.map((p) => p.name), ["Taekwondo"], "Little Dragons belts aren't changed here"); assertEquals(g.progs[0].belts.map((b) => b.name), ["White Belt", "Orange Belt", "Green Belt"]);
+  const set = (x: Record<string, string>) => B.beltSet("Tester", { ...q, name: "Test Student", prog: "P1", grade: "g2", was: "Green Belt", since: "2026-09-12", ...x }) as Promise<{ ok: boolean; error?: string }>;
+  for (const x of <Record<string, string>[]>[{ member: "x" }, { school: "Nowhere" }, { since: "" }, { since: "2026-02-30" }, { since: "2999-01-01" }, { prog: "P9" }, { grade: "nope" }, { was: "White Belt" }, { grade: "g3", since: "2026-12-05" }]) assert(!(await set(x)).ok, JSON.stringify(x));
+  assertEquals(puts.length, 0, "nothing reached EFC"); refuse = 400; assert(/Nothing was changed/.test((await set({})).error!)); refuse = 500; assert(/may or may not/.test((await set({})).error!)); refuse = 0; assertEquals((await db`select count(*)::int n from ama_os.belt_edits`)[0].n, 0); puts.length = 0;
+  assert((await set({})).ok); assertEquals(puts, [{ path: "/version/1/locations/L1/members/" + MID + "/enrolment/programmes/P1/grade", body: { gradeId: "g2", promotedOn: "2026-09-12" } }]);
+  assertEquals((await db`select from_belt, belt, by_name from ama_os.belt_edits`).map((r) => ({ ...r })), [{ from_belt: "Green Belt", belt: "Orange Belt", by_name: "Tester" }]); assertEquals((await db`select count(*)::int n from ama_os.cache where key like 'mh_enrol_%'`)[0].n, 0);
+  await db`update ama_os.belt_sync set checked_at = now() - interval '2 days'`; await planTick(); assertEquals((await db`select status from ama_os.belt_sync`)[0].status, "done", "the timer leaves the hand change alone");
+  const L = await N.latestBelt(); assertEquals([L[MID].belt, L[MID + "|taekwondo"].belt, L[MID].date], ["Orange Belt", "Orange Belt", today], "other screens show it at once");
+  const old = [{ programme: "Taekwondo", belt: "Green Belt", promoted_on: "2026-12-05", classes: 4 }], P = N.decide(await N.newBelts(), await N.beltEdits()); const b = beltsOf(null, null, old, P)[0]; assertEquals([b.name, b.since], ["Orange", "2026-09-12"], "the family page, before EFC's copy catches up");
+  assertEquals(beltsOf(null, null, [{ programme: "Taekwondo", belt: "Orange Belt", promoted_on: "2026-09-12", classes: 31 }], P)[0].done, 31, "and after");
+  const later = Date.now() + 4 * 864e5; assertEquals(N.decide(await N.newBelts(), await N.beltEdits(), later), [], "then EFC's own belt shows, and the old grading stays out");
+  await db`insert into ama_os.grading_new_belts values ('Test Student', ${MID}, 'Marrickville', 'Taekwondo', 'Orange Belt', 'Purple Belt', current_date, now() + interval '1 minute')`; const rows = [...await N.newBelts(), { name: "", mid: MID, school: "", programme: "Taekwondo", from: "", belt: "Purple Belt", date: today, at: new Date(Date.now() + 6e4).toISOString() }];
+  assertEquals(N.decide(rows, await N.beltEdits())[0].belt, "Purple Belt", "a later grading wins"); await planTick(); assert((await db`select status from ama_os.belt_sync`)[0].status !== "done", "and goes to EFC as usual");
+  assertEquals(N.decide([{ ...rows[0], programme: "BJJ" }], [{ mid: MID, programme: "BJJ Kids", belt: "x", on: today, at: new Date().toISOString() }], later), [], "BJJ gradings cover BJJ Kids");
+  await db.end(); globalThis.fetch = real;
+} });
