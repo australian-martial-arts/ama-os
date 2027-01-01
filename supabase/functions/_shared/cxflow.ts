@@ -13,7 +13,7 @@ import { appendRecord, rows, stamp, writeRecord } from "./holds.ts";
 import { dLong, dShort, signUrl } from "./holdflow.ts";
 import { askDecided, deliver, INFO_EMAIL, owns, routeTo, sendEmail, sendSms, staffQueueFlush, staffTell, uploadPdf } from "./send.ts";
 import { lastMessages } from "./ghl.ts";
-import { famHtml, type FamMail } from "./cxmail.ts";
+import { designedIf, famHtml, type FamMail } from "./cxmail.ts";
 
 type Row = Record<string, unknown>;
 const TZ = "Australia/Sydney";
@@ -88,10 +88,7 @@ export function cxMail(kind: "link" | "signed" | "earlystop", d: D, x: { url?: s
     { rows: [["Last class", d.lastClass || d.noticeEnds], ["Final payment", d.noticeEnds]] }, { p: "These dates replace those in your earlier confirmation. " + d.uniform },
     { p: "If any of these details are incorrect, please reply to this email or call us on 02 9569 1943." }, { p: "Kind regards,\nAustralian Martial Arts Academy" }] };
 }
-/** The designed email while the setting cxmail_design is 'on'; "" (plain text, as before) otherwise or if anything goes wrong. */
-async function designed(m: FamMail): Promise<{ html?: string }> {
-  try { const r = await sql`select value from ama_os.settings where key = 'cxmail_design'`; return s(r[0]?.value) === "on" ? { html: famHtml(m) } : {}; } catch (e) { console.log("cxmail " + String(e).slice(0, 150)); return {}; }
-}
+const designed = (m: FamMail) => designedIf("cxmail_design", () => m);
 /** Made-up family, for the Messages screen: the exact words, and "Email me a sample". */
 export function cxSample(kind: string) {
   const d = cxDetails({ "Request ID": "C1234", "Account holder": "Morgan Sampleton", Students: "Ruby Sampleton", "Trains at": "Marrickville", "Taken by": "Sam", Status: "notice running", "Uniform balance": "No", "Notice email received": "2027-01-04",

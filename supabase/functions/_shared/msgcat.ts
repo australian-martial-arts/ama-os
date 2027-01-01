@@ -58,6 +58,7 @@ async function samples(): Promise<Record<string, string>> {
     ["holds:care-mid", () => h("mid")],
     ["holds:care-back", () => h("back")],
     ["holds:remind", () => HF.remindText(ex, "https://ama-os.train-ama.com/sign/?t=(their own link)")],
+    ["holds:signed", () => HF.holdSample("signed")[0].text],
     ["holds:link", () => HF.signLinkText(ex, "https://ama-os.train-ama.com/sign/?t=(their own link)")],
     ...["link", "signed", "earlystop"].map((k) => ["cancels:" + k, () => { const x = CX.cxSample(k); return x ? "Subject: " + x.m.subject + "\n\n" + x.text : undefined; }] as [string, () => unknown]),
     ["cancels:care-checkin", () => c("checkin")],
@@ -126,7 +127,7 @@ const CAT: Msg[] = [
   // Holds
   { key: "holds:link", section: "Holds", step: 1, name: "Hold agreement to sign", channel: "Email", to: "Family", when: "When a hold is approved", runs: "amaos", auto: "hold_care" },
   { key: "holds:remind", section: "Holds", step: 2, name: "Reminder to sign", channel: "Email", to: "Family", when: "3 days after the link, if not signed", runs: "amaos", auto: "hold_care", setting: "hold_remind" },
-  { key: "holds:signed", section: "Holds", step: 3, name: "Signed: confirmation", channel: "Email", to: "Family", when: "When they sign", runs: "amaos", auto: "hold_care", sample: "A copy of the signed hold agreement and the dates." },
+  { key: "holds:signed", section: "Holds", step: 3, name: "Signed: confirmation", channel: "Email", to: "Family", when: "When they sign", runs: "amaos", auto: "hold_care" },
   { key: "holds:care-start", section: "Holds", step: 4, name: "Hold starts today", channel: "SMS", to: "Family", when: "10am on the first day of the hold", runs: "amaos", auto: "hold_care" },
   { key: "holds:care-mid", section: "Holds", step: 5, name: "Half-way check-in", channel: "SMS", to: "Family", when: "Half-way through a hold of 4 weeks or more", runs: "amaos", auto: "hold_care" },
   { key: "holds:care-back", section: "Holds", step: 6, name: "Coming back soon", channel: "SMS", to: "Family", when: "5 days before the hold ends", runs: "amaos", auto: "hold_care" },
