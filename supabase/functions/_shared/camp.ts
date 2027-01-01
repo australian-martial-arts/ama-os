@@ -254,7 +254,7 @@ export function emailText(rs: Row[]) {
   L.push("Camp is even better with a mate! Send a friend this link to save their spot: " + shareUrl(s(r0["Booking ID"])), "", "Need to change a day or have a question? Just reply to this email or call us on (02) 9569 1943.", "", "See you at camp!", "The AMA team");
   return { subject: "You're booked for AMA Summer Holiday Camp", text: L.join("\n") };
 }
-/** 2 Jan 2027 (Tate): the same email in AMA's family look, used while the setting eventmail_design is 'on' (the hub has its own copy: famMail_). */
+/** 2 Jan 2027 (Tate): the same email in AMA's family look, used while the setting campmail_design is 'on' (the hub has its own copy: famMail_). */
 export function emailMail(m: { subject: string; text: string }): FamMail {
   return { subject: m.subject, label: "Summer Holiday Ninja Camp", title: "You're booked for camp", school: "Marrickville", blocks: fromText(m.text, "Open", /save their spot|^New to AMA/) };
 }
@@ -286,7 +286,7 @@ async function email(id: string, rs: HRow[]) { // hub campEmail_: through GHL, o
   const m = emailText(rs), html = m.text.split("\n").map((l) => l.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/(https:\/\/\S+)/g, '<a href="$1">$1</a>')).join("<br>");
   const r = await campSend("camp:email:" + id, "email", "email", to, m.subject, m.text, async () => {
     const S = await import("./send.ts"), cid = await S.contactByPhone(rs[0]["Mobile"]); if (!cid) return "not sent - no GHL contact for that mobile";
-    return await S.sendEmailHtml(cid, to, m.subject, (await designedIf("eventmail_design", () => emailMail(m))).html ?? html, m.text);
+    return await S.sendEmailHtml(cid, to, m.subject, (await designedIf("campmail_design", () => emailMail(m))).html ?? html, m.text);
   });
   return /^sent/.test(r);
 }
