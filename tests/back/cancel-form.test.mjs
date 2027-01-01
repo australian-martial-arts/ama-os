@@ -11,7 +11,7 @@ async function open(first, w = 420) {
   await p.evaluate((first) => { window.$ = (i) => document.getElementById(i); window.ME = { first }; window.esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]); window.saved = []; window.osOpen = window.holdForm = window.loadCx = () => {};
     window.hubAct = async (q) => { if (q.kind === 'cancel') { saved.push(q); return { ok: true, id: 'C0001', status: q.saved ? 'saved - stayed' : 'waiting for signature' }; } if (q.kind === 'cxlookup') return { ok: true, found: true, joinedText: '3 Feb 2025', months: 23, under12: false };
       if (q.kind === 'cxpreview') return { ok: true, next: 'x', rows: [], saved: q.saved }; return { ok: true, items: [] }; }; }, first);
-  await p.addScriptTag({ content: app }); await p.evaluate(() => cxForm());
+  await p.addScriptTag({ content: app }); await p.evaluate(() => cxForm()); await p.waitForFunction(() => document.activeElement === $('cxFind')); // it moves the cursor there a moment after opening
   await p.evaluate(() => { $('cxMan').open = true; }); for (const [k, v] of [['cxFirst', 'Sam'], ['cxLast', 'Ng'], ['cxMobile', '0400000000'], ['cxEmail', 'sam@example.com'], ['cxKids', 'Leo Ng']]) await p.fill('#' + k, v);
   await p.click('[data-for=cxLoc] [data-v=Concord]'); return p;
 }
@@ -26,5 +26,6 @@ try {
   r = await log(p); assert.deepEqual([r.offered, r.notes], ['', 'Ring after 5 | Nothing offered: they had already decided'], 'why nothing was offered is for staff only');
   p = await open('mark'); await why(p, 'unhappy'); await offer(p, 'none:Haven'); await p.click('[data-out=stay]'); r = await log(p); assert.deepEqual([r.saved, r.complaint, r.offered], [true, true, ''], 'a complaint that stays can be logged');
   if (!all) { p = await open('sarah'); assert.equal(await p.locator('[data-for=cxWhy] button').count(), 8, 'everyone else: the form as it was'); await why(p, 'cost'); assert.equal(await p.locator('select#cxOffer option').count(), 3); await p.click('[data-out=go]'); await p.click('[data-for=cxEin] [data-v=no]'); r = await log(p); assert.deepEqual([r.offered, r.notes], ['', '']); }
+  else { p = await open('sarah', 1000); assert.equal(await p.locator('[data-for=cxWhy] button').count(), 9, 'every staff member gets the new form'); await why(p, 'moving'); await offer(p, 'Switch school'); await p.click('[data-out=stay]'); r = await log(p); assert.deepEqual([r.saved, r.offered], [true, 'Switch school']); }
   assert.deepEqual(errs, []); console.log('cancel form: all passed');
 } finally { await b.close(); }

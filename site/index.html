@@ -4980,8 +4980,8 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       { k: 'other', t: 'Something else', d: 'Anything not listed', offer: '', say: 'Let them talk, write it down in their words, and see if any of the options below would help.' }];
     var CX_OFFERS = ['Switch school', 'Change days/times', 'Smaller package', 'Instructor chat'];
     /* 2 Jan 2027 (Tate): the offer has to be answered before a cancellation is logged (it was blank on most), and "nothing offered" says why. The why goes
-       in the staff notes, never in Offered: the family sees Offered on the form they sign as "Options discussed". Mark and Tate first; everyone = true. */
-    var CXOFFER_ALL = false, CXOFFER_PREVIEW = ['mark', 'tate'], CX_NONE = [['none:They had already decided', 'Nothing', 'They had already decided'], ['none:Haven’t spoken to them yet', 'Nothing yet', 'They emailed or texted, and we haven’t spoken']];
+       in the staff notes, never in Offered: the family sees Offered on the form they sign as "Options discussed". On for everyone 2 Jan 2027 (Tate). */
+    var CXOFFER_ALL = true, CXOFFER_PREVIEW = ['mark', 'tate'], CX_NONE = [['none:They had already decided', 'Nothing', 'They had already decided'], ['none:Haven’t spoken to them yet', 'Nothing yet', 'They emailed or texted, and we haven’t spoken']];
     function cxForm(pre) {
       pre = pre || {}; var box = pre.box || $('cxfBox'); if (!box) return; if (pre.box && $('cxfBox')) $('cxfBox').innerHTML = '';
       var pad = function (n) { return (n < 10 ? '0' : '') + n; }, ymd = function (d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
