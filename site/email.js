@@ -138,7 +138,7 @@
     // 20 Dec 2026 (Tate: "redo the email tab. 2 things: team inbox, my inbox"): two inboxes up top; every other folder is under More
     var main = ['inbox', 'mine', 'sent', 'drafts'].concat(Object.keys(S.labels)), cur = S.q ? '' : (S.tag || S.box), inMore = cur && main.indexOf(cur) < 0, open = S.more || inMore;
     return '<aside class="gm-nav"><button type="button" class="gm-cmpb" id="emNew">' + IC.pen + '<span>Compose</span></button>' +
-      it('tag', 'inbox', IC.inbox, 'Team inbox', C.unread > 0 ? C.unread : '', 'Everything sent to info@. The number is how many are unread (every email), the same as the Email tab.', true) +
+      it('tag', 'inbox', IC.inbox, 'Team inbox', C.unread > 0 ? C.unread : '', 'Unread emails only. Once read, an email is under More, in Waiting for a reply or All mail. The number is how many are unread (every email), the same as the Email tab.', true) +
       it('tag', 'mine', IC.user, 'My inbox', C.mine || '', 'Emails given to you (or you took) that are still open', true) +
       it('box', 'sent', IC.send, 'Sent') +
       it('tag', 'drafts', IC.file, 'Drafts', C.drafts || '') +
@@ -214,14 +214,14 @@
     req.then(function (j) {
       S.busy = false; if (!j || !j.ok) { if (!S.open) shell('<p class="msg err">' + esc((j && j.error) || 'Couldn\'t load.') + '</p>'); return; }
       if (j.tags) S.labels = j.tags;
-      if (!more || quiet) S.items = []; S.items = S.items.concat(rdKeep(j.items)); S.next = j.next || ''; if (!S.open) drawList(); if (!more) lcPut(ck, { items: j.items, next: j.next || '' });
+      if (!more || quiet) { S.items = []; S.hid = []; } S.items = S.items.concat(rdKeep(j.items)); S.next = j.next || ''; if (!S.open) drawList(); if (!more) lcPut(ck, { items: j.items, next: j.next || '' });
       S.tagError = j.tagError || ''; if (S.tagError && !S.open) drawList();
     }).catch(function () { S.busy = false; if (!S.open) drawList(); });
   }
   /* AMA OS's own copy shows at once; Gmail is checked in the background and the list quietly updates if anything changed. */
   function sync(force) { if (S.syncing || (!force && Date.now() - S.syncAt < 30000)) return; S.syncing = true; S.syncAt = Date.now();
     API({ op: 'sync' }).then(function (r) { S.syncing = false; if (r && r.ok && r.changed) { counts(); requery(); } }).catch(function () { S.syncing = false; }); }
-  function requery() { if (!S.tag) return; API({ op: 'queue', tag: S.tag === 'mine' ? '' : S.tag, who: S.tag === 'mine' ? 'me' : '' }).then(function (j) { if (!j || !j.ok) return; S.items = rdKeep(j.items); if (!S.open && !S.compose) drawList(); }); }
+  function requery() { if (!S.tag) return; API({ op: 'queue', tag: S.tag === 'mine' ? '' : S.tag, who: S.tag === 'mine' ? 'me' : '' }).then(function (j) { if (!j || !j.ok) return; S.items = rdKeep(j.items); S.hid = []; if (!S.open && !S.compose) drawList(); }); }
   setInterval(function () { var t = document.getElementById('tabEmail'); if (t && !t.hidden && document.visibilityState === 'visible' && S.st && S.st.connected) sync(); }, 60000);
   function refreshMeta() { var ids = S.items.map(function (x) { return x.id; }); if (!ids.length) return;
     API({ op: 'meta', ids: ids }).then(function (j) { if (!j || !j.ok) return; if (j.tags) S.labels = j.tags; S.items.forEach(function (x) { if (j.meta[x.id]) x.meta = j.meta[x.id]; }); if (!S.open) drawList(); counts(); }); }
@@ -230,6 +230,7 @@
   var NOWAIT = { spam: 1, supplier: 1, system: 1 };
   function drawList() {
     E.open = null; if (/^efc:/.test(S.open || '')) S.open = null;
+    hideRead();
     var R = rows();
     var C = S.counts || { tags: {}, waiting: 0, mine: 0 }, nsel = Object.keys(S.sel).length, all = S.items.length && nsel >= S.items.length;
     var h = '<div class="gm-bar"><label class="gm-ib" title="Select all"><input type="checkbox" id="emAll"' + (all ? ' checked' : '') + '></label>' +
@@ -257,7 +258,7 @@
         '<div class="d">' + when(x.at) + '</div>' +
         '<div class="hv"><button type="button" class="gm-ib" data-hv="archive" title="Archive">' + IC.arch + '</button><button type="button" class="gm-ib" data-hv="done" title="Done (sorted)">' + IC.check + '</button>' +
         '<button type="button" class="gm-ib" data-hv="' + (x.unread ? 'read' : 'unread') + '" title="' + (x.unread ? 'Mark as read' : 'Mark as unread') + '">' + (x.unread ? IC.open : IC.mail) + '</button></div></div>'; })(); }).join('')
-      : '<div class="gm-empty">' + (S.busy || (S.tag === 'efc' && E.busy) ? 'Loading…' : S.tag === 'waiting' ? 'Nothing waiting. Every family has a reply.' : S.q ? 'No messages matched your search.' : 'Nothing here.') + '</div>') + '</div>' +
+      : '<div class="gm-empty">' + (S.busy || (S.tag === 'efc' && E.busy) ? 'Loading…' : S.tag === 'waiting' ? 'Nothing waiting. Every family has a reply.' : splitRead() ? 'Nothing unread. Emails you\u2019ve read are under More, in Waiting for a reply or All mail.' : S.q ? 'No messages matched your search.' : 'Nothing here.') + '</div>') + '</div>' +
       (S.next ? '<div class="gm-keys" style="text-align:center"><button type="button" class="gm-pill" id="emMore2">' + (S.busy ? 'Loading…' : 'Show older') + '</button></div>' : '') +
       '<div class="gm-keys">Keys: <kbd>J</kbd>/<kbd>K</kbd> next/previous · <kbd>Enter</kbd> open · <kbd>R</kbd> reply · <kbd>E</kbd> archive · <kbd>D</kbd> done · <kbd>X</kbd> select · <kbd>U</kbd> back to the list · <kbd>/</kbd> search</div>';
     if (S.compose) h += composeBox();
@@ -692,6 +693,10 @@
   // ("Reply needed" stays oldest first, as it says on screen)
   // 21 Dec 2026 (Tate: "Team inbox unread and read"): Team inbox puts Unread first, then Read, each newest first
   function splitRead() { return S.tag === 'inbox' && !S.q; }
+  // 30 Dec 2026 (Tate: "for team inbox just show unread"): read emails leave the Team inbox list. They're kept in S.hid only so a GHL
+  // or EFC copy of an email that has been read stays hidden too (see dup in rows). Select all and J/K then only reach what is on screen.
+  function hideRead() { if (!splitRead()) return; var cur = (S.items[S.cur] || {}).id; S.hid = (S.hid || []).concat(S.items.filter(function (x) { return !x.unread; })); S.items = S.items.filter(function (x) { return x.unread; });
+    S.hid.forEach(function (x) { delete S.sel[x.id]; }); S.cur = S.items.map(function (x) { return x.id; }).indexOf(cur); }
   function byTime(l) { return S.tag === 'waiting' ? l : l.slice().sort(function (a, b) { return (splitRead() ? (b.unread ? 1 : 0) - (a.unread ? 1 : 0) : 0) || (b.at || 0) - (a.at || 0); }); }
   function rows() {
     if (S.tag === 'efc') return byTime(E.items);
@@ -699,10 +704,10 @@
     var g = S.items, oldest = S.next && g.length ? g.reduce(function (a, x) { return Math.min(a, x.at || a); }, Infinity) : 0;
     // 20 Dec 2026 (Tate): the same email often lands in GHL and in info@ Gmail: hide the EFC/GHL copy when Gmail has it
     var sj = function (t) { return String(t || '').toLowerCase().replace(/^((re|fw|fwd)\s*:\s*)+/g, '').replace(/\s+/g, ' ').trim(); }, seen = {};
-    g.forEach(function (x) { var a = (String(x.from || '').match(/<([^>]+)>/) || [, x.from])[1]; a = String(a || '').trim().toLowerCase(); if (a) (seen[a] = seen[a] || []).push({ s: sj(x.subject), at: x.at || 0 }); });
+    g.concat(splitRead() ? S.hid || [] : []).forEach(function (x) { var a = (String(x.from || '').match(/<([^>]+)>/) || [, x.from])[1]; a = String(a || '').trim().toLowerCase(); if (a) (seen[a] = seen[a] || []).push({ s: sj(x.subject), at: x.at || 0 }); });
     var dup = function (x) { var l = seen[String(x.address || '').trim().toLowerCase()]; if (!l || x.channel === 'sms') return false; var s = sj(x.subject);
       return l.some(function (m) { return (s && m.s && (m.s === s || m.s.indexOf(s) === 0 || s.indexOf(m.s) === 0)) || Math.abs((m.at || 0) - (x.at || 0)) < 36e5; }); };
-    return g.concat(E.items.filter(function (x) { return x.at >= oldest && !dup(x); })).sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
+    return g.concat(E.items.filter(function (x) { return x.at >= oldest && (x.unread || !splitRead()) && !dup(x); })).sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
   }
   function efcLoad(force) {
     if (!efcOn()) return;

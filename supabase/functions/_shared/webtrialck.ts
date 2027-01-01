@@ -69,6 +69,8 @@ export function knowLine(a: Ask, typedAs = ""): string {
 // ---- The class pass page (site/class-pass/): 2 classes and an AMA t-shirt ----
 export const PASS_CENTS = 2995, PASS_LABEL = "2 classes + shirt"; // the label shows on the GHL booking, so the desk knows to hand over a shirt
 export const SIZES = ["Kids 2-4", "Kids 4-6", "Kids 6-8", "Kids 8-10", "Kids 10-12", "Kids 12-14", "Adult XS", "Adult S", "Adult M", "Adult L", "Adult XL", "Adult 2XL", "Adult 3XL"]; // the t-shirt sizes on the Stock list
+/** The sizes for a class (Tate, 30 Dec 2026): Little Dragons and Mini Dragons wear the purple shirt, up to 6-8; everyone else starts at 4-6. */
+export const isPurple = (cls: string) => /^(little|mini) dragons/i.test(cls.trim()), sizesFor = (cls: string) => isPurple(cls) ? SIZES.slice(0, 3) : SIZES.slice(1);
 export type PassStudent = Student & { slot2: string; size: string };
 export type PassAsk = Omit<Ask, "students"> & { students: PassStudent[] };
 export function readPass(b: Row): { ask: PassAsk } | { error: string } {

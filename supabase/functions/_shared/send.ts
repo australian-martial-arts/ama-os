@@ -89,7 +89,7 @@ export async function contactForAddress(email: string): Promise<string> { return
 export async function ghlPost(path: string, body: unknown) { return await gh("POST", path, body); }
 const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 /** One email to a family through GHL, exactly as the hub's cxGhlEmail_ (plain text with links made clickable). */
-export async function sendEmail(mobile: unknown, email: unknown, subject: string, text: string, extra: { cc?: string[]; attachments?: string[] } = {}): Promise<string> {
+export async function sendEmail(mobile: unknown, email: unknown, subject: string, text: string, extra: { cc?: string[]; attachments?: string[]; html?: string } = {}): Promise<string> {
   let to = s(email);
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) return "not sent - no email";
   const who = await contactForEmail(mobile, to);
@@ -99,7 +99,7 @@ export async function sendEmail(mobile: unknown, email: unknown, subject: string
   }
   if (!who.id) return "not sent - no GHL contact for that mobile or email";
   if (!who.match) to = "";
-  const html = text.split("\n").map((l) => l ? esc(l).replace(/(https:\/\/[^\s<]+)/g, '<a href="$1">$1</a>') : "").join("<br>");
+  const html = extra.html || text.split("\n").map((l) => l ? esc(l).replace(/(https:\/\/[^\s<]+)/g, '<a href="$1">$1</a>') : "").join("<br>");
   const payload: Row = { type: "Email", contactId: who.id, subject, html, message: text };
   if (to) payload.emailTo = to;
   if (extra.cc?.length) payload.emailCc = extra.cc;
@@ -133,7 +133,7 @@ export async function staffMobile(name: unknown): Promise<string> {
 
 // ------------------------------------------------------------------------------------------------------------------------------
 export type Msg = { flow: string; record: string; kind: string; channel: "sms" | "email" | "staff"; to: string; subject?: string; body: string };
-const AUTOMATION: Record<string, string> = { staffreport: "staff_reports", later: "later_starts", winback: "winback_texts", newmember: "new_member_texts", closesale: "close_sale_texts", holds: "hold_care", cancels: "cancel_care", changes: "change_texts", referrals: "referral_texts", trialmsg: "trial_family_texts", trialrebook: "trial_rebook_texts", trialns: "trial_noshow_text", voicelink: "voice_links", voicecb: "voice_cb_text", clock: "deputy_autopilot", preshift: "shift_reminder", latehu: "late_huddle", tkskip: "toolkit_skip", reclog: "rec_log", calsync: "calendar_sync", gnsheet: "grading_sheet", shiftend: "shift_end", leavealerts: "leave_alerts", promostaff: "promo_staff", payreport: "pay_report", updsummary: "updates_summary", closedreply: "closed_reply", mailin: "mail_in", efcbill: "efc_billing", ldgask: "ldg_asks", efcuse: "efc_use", shoptick: "shop_checks", tkphotos: "toolkit_photos" };
+const AUTOMATION: Record<string, string> = { staffmail: "staff_emails", staffreport: "staff_reports", later: "later_starts", winback: "winback_texts", newmember: "new_member_texts", closesale: "close_sale_texts", holds: "hold_care", cancels: "cancel_care", changes: "change_texts", referrals: "referral_texts", trialmsg: "trial_family_texts", trialrebook: "trial_rebook_texts", trialns: "trial_noshow_text", voicelink: "voice_links", voicecb: "voice_cb_text", clock: "deputy_autopilot", preshift: "shift_reminder", latehu: "late_huddle", tkskip: "toolkit_skip", reclog: "rec_log", calsync: "calendar_sync", gnsheet: "grading_sheet", shiftend: "shift_end", leavealerts: "leave_alerts", promostaff: "promo_staff", payreport: "pay_report", updsummary: "updates_summary", closedreply: "closed_reply", mailin: "mail_in", efcbill: "efc_billing", ldgask: "ldg_asks", efcuse: "efc_use", shoptick: "shop_checks", tkphotos: "toolkit_photos" };
 /** Every flow the hub stands down for (its AMAOS_OWNS setting), and the automation that says who owns it. One list, because the whole
  *  setting is rewritten at each switch: a flow missing from it would start again in the hub. */
 export const HUB_FLOWS: Record<string, string> = { staffreport: "staff_reports", later: "later_starts", winback: "winback_texts", newmember: "new_member_texts", closesale: "close_sale_texts", holds: "hold_care", cancels: "cancel_care", changes: "change_texts", referrals: "referral_texts",

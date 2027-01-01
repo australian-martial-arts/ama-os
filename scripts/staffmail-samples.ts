@@ -1,0 +1,6 @@
+// Sample staff emails with made-up families. Nothing is sent.   deno run -A scripts/staffmail-samples.ts out.html
+import * as M from "../supabase/functions/_shared/staffmail.ts";
+import { KINDS, sampleOf } from "../supabase/functions/_shared/staffmailrun.ts";
+const SAMPLES = KINDS.flatMap(sampleOf);
+if (import.meta.main) { const q = (t: string) => t.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+  Deno.writeTextFileSync(Deno.args[0], `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Staff email samples</title><style>body{margin:0;background:#dfe5e1;font:15px Arial,sans-serif;color:#1c2420}main{max-width:1260px;margin:auto;padding:24px 12px}section{margin:0 0 24px}h1{font-size:24px}.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:20px;align-items:start}p{margin:0 0 8px}iframe{width:100%;border:0;display:block;border-radius:8px}</style><main><h1>Staff email samples</h1><p style="margin-bottom:20px">Made-up families. Nothing has been sent.</p><div class="g">${SAMPLES.map((m) => `<section><p><b>Subject:</b> ${q(m.subject)}</p><iframe title="${q(m.subject)}" onload="this.style.height=this.contentDocument.documentElement.scrollHeight+'px'" srcdoc="${q(M.staffHtml(m))}"></iframe></section>`).join("")}</div></main></html>`); }

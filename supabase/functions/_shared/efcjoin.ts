@@ -12,6 +12,7 @@ import { sql } from "./amaos.ts";
 import { efcGetFull, efcLoc, efcWrite, SCHOOLS } from "./efc.ts";
 import { codeOf, queueEnrol } from "./efcenrol.ts";
 import { listOf, pageIds } from "./efcpkg.ts";
+import { PAY_URL, payLinkOn } from "./efcpay.ts";
 
 type Row = Record<string, unknown>;
 const s = (v: unknown) => String(v ?? "").trim();
@@ -21,6 +22,7 @@ export const JF = { combo: "iXw03xG7y7ZMEzF2HVnH", promotion: "cS1VKS2J3Lu9USdNy
 // The recommendation page (Part 5): "due today" = uniform + joining + the first week, except on a promotion, where the first week is free
 // and debits start 7 days later. One package still takes the first week on a promotion (single Unlimited).
 const PROMO_STILL_CHARGES_FIRST_WEEK = ["U"];
+const ON_SPOT_AFTER_DAYS = 14; // a start later than this pays the uniform and joining fees at sign-up
 
 export async function joinMode(): Promise<"off" | "test" | "on"> {
   const v = s((await sql`select value from ama_os.settings where key = 'join_efc_links'`.catch(() => []))[0]?.value);
@@ -36,6 +38,13 @@ async function packages() {
   PKG = pageIds(page); return PKG;
 }
 
+/** Referral discounts and management's one-offs on the first payment (signed total). The recommendation tool saves it (x); older sends have
+ *  it only in the summary: "First payment includes: Referral: Ava (referred by Sam) -$50.00; Gloves +$40.00. Referrers get ...". */
+export function extraOf(cf: Row) {
+  const x = money(new URLSearchParams(s(cf[JF.params])).get("x")); if (Number.isFinite(x)) return x;
+  const l = s(cf[JF.summary]).split("\n").find((y) => y.startsWith("First payment includes:")); if (!l) return 0;
+  return Math.round(l.replace(/\.\s*Referrers get.*$/, "").split("; ").reduce((t, p) => { const m = /([+\u2212-])\$([\d,]+(?:\.\d+)?)$/.exec(p.trim()); return t + (m ? (m[1] === "+" ? 1 : -1) * Number(m[2].replace(/,/g, "")) : 0); }, 0) * 100) / 100;
+}
 /** The agreed terms, from the GHL contact's custom fields (cf) and the recommendation params. Pure, so it is tested. */
 export function termsOf(cf: Row, pkg: Record<string, string>, today: Date, school: string, later = "") {
   const q = new URLSearchParams(s(cf[JF.params]));
@@ -52,14 +61,20 @@ export function termsOf(cf: Row, pkg: Record<string, string>, today: Date, schoo
   const r2 = (n: number) => Math.round(n * 100) / 100;
   // the uniform and joining fees, saved on their own by the recommendation tool (f); older sends: due today less the first week
   const fees = money(q.get("f"));
-  const signUp = r2(Number.isFinite(fees) && fees >= 0 ? fees : fee - (weekToday ? weekly : 0)); // the first week is its own payment
-  if (signUp < 0) return { ok: false as const, why: "due today is less than the first week" };
+  // 2 Jan 2027: f leaves out referral discounts and one-off adjustments, so they're added here ("due today" already has them)
+  const extra = extraOf(cf), signUp = r2(Number.isFinite(fees) && fees >= 0 ? fees + extra : fee - (weekToday ? weekly : 0)); // the first week is its own payment
+  if (signUp < 0 && extra >= 0) return { ok: false as const, why: "due today is less than the first week" };
   // a later start ("Start at a later date" in the recommendation): the first debit falls on that day (a week after it with a promotion)
   if (!later) later = s(q.get("ls")); // saved with the recommendation itself (the hub's later-start log may not reach AMA OS)
   const start = /^\d{4}-\d{2}-\d{2}$/.test(later) && later > sydDate(today) ? new Date(later + "T02:00:00Z") : today;
   // 29 Dec 2026 (Tate): "put the joining fee in the first payment": nothing is taken at sign-up; the first debit is the uniform and joining
   // fees plus a week (on a promotion the free week is skipped by the date, as before), then the weekly amount
-  const body: Row = { packageId, signUpFee: 0, firstPaymentDate: sydDate(weekToday ? start : new Date(start.getTime() + 7 * 864e5)), firstPaymentAmount: r2(signUp + weekly), followingPaymentAmount: r2(weekly) };
+  // 31 Dec 2026 (Tate): "if they pick start at a later date, the joining fee must be paid on the spot unless the start date is within 2 weeks",
+  // "same for uniform": both go in EFC's own joining fee (signUpFee, taken as they sign up); the first debit is then just the week
+  const far = start !== today && later > sydDate(new Date(today.getTime() + ON_SPOT_AFTER_DAYS * 864e5));
+  const now = far ? Math.max(0, signUp) : 0;
+  if (r2(signUp - now + weekly) <= 0) return { ok: false as const, why: "the discount covers the whole first payment" };
+  const body: Row = { packageId, signUpFee: now, firstPaymentDate: sydDate(weekToday ? start : new Date(start.getTime() + 7 * 864e5)), firstPaymentAmount: r2(signUp - now + weekly), followingPaymentAmount: r2(weekly) };
   return { ok: true as const, key, promo, weekToday, later: start === today ? "" : later, body };
 }
 
@@ -71,13 +86,14 @@ export function noteOf(cf: Row, t: { promo: string; weekToday: boolean; later?: 
   const disc = Math.max(0, rows.length - 2); // 25% off from the third member, on the cheapest (the page's rule)
   const off = new Set(rows.map((r, i) => i).filter((i) => !/special rate/i.test(rows[i].pkg)).sort((a, b) => (rows[a].rate || 0) - (rows[b].rate || 0)).slice(0, disc));
   const special = (s(sum).match(/SPECIAL RATE approved by[^\n]*/) ?? [""])[0].replace(/\s*(MANUAL BILLING - do not use the standard EFC package\.|Payment: the family gets their own EFC link[^\n]*)$/, "").trim();
-  const b = t.body, wk = Number(b.followingPaymentAmount), fee = Math.round((Number(b.firstPaymentAmount) - wk + Number(b.signUpFee || 0)) * 100) / 100; // the fees ride in the first debit
+  const b = t.body, wk = Number(b.followingPaymentAmount), spot = Number(b.signUpFee || 0), fee = Math.round((Number(b.firstPaymentAmount) - wk) * 100) / 100; // the fees in the first debit
   const out = ["AMA OS: membership breakdown (" + school + ", joining form " + sydDate(today) + ")", ""];
   out.push("Students:");
   for (const [i, r] of rows.entries()) out.push("- " + r.name + ": " + r.pkg + (Number.isFinite(r.rate) ? ", " + $(r.rate) + "/week" : "") + (off.has(i) && Number.isFinite(r.rate) ? " (25% family discount, normally " + $(r.rate / 0.75) + ")" : "") + (/special rate/i.test(r.pkg) ? " (special rate)" : ""));
   if (!rows.length && line("Members:")) out.push("- " + line("Members:"));
   out.push("", "Family weekly: " + $(wk) + (disc ? " (family discount applied)" : ""));
-  out.push("First debit: " + $(Number(b.firstPaymentAmount)) + " on " + s(b.firstPaymentDate) + " = uniform and joining " + $(fee) + " + " + (t.weekToday ? "first week " : "second week (first week free) ") + $(wk) + ". Nothing is taken at sign-up.");
+  out.push("First debit: " + $(Number(b.firstPaymentAmount)) + " on " + s(b.firstPaymentDate) + " = " + (spot || !fee ? "" : fee < 0 ? "discount -" + $(-fee) + " + " : "uniform and joining " + $(fee) + " + ") + (t.weekToday ? "first week " : "second week (first week free) ") + $(wk) + ". " + (spot ? "Uniform and joining " + $(spot) + " is paid at sign-up, as they start more than 2 weeks away." : "Nothing is taken at sign-up."));
+  const inc = line("First payment includes:").replace(/\.\s*Referrers get.*$/, ""); if (inc) out.push("Fees include: " + inc);
   if (t.later) out.push("Starts later: " + t.later + ". First debit " + s(b.firstPaymentDate) + ".");
   if (t.promo) out.push("Promotion: " + t.promo + " (free uniform, first week free; debits start " + s(b.firstPaymentDate) + ")");
   if (special) out.push("Special rate: " + special.replace(/^SPECIAL RATE /, ""));
@@ -131,9 +147,10 @@ export async function joinLink(cid: string, cf: Row, fam: { first: string; last:
     const url = s((r.body ?? {}).url);
     if (r.code < 200 || r.code >= 300 || !/^https:\/\//.test(url)) throw new Error("EFC sign-up " + r.code + " " + s(r.text).slice(0, 160));
     let note = ""; try { note = await addNote(school, loc, m.id, noteOf(cf, t, fam.names ?? [fam.student], school, new Date())); } catch (e) { note = "failed " + String(e).slice(0, 120); }
-    let enrol = ""; try { await queueEnrol(cid, school, m.id, { first: fam.first, last: fam.last, phone: fam.phone, email: fam.email }, studentsOf(cf, fam.names ?? [fam.student], fam.dobs ?? [fam.dob]), t.later || ""); enrol = "queued"; } catch (e) { enrol = "failed " + String(e).slice(0, 120); }
-    await log("ok", { member: m.id, created: m.created, expires: s((r.body ?? {}).expiresAt), note, enrol });
-    return { link: url, terms: t.body };
+    const expires = s((r.body ?? {}).expiresAt), keep = await payLinkOn(isTest); // 2 Jan 2027: the link that doesn't expire (efcpay.ts)
+    let enrol = ""; try { await queueEnrol(cid, school, m.id, { first: fam.first, last: fam.last, phone: fam.phone, email: fam.email }, studentsOf(cf, fam.names ?? [fam.student], fam.dobs ?? [fam.dob]), t.later || "", keep ? { url, expires: expires || new Date(Date.now() + 6 * 864e5).toISOString(), terms: t.body } : undefined); enrol = "queued"; } catch (e) { enrol = "failed " + String(e).slice(0, 120); }
+    await log("ok", { member: m.id, created: m.created, expires, note, enrol, lasting: keep && enrol === "queued" });
+    return { link: keep && enrol === "queued" ? PAY_URL + cid : url, terms: t.body };
   } catch (e) { const msg = String((e as Error).message ?? e).slice(0, 240); await log("failed", { error: msg }); return { fail: msg }; }
 }
 

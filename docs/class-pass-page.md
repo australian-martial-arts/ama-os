@@ -2,6 +2,7 @@
 
 30 Dec 2026, asked for by Tate. Page: `/class-pass/` (`?school=Marrickville&class=dragons` picks for people). $29.95 a person, the New Member
 Offer on the website. The price and t-shirt sizes are in `_shared/webtrialck.ts` (`PASS_CENTS`, `SIZES`).
+  Little Dragons and Mini Dragons get the purple shirt (Kids 2-4, 4-6, 6-8); every other class starts at Kids 4-6 (`sizesFor`).
 
 - **Page:** the trial page's code (`site/trial/book.js`, `book.css`), with `data-page="pass"` on `<html>`. A change to one is a change to both.
 - **Server:** the `amaos-trial` function, `_shared/webpass.ts`; one row per try in `ama_os.class_passes` (migration 0222).
