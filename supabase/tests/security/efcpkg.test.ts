@@ -162,3 +162,17 @@ Deno.test("belts: black belts written the Toolkit's way match EFC's names", asyn
   eq("1st Dan Level 1", "Black Belt: First Dan Level 1"); eq("1st Dan Black Belt", "Black Belt: First Dan"); eq("2nd Dan", "Black Belt: Second Dan"); eq("5th Dan Level 4", "Black Belt: Fifth Dan Level 4");
   assertEquals(beltKey("Black Belt") === beltKey("Probationary Black Belt"), false); assertEquals(beltKey("1st Dan Level 1") === beltKey("Black Belt: First Dan"), false);
 });
+
+import { planFrom } from "../../functions/_shared/efcjoin.ts";
+Deno.test("joining form: what the family is told is exactly what their EFC link charges, for every kind of start", () => {
+  const P = (o: Record<string, unknown>, later = "") => { const cf = { [JF.combo]: "W", [JF.weekly]: "35", [JF.dueToday]: "240", [JF.promotion]: "None", ...o }, p = planFrom(cf, today, "Sydenham", later), t = termsOf(cf, PK, today, "Sydenham", later);
+    if (p && t.ok) assertEquals([p.today, p.first, p.date, p.weekly], [t.body.signUpFee, t.body.firstPaymentAmount, t.body.firstPaymentDate, t.body.followingPaymentAmount]);
+    return p && [p.today, p.first, p.date, p.fees, p.freeWeek]; }, U = "uniform and joining fees", J = "joining costs";
+  assertEquals(P({}), [0, 240, "2026-12-29", U, false]); // starts today
+  assertEquals(P({}, "2027-01-12"), [0, 240, "2027-01-12", U, false]); // exactly 2 weeks away
+  assertEquals(P({}, "2027-01-13"), [205, 35, "2027-01-13", U, false]); // a day past 2 weeks: fees on the spot
+  assertEquals(P({ [JF.params]: "ls=2027-02-02" }), [205, 35, "2027-02-02", U, false]);
+  assertEquals(P({ [JF.dueToday]: "75", [JF.promotion]: "Registration Week" }, "2027-02-02"), [75, 35, "2027-02-09", J, true]);
+  assertEquals(P({ [JF.params]: "f=205&x=-50" }), [0, 190, "2026-12-29", J, false]);
+  assertEquals(P({ [JF.summary]: "Existing family member: Yes" }), null);
+});

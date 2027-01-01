@@ -11,7 +11,7 @@ import { cors, sql } from "../_shared/amaos.ts";
 import { key as secretKey } from "../_shared/keys.ts";
 import { agreementPdf } from "../_shared/signpdf.ts";
 import { joiningTerms } from "../_shared/terms.ts";
-import { joinLink } from "../_shared/efcjoin.ts";
+import { joinLink, planFor, planSent } from "../_shared/efcjoin.ts";
 import { photoOn, readPhotos, savePhotos } from "../_shared/joinphoto.ts";
 
 type Row = Record<string, unknown>;
@@ -91,7 +91,7 @@ async function load(cid: string) {
   // 29 Dec 2026 (Tate): a recommendation sent after their last form (changed or resent) opens the form fresh, so they can submit the new one
   const done = await sql`select j.at from ama_os.joins j where j.cid = ${cid} and j.result like 'ok%'
     and not exists (select 1 from ama_os.audit a where a.action = 'recsend' and a.detail->>'cid' = ${cid} and a.at > j.at) order by j.at desc limit 1`;
-  return { ok: true, known, photos: await photoOn(/test/i.test(s(c.firstName) + " " + s(c.lastName))), draft: d.length ? d[0].data : null, draftAt: d.length ? d[0].at : null, submittedAt: done.length ? done[0].at : null, pay: done.length ? payOf(cf) : "",
+  return { ok: true, known, plan: await planFor(cid, cf, loc), firstPay: done.length ? await planSent(cid) : null, photos: await photoOn(/test/i.test(s(c.firstName) + " " + s(c.lastName))), draft: d.length ? d[0].data : null, draftAt: d.length ? d[0].at : null, submittedAt: done.length ? done[0].at : null, pay: done.length ? payOf(cf) : "",
     rec: { location: r.loc, weekly: r.weekly, upfront: r.upfront, members: r.members, memberships: s(cf[F.memberships]) },
     ...(await joiningTerms(TERMS, TERMS_VERSION).then((t) => ({ terms: t.lines, version: t.version }))), agree: AGREE, photoNo: PHOTO_NO, locations: LOCATIONS, programs: PROGRAMS };
 }
@@ -105,14 +105,14 @@ function check(a: Row) {
     first_name: t("first_name", 60), last_name: t("last_name", 60), phone: t("phone", 30), email: t("email", 120).toLowerCase(),
     address: t("address", 150), city: t("city", 60), state: t("state", 20), postal_code: t("postal_code", 10),
     count, names, dobs, location: t("location", 40), programs: ((a.programs ?? []) as unknown[]).map(s).filter((p) => PROGRAMS.includes(p)),
-    days: s(a.days).slice(0, 1000), medical: s(a.medical).slice(0, 2000), emergency: t("emergency", 200), heard: t("heard", 200), photo_no: !!a.photo_no,
+    days: s(a.days).slice(0, 1000), medical: s(a.medical).slice(0, 2000), emergency: t("emergency", 200), heard: t("heard", 200), heard_who: t("heard_who", 120), photo_no: !!a.photo_no,
     agree: !!a.agree, sig_name: t("sig_name", 80),
   };
   if (!v.first_name) e.push("your first name"); if (!v.last_name) e.push("your last name");
   if (v.phone.replace(/\D/g, "").length < 8) e.push("your mobile"); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.email)) e.push("your email");
   for (let i = 0; i < count; i++) { if (!names[i]) e.push("student " + (i + 1) + "'s name"); if (!dobs[i]) e.push("student " + (i + 1) + "'s date of birth"); }
   if (!LOCATIONS.includes(v.location)) e.push("the school you'll train at"); if (!v.programs.length) e.push("the programs you'll train in");
-  if (v.emergency.length < 5) e.push("an emergency contact"); if (!v.agree) e.push("tick to accept the terms");
+  if (v.emergency.length < 5) e.push("an emergency contact"); else if (v.emergency.replace(/\D/g, "").length < 8) e.push("a phone number for your emergency contact"); if (!v.agree) e.push("tick to accept the terms");
   return { v, missing: e };
 }
 function summaryOf(v: ReturnType<typeof check>["v"]) { return v.names.slice(0, v.count).map((n, i) => n + " (born " + nice(v.dobs[i]) + ")").join("\n"); }
@@ -195,7 +195,7 @@ Deno.serve(async (req) => {
       const bytes = await agreementPdf({ title: "Membership joining form", sub: "Australian Martial Arts Academy - Signed joining form - Terms version " + T.version,
         rows: [["Name", v.first_name + " " + v.last_name], ["Mobile", v.phone], ["Email", v.email], ["Address", [v.address, v.city, v.state, v.postal_code].filter(Boolean).join(", ")],
           ["Students", summary], ["School", v.location], ["Programs", v.programs.join(", ")], ["Intended training times", v.days], ["Medical / injuries / allergies", v.medical || "None"],
-          ["Emergency contact", v.emergency], ["How you heard about AMA", v.heard], ["Photos and video", v.photo_no ? "Do NOT use photos or video" : "OK to use"]],
+          ["Emergency contact", v.emergency], ["How you heard about AMA", v.heard + (v.heard_who ? " (" + v.heard_who + ")" : "")], ["Photos and video", v.photo_no ? "Do NOT use photos or video" : "OK to use"]],
         terms: T.lines.join("\n\n"), agree: AGREE, sig, name: v.sig_name || (v.first_name + " " + v.last_name), signed: stampTxt });
       const p = cid + "/" + now.getTime() + "-joining-form.pdf"; if (await save(p, bytes, "application/pdf")) pdfPath = p;
     } catch (e) { console.log("join pdf " + e); }

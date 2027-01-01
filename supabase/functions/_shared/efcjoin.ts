@@ -78,6 +78,23 @@ export function termsOf(cf: Row, pkg: Record<string, string>, today: Date, schoo
   return { ok: true as const, key, promo, weekToday, later: start === today ? "" : later, body };
 }
 
+/** 2 Jan 2027 (Tate: "have this show correctly for different dates"): what the family is told they pay and when, from the same terms as
+ *  their EFC link, so the joining form can't say something else. Amounts never include the package, which only EFC needs. */
+export type Plan = { today: number; first: number; date: string; weekly: number; fees: string; freeWeek: boolean };
+export function planFrom(cf: Row, today: Date, school: string, later = ""): Plan | null {
+  const any = new Proxy({} as Record<string, string>, { get: () => "any" });
+  const t = termsOf(cf, any, today, SCHOOLS.includes(school) ? school : SCHOOLS[0], later); if (!t.ok) return null; // existing families: the office sets payment up
+  return { today: Number(t.body.signUpFee), first: Number(t.body.firstPaymentAmount), date: s(t.body.firstPaymentDate), weekly: Number(t.body.followingPaymentAmount),
+    fees: t.promo || extraOf(cf) ? "joining costs" : "uniform and joining fees", freeWeek: !t.weekToday }; // a promotion or a one-off changes what is in it
+}
+const laterDay = async (cid: string) => s(((await sql`select data from ama_os.cache where key = ${"later_start:" + cid}`.catch(() => []))[0]?.data as Row | undefined)?.day);
+export async function planFor(cid: string, cf: Row, school: string) { return await joinMode() === "off" ? null : planFrom(cf, new Date(), school, await laterDay(cid)); }
+/** The terms of the link a family already has (they come back to the form after sending it). */
+export async function planSent(cid: string) {
+  const r = (await sql`select terms from ama_os.join_enrol where cid = ${cid} order by id desc limit 1`.catch(() => []))[0]?.terms as Row | undefined; if (!r) return null;
+  const now = sydDate(new Date()), d = s(r.firstPaymentDate); return { amount: Number(r.firstPaymentAmount), date: d > now ? d : now, today: Number(r.signUpFee) || 0 };
+}
+
 const $ = (n: number) => "$" + n.toFixed(2);
 /** The note on the family's EFC profile: what each student pays and why (discounts, special rate, promotion) and the link's terms. Pure. */
 export function noteOf(cf: Row, t: { promo: string; weekToday: boolean; later?: string; body: Row }, names: string[], school: string, today: Date) {
@@ -135,7 +152,7 @@ export async function joinLink(cid: string, cf: Row, fam: { first: string; last:
   const isTest = /test/i.test(fam.first + " " + fam.last);
   if (mode === "off" || (mode === "test" && !isTest)) return { skip: "switched " + mode };
   const school = SCHOOLS.includes(fam.location) ? fam.location : SCHOOLS.find((x) => x === s(cf[JF.recLocation])) ?? "";
-  const later = s(((await sql`select data from ama_os.cache where key = ${"later_start:" + cid}`.catch(() => []))[0]?.data as Row | undefined)?.day);
+  const later = await laterDay(cid);
   const t = termsOf(cf, await packages(), new Date(), school, later);
   if (!t.ok) { if (!preview) await sql`insert into ama_os.audit (actor, action, detail) values ('AMA OS (joining form)', 'joinefclink', ${sql.json({ cid, school, mode, result: "skipped", error: t.why } as never)})`.catch(() => {}); return { skip: t.why }; }
   if (preview) return { skip: "preview", terms: t.body, note: noteOf(cf, t, fam.names ?? [fam.student], school, new Date()) };
