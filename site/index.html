@@ -127,7 +127,7 @@
     #famWrap .fv-who h2 { color: var(--ink); margin: 0; font-size: 26px; line-height: 1.15; letter-spacing: -.01em; }
     #famWrap .fv-also { margin: 3px 0 0; color: var(--ink-3); font-size: 13.5px; }
     #famWrap .fv-lds { display: grid; gap: 8px; margin: 10px 0 12px; justify-items: start; } #famWrap .fv-ld { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; color: var(--ink); text-decoration: none; font-size: 14.5px; }
-    #famWrap .fv-ldb { flex: none; display: block; width: 208px; height: 22px; } #famWrap .fv-ldt small { color: var(--ink-3); font-size: 13px; margin-left: 8px; font-variant-numeric: tabular-nums; } #famWrap .fv-ld:hover b { text-decoration: underline; }
+    #famWrap .fv-ldb { flex: none; display: block; width: 208px; height: 22px; } #famWrap .fv-ldt small { color: var(--ink-3); font-size: 13px; margin-left: 8px; font-variant-numeric: tabular-nums; }
     #famWrap .fv-ldr { font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 99px; background: #ffd200; color: #15241b; }
     #famWrap .fv-meta { margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 14.5px; color: var(--ink-2); } #famWrap .fv-meta i { color: var(--ink-3); font-style: normal; }
     #famWrap .fv-meta a { color: var(--ink-2); text-decoration: none; border-bottom: 1px dotted var(--line-2); } #famWrap .fv-meta a:hover { color: var(--green); }
@@ -7280,7 +7280,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     /* 22 Dec 2026 (Tate: "on family profiles we can add a task about them"): Tasks about this family, on the family card. They live in the
        Team project "Family tasks", with an owner, a due date and the option to go on the owner's next Deputy shift. Mark and Tate first. */
     /* 22 Dec 2026 (Tate: "shouldn't it be showing on the family screen"): each Little Dragon's belt and stripes on the family card (ldbelts.ts).
-       Promoting and fixing is on the double class app (Belts tab).
+       Promoting and fixing: here (ldbelt.js, 2 Jan 2027) or on the double class app (Belts tab), with the same permission.
        26 Dec 2026 (Tate: "make it better showing on family profile under name"): in the header, under the family name, one line per child. The
        black tip has a slot for every stripe the belt needs, filled as they are earned, so the belt itself is the progress bar. */
     var LDB = {}; // belts by mobile, for a minute, so a redraw of the card doesn't blink
@@ -7294,12 +7294,14 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         for (i = 0; i < need; i++) s += '<rect x="' + (x0 + 4.5 + i * step) + '" y="3" width="3" height="' + (H - 6) + '" rx="1" fill="#fff"' + (i < n ? '' : ' opacity=".2"') + '/>'; }
       return '<svg class="fv-ldb" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(k.beltName + (need ? ', ' + n + ' of ' + need + ' stripes' : '')) + '"><defs><clipPath id="' + id + '"><rect width="' + W + '" height="' + H + '" rx="4"/></clipPath></defs>' +
         '<g clip-path="url(#' + id + ')">' + s + '</g><rect x=".5" y=".5" width="' + (W - 1) + '" height="' + (H - 1) + '" rx="3.5" fill="none" stroke="var(--line-2)"/></svg>'; }
+    function ldEdit(kid, done) { window.AMA_LDBELT.open(function (b) { return api('amaos-checkin', b); }, kid, function (k) { LDB = {}; done(k); }); }
     function famBelts(f, fv) { ldGet(f.mobile).then(function (kids) { var who = fv.querySelector('.fv-who'); if (!kids.length || !who || who.querySelector('.fv-lds')) return;
-      var box = document.createElement('div'); box.className = 'fv-lds'; box.setAttribute('aria-label', 'Little Dragons belts');
+      var box = document.createElement('div'); box.className = 'fv-lds'; var edit = perm('ldbelt') && !!window.AMA_LDBELT; box.setAttribute('aria-label', 'Little Dragons belts');
       box.innerHTML = kids.map(function (k) { var need = k.need || 0, n = Math.max(0, Math.min(k.stripes, need));
-        return '<a class="fv-ld" href="/double/" target="_blank" rel="noopener" title="One stripe per Little Dragons class. Promote or correct on the double class app, Belts tab.">' + ldBeltSvg(k, n) +
+        return '<div class="fv-ld" title="One stripe per Little Dragons class">' + ldBeltSvg(k, n) +
           '<span class="fv-ldt"><b>' + esc(String(k.name || 'Little Dragon').split(' ')[0]) + '</b> ' + esc(need ? k.beltName + ' belt' : 'Master Belt') + (need && !k.ready ? '<small>' + n + ' of ' + need + ' stripes' + (k.next ? ' to ' + esc(k.next) : '') + '</small>' : '') + '</span>' +
-          (k.ready ? '<span class="fv-ldr">Ready for ' + esc(k.next) + '</span>' : '') + '</a>'; }).join('');
+          (k.ready ? '<span class="fv-ldr">Ready for ' + esc(k.next) + '</span>' : '') + (edit ? '<button type="button" class="fv-btn" data-ldk="' + esc(k.id) + '" aria-label="Change ' + esc(k.name || 'this child') + '\u2019s belt">Change</button>' : '') + '</div>'; }).join('');
+      box.onclick = function (e) { var t = e.target.closest('[data-ldk]'), k = t && kids.filter(function (x) { return x.id === t.dataset.ldk; })[0]; if (k) ldEdit({ id: k.id, name: k.name, school: k.school || f.school }, function () { box.remove(); famBelts(f, fv); }); };
       var after = who.querySelector('.fv-also') || who.querySelector('h2'); who.insertBefore(box, after.nextSibling); }); }
     function famTasks(key, fi) {
       /* 22 Dec 2026: all staff (Mark's OK, via Tate) */ var out = $('findOut'), w = $('famWrap'); if (!out || !w) return;
@@ -7891,7 +7893,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         if (f3) { var sv = document.createElement('div'), sp = document.createElement('div'), pp = document.createElement('div'), ti = fv.querySelector('.fv-tiles'), k3 = FAM.key;
           if (ti) ti.remove(); fv.insertBefore(sp, ac); st.parentNode.insertBefore(sv, st); st.hidden = true; pp.className = 'fv-p'; pp.dataset.p = 'pay'; pp.hidden = true; fv.appendChild(pp); fv.__kids = sv;
           window.AMA_FAM3.mount(f, { strip: sp, view: sv, pay: pp, get: function (fresh) { return window.AMA_FAM3.get(api, k3, f.mobile, fresh); }, openPay: function () { fvTab(fv, 'pay'); }, makeup: function (op) { return api('amaos-dash', { act: 'makeup', op: op, key: k3, mobile: f.mobile || '' }); },
-            drawn: function (has) { if (!!fv.__pay !== has) { fv.__pay = has; famLayout(f, b); } },
+            belt: perm('ldbelt') && window.AMA_LDBELT ? ldEdit : null, drawn: function (has) { if (!!fv.__pay !== has) { fv.__pay = has; famLayout(f, b); } },
             student: function (n) { var c = Array.prototype.filter.call(st.querySelectorAll('.fv-kid'), function (x) { return x.dataset.stuname === n; })[0] || Array.prototype.filter.call(st.querySelectorAll('.fv-kid'), function (x) { return x.dataset.stuname.split(' ')[0] === n.split(' ')[0]; })[0]; if (c) c.click(); } }); }
         if (!b.__fvObs) { b.__fvObs = 1; try { new MutationObserver(function () { var c = FAMCUR; if (c && c.b === b && b.querySelector(':scope > .fv')) famLayout(c.f, b); }).observe(b, { childList: true }); } catch (e) {} }
         fv.querySelector('.fv-tabs').onclick = function (e) { var t = e.target.closest('[data-tab]'); if (t) fvTab(fv, t.dataset.tab); };
@@ -8254,6 +8256,6 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
   <script src="/emailtpl.js" defer></script>
   <script src="/onboarding.js?v=20261218a" defer></script><script src="/roleplay.js?v=20261214b" defer></script><script src="/daytools.js?v=20261215a" defer></script><script src="/mhnews.js?v=20261215a" defer></script><script src="/watch.js?v=20261218a" defer></script><!-- 9 Dec 2026 (Mark): Staff Onboarding --><!-- 9 Dec 2026 (Mark): instructor courses -->
   <script src="/hubscreens.js" defer></script>
-  <script src="/mgmt.js" defer></script><script src="/exec.js" defer></script><script src="/fammail.js" defer></script><script src="/kpi.js?v=20261214a" defer></script><script src="/holdstats.js?v=20261217a" defer></script><script src="/meeting.js" defer></script><script src="/room.js" defer></script><script src="/stucard.js?v=20261227b" defer></script><script src="/fampage.js?v=20261231a" defer></script><script src="/staffpage.js?v=20261229a" defer></script><script src="/refrw.js?v=20261218a" defer></script><!-- 12 Dec 2026: referral gift card thank-yous --><!-- 12 Dec 2026: tap a student for their record --><!-- 12 Dec 2026: executive meeting and Start meeting --><!-- 12 Dec 2026: AMA OS's own management dashboard --><!-- 7 Dec 2026: the hub screens AMA OS hasn't rebuilt yet (generated by scripts/hubscreens.py) -->
+  <script src="/mgmt.js" defer></script><script src="/exec.js" defer></script><script src="/fammail.js" defer></script><script src="/kpi.js?v=20261214a" defer></script><script src="/holdstats.js?v=20261217a" defer></script><script src="/meeting.js" defer></script><script src="/room.js" defer></script><script src="/stucard.js?v=20261227b" defer></script><script src="/ldbelt.js?v=20270102a" defer></script><script src="/fampage.js?v=20270102a" defer></script><script src="/staffpage.js?v=20261229a" defer></script><script src="/refrw.js?v=20261218a" defer></script><!-- 12 Dec 2026: referral gift card thank-yous --><!-- 12 Dec 2026: tap a student for their record --><!-- 12 Dec 2026: executive meeting and Start meeting --><!-- 12 Dec 2026: AMA OS's own management dashboard --><!-- 7 Dec 2026: the hub screens AMA OS hasn't rebuilt yet (generated by scripts/hubscreens.py) -->
 </body>
 </html>

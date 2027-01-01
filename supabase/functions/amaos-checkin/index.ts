@@ -398,7 +398,7 @@ Deno.serve(async (req) => {
         if (!who || !(await LB.ldBeltsOpen(who.name))) return json({ ok: false, closed: true, error: "Belts aren't open yet." });
         const school = SCHOOLS.find((x) => x === s(b.school)) ?? dev.school;
         if (act === "ldbelts") { const day = await dayAt(school, !!b.fresh); return json({ ...(await LB.ldBeltsView(school, day.booked, day.classes, s(b.q))), school, canEdit: can(who, "ldbelt"), who: who.name, error: day.error }); }
-        if (act === "ldbeltlog") return json(await LB.ldBeltLog(s(b.member)));
+        if (act === "ldbeltlog") return json({ ...(await LB.ldBeltLog(s(b.member))), kid: s(b.member) ? (await LB.ldKids([s(b.member)]))[0] : null, ladder: LB.LADDER, canEdit: can(who, "ldbelt") }); // 2 Jan 2027: and where they are now, for the editor on the family page
         if (!can(who, "ldbelt")) return json({ ok: false, error: "Promoting and fixing belts isn't switched on for " + who.name.split(" ")[0] + ". Ask Mark (Staff access: Promote and correct Little Dragons belts)." });
         const r = await LB.ldBeltSet(who.name, { ...b, school });
         if (r.ok) await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${who.name}, '', 'staff', 'little dragons belt', ${sql.json({ member: s(b.member), op: s(b.op), device: dev.id || "AMA OS" } as never)})`;
