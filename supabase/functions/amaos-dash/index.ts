@@ -526,6 +526,7 @@ async function refresh(what: string, school: string) {
     return out;
   }
   if (what === "ghlcallread") return await (await import("../_shared/ghlcallread.ts")).ghlCallsRead(); // 21 Dec 2026 (Tate): finished calls marked read in GHL
+  if (what === "ldefc") return await (await import("../_shared/ldefc.ts")).ldEfcTick(); // 2 Jan 2027 (Tate): Little Dragons belts to EFC (reads only until switched on)
   if (what === "beltplan") return await (await import("../_shared/efcbelts.ts")).beltTick(); // 29 Dec 2026 (Tate): Toolkit belts against EFC (read only)
   if (what === "efcnotes") return await (await import("../_shared/efcnotes.ts")).notesTick(); // 30 Dec 2026 (Tate): payment breakdowns onto EFC notes (off unless the setting efc_pay_notes is on)
   if (what === "staffmail") return await (await import("../_shared/staffmailrun.ts")).staffMailTick(); // 2 Jan 2027 (Tate): staff emails in the new layout (each off until switched on in Messages)
