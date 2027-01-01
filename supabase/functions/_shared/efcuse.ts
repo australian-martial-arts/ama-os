@@ -29,6 +29,7 @@ const typeOf = (d: number, a: { n: number }, b: { n: number }) => Math.abs(d) >=
 // ---------------- Upgrades and downgrades ----------------
 /** A family's change, or null when it isn't one: joined, stopped paying, only the price moved, or only the number of children changed. */
 export function spot(old: Sub[], neu: Sub[]) {
+  if ([...old, ...neu].some((x) => PLAIN.test(x.d))) return null; // not known what they were on, so not a change
   if (!old.length || !neu.length || subsKey(old) === subsKey(neu) || descs(old) === descs(neu) || plans(old) === plans(neu)) return null;
   const b = weekly(old), a = weekly(neu), d = r2(a.wk - b.wk); return { type: typeOf(d, a, b), before: b, after: a, change: d };
 }
@@ -38,7 +39,20 @@ export function agreement(forms: { id: string; m9: string; signed: boolean; t: n
 }
 const seenKey = (ids: string, to: string) => ids.split("+").sort().join("+") + "|" + to.split(" + ").sort().join(" + "); // the same family in another order is the same change
 type Person = { member_id: string; school: string; student: string; parent: string; mobile: string };
-export async function readSubs(p: { member_id: string; school: string }) { const r = await efcGet(p.school, "/version/1/locations/" + await efcLoc(p.school) + "/members/" + encodeURIComponent(p.member_id) + "/subscriptions"); return r.code === 200 && Array.isArray(r.body) ? r.body as Row[] : null; }
+/** 2 Jan 2027 (Tate): "AMA Weekly (DDR)" and the other three packages don't say what the family is on, which classes a week, upgrades and make-ups all
+ *  read from the name. So our copy adds the memberships from the recommendation behind their joining form: "AMA Weekly (DDR): 2 x Kickstarter". */
+const PLAIN = /^ama (weekly|fortnightly)\b(?!.*:)/i;
+export function planLabel(memberships: string) {
+  const c = new Map<string, number>(); for (const x of memberships.split(",")) { const t = s(x.split(/\s[\u2014\u2013-]\s/).pop()).replace(/\s*special rate/i, "").replace(/^1 per week$/i, "Once a week"); if (/^(once a week|kickstarter|gold|unlimited)$/i.test(t)) c.set(t, (c.get(t) ?? 0) + 1); }
+  return [...c].map(([t, n]) => n + " x " + t).join(" + ");
+}
+export async function nameSubs(id: string, all: Row[]) {
+  if (!all.some((x) => PLAIN.test(s(x.description)))) return all;
+  const r = (await sql`select a.detail->>'memberships' as m from ama_os.efc_people p join ama_os.joins j on right(regexp_replace(j.data->>'phone', '\\D', '', 'g'), 9) = p.m9 and j.result like 'ok%'
+    join ama_os.audit a on a.action = 'recsend' and a.detail->>'cid' = j.cid and a.at <= j.at where p.member_id = ${id} order by j.id desc, a.id desc limit 1`)[0], l = planLabel(s(r?.m));
+  return l ? all.map((x) => PLAIN.test(s(x.description)) ? { ...x, description: s(x.description) + ": " + l } : x) : all;
+}
+export async function readSubs(p: { member_id: string; school: string }) { const r = await efcGet(p.school, "/version/1/locations/" + await efcLoc(p.school) + "/members/" + encodeURIComponent(p.member_id) + "/subscriptions"); return r.code === 200 && Array.isArray(r.body) ? await nameSubs(p.member_id, r.body as Row[]) : null; }
 export async function keepSubs(id: string, school: string, all: Row[], today = ymd()) {
   const L = activeSubs(all, today), t = L.reduce((a, x) => { const e = pw(x); return { base: a.base + e.base, up: a.up + e.up, unl: a.unl || e.unl }; }, { base: 0, up: 0, unl: false });
   await sql`insert into ama_os.efc_subs (member_id, school, per_week, base_week, unlimited, subs, hist) values (${id}, ${school}, ${t.base + t.up}, ${t.base}, ${t.unl}, ${sql.json(L as never)}, ${sql.json(histSubs(all, id) as never)})

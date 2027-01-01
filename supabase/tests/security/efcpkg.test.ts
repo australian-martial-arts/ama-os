@@ -188,7 +188,7 @@ Deno.test("a family already paying is found, whichever child the payment is on, 
   assertEquals(payerFrom([{ d: "A", f: "week", a: 50 }, { d: "B", f: "twoWeeks", a: 90 }])?.every, "");
 });
 
-import { twoWeeksPkg } from "../../functions/_shared/efcjoin.ts";
+import { amaPkg, missingKids } from "../../functions/_shared/efcjoin.ts";
 Deno.test("a family paying fortnightly: two weeks at a time on the fortnightly package, and no link without one", () => {
   const today = new Date("2027-01-02T02:00:00Z"), cf = { [JF.combo]: "K,K,K", [JF.weekly]: "128.00", [JF.dueToday]: "128.00", [JF.promotion]: "None", [JF.params]: "w=128.00&u=128.00&f=0.00&x=0.00&ls=2027-01-14&fq=2" };
   const t = termsOf(cf, { "K,K,K": "weekly", "2W": "two" }, today, "Marrickville"); assertEquals(t.ok && t.body, { packageId: "two", signUpFee: 0, firstPaymentDate: "2027-01-14", firstPaymentAmount: 256, followingPaymentAmount: 256 });
@@ -197,7 +197,9 @@ Deno.test("a family paying fortnightly: two weeks at a time on the fortnightly p
   assertEquals(termsOf(cf, { "K,K,K": "weekly" }, today, "Marrickville"), { ok: false, why: "no fortnightly package in EFC" }); // never the weekly one
   const fees = termsOf({ ...cf, [JF.params]: "w=128&u=333&f=205&x=0&fq=2" }, { "2W": "two" }, today, "Marrickville"); assertEquals(fees.ok && [fees.body.firstPaymentAmount, fees.body.followingPaymentAmount], [461, 256]);
   const P = (name: string, frequency: string, id: string) => ({ id, name, subscription: { frequency } });
-  assertEquals(twoWeeksPkg({ records: [P("Once Per Week Free Uniform", "twoWeeks", "x"), P("AMA Fortnightly", "week", "y"), P("AMA Fortnightly", "twoWeeks", "z")] }), "z"); assertEquals(twoWeeksPkg({ records: [] }), "");
+  const four = { records: [P("AMA Fortnightly (CREDIT)", "twoWeeks", "fc"), P("AMA Fortnightly (DDR)", "twoWeeks", "fd"), P("AMA WEEKLY (Credit)", "week", "wc"), P("AMA Weekly (DDR)", "week", "wd")] };
+  assertEquals([amaPkg(four, 2, false), amaPkg(four, 2, true), amaPkg(four, 1, false), amaPkg(four, 1, true)], ["fd", "fc", "wd", "wc"]); assertEquals(amaPkg({ records: four.records.slice(0, 1) }, 2, false), "", "never a card package for a bank account");
+  assertEquals(amaPkg({ records: [P("AMA Fortnightly (DDR)", "week", "y")] }, 2, false), "");
 });
 
 import { askSignUp } from "../../functions/_shared/efcjoin.ts";
@@ -207,4 +209,16 @@ Deno.test("EFC refuses a $0 sign-up fee on a package without one: asked again wi
   const a = await askSignUp(efc, { packageId: "p", signUpFee: 0, firstPaymentAmount: 256 }); assertEquals([a.r.code, a.sent], [201, { packageId: "p", firstPaymentAmount: 256 }]);
   const b = await askSignUp(efc, { packageId: "p", signUpFee: 205 }); assertEquals([b.r.code, seen.length], [409, 3]);
   let n = 0; const c = await askSignUp(() => { n++; return Promise.resolve({ code: 409, text: "The Member already holds a live subscription" }); }, { signUpFee: 0 }); assertEquals([c.r.code, n], [409, 1]);
+});
+
+import { planLabel, spot } from "../../functions/_shared/efcuse.ts";
+import { perWeek } from "../../functions/_shared/feeds.ts";
+Deno.test("AMA Weekly and Fortnightly packages: which one is used, what the family is on, and children missing from EFC", () => {
+  const today = new Date("2027-01-02T02:00:00Z"), cf = { [JF.combo]: "K", [JF.weekly]: "59", [JF.dueToday]: "264", [JF.params]: "w=59&u=264&f=205&x=0" }, id = (c: Record<string, string>, pk: Record<string, string>) => { const t = termsOf(c, pk, today, "Marrickville"); return t.ok ? t.body.packageId : t.why; };
+  assertEquals([id(cf, { K: "mix", "1W": "wd" }), id(cf, { K: "mix" }), id(cf, { K: "mix", "1W": "" })], ["wd", "mix", "mix"]);
+  const card = { ...cf, [JF.params]: cf[JF.params] + "&pm=c" }; assertEquals([id(card, { K: "mix", "1W": "wc" }), id(card, { K: "mix" })], ["wc", "no weekly card package in EFC"]);
+  const l = planLabel("Sam Lee \u2014 Kickstarter, Ava Lee \u2014 Kickstarter Special Rate, Jo Lee \u2014 1 Per Week"); assertEquals(l, "2 x Kickstarter + 1 x Once a week"); assertEquals(perWeek("AMA Fortnightly (DDR): " + l, 256).base, 5);
+  assertEquals(perWeek("AMA Weekly (DDR): 1 x Gold", 69).base, 3); assertEquals(perWeek("AMA WEEKLY (Credit): 1 x Unlimited", 79).unl, true); assertEquals(planLabel("nonsense"), "");
+  const S = (d: string) => [{ i: "1", d, f: "week", a: 59 }]; assertEquals(spot(S("AMA Weekly (DDR)"), S("AMA Weekly (DDR): 1 x Kickstarter")), null, "learning the name isn't an upgrade"); assertEquals(spot(S("AMA Weekly (DDR): 1 x Kickstarter"), [{ ...S("AMA Weekly (DDR): 1 x Gold")[0], a: 69 }])?.type, "Upgrade");
+  const k = missingKids(["Sam Lee", "Ava lee", "Jo"], ["2014-01-01", "2012-01-01", "2016-01-01"], [{ firstName: "sam", lastName: "Lee" }, { firstName: "Ava", lastName: "Lee" }], "Lee"); assertEquals(k, [{ first: "Jo", last: "Lee", dob: "2016-01-01" }]);
 });

@@ -21,10 +21,11 @@
   function every() {
     var st = document.getElementById('students'); if (!on() || !st || document.getElementById('amaEvery')) return;
     var w = document.createElement('div'); w.style.margin = '12px 0';
-    w.innerHTML = '<label for="amaEvery" style="font-weight:500">Payments come out</label><select id="amaEvery"><option value="">Every week</option><option value="2">Every fortnight</option></select><div style="font-size:12.5px;margin-top:6px">Prices here stay weekly. Fortnightly takes two weeks at a time.</div>';
+    w.innerHTML = '<label for="amaEvery" style="font-weight:500">Payments come out</label><select id="amaEvery"><option value="">Every week</option><option value="2">Every fortnight</option></select><label for="amaFrom" style="font-weight:500;margin-top:10px">Paid from</label><select id="amaFrom"><option value="">Bank account (direct debit)</option><option value="c">Credit card</option></select><div style="font-size:12.5px;margin-top:6px">Prices here stay weekly. Fortnightly takes two weeks at a time.</div>';
     st.parentNode.insertBefore(w, st.nextSibling);
   }
   window.amaEveryVal = function () { var e = document.getElementById('amaEvery'); return e ? e.value : ''; };
+  window.amaFromVal = function () { var e = document.getElementById('amaFrom'); return e ? e.value : ''; };
   every();
   var box = document.getElementById('students');
   if (box) new MutationObserver(add).observe(box, { childList: true });

@@ -79,7 +79,7 @@ export function perWeek(desc: unknown, amt: unknown) {
   return { base: main, up, unl, unknown: !hit, odd, skip: false, ups };
 }
 async function subsTick(members: { id: string; school: string; mobile: string }[], n: number) {
-  const { keepSubs, activeSubs, subsKey, queueFamily } = await import("./efcuse.ts"), own = await (await import("./send.ts")).owns("efcuse");
+  const { keepSubs, activeSubs, subsKey, queueFamily, nameSubs } = await import("./efcuse.ts"), own = await (await import("./send.ts")).owns("efcuse");
   const at = new Map((await sql`select member_id, at, hist is not null as full, subs from ama_os.efc_subs`).map((r) => [s(r.member_id), { t: r.full ? new Date(r.at as string).getTime() : 0, subs: r.subs as import("./efcuse.ts").Sub[] | null }])), when = (id: string) => at.get(id)?.t ?? 0;
   const due = members.filter((m) => Date.now() - when(m.id) > DAY).sort((a, b) => when(a.id) - when(b.id)).slice(0, n), today = ymdNow(); // 27 Dec 2026: every member daily, as the hub does (it was weekly)
   let ok = 0, failed = 0;
@@ -87,6 +87,7 @@ async function subsTick(members: { id: string; school: string; mobile: string }[
     try {
       const r = await efcGet(m.school, "/version/1/locations/" + await efcLoc(m.school) + "/members/" + encodeURIComponent(m.id) + "/subscriptions");
       if (r.code !== 200 || !Array.isArray(r.body)) { failed++; return; }
+      r.body = await nameSubs(m.id, r.body as Row[]);
       const was = at.get(m.id)?.subs; // changed: the old copy stays until the whole family is checked, in a few minutes (Upgrades and downgrades)
       if (own && was && subsKey(was) !== subsKey(activeSubs(r.body as Row[], today)) && s(m.mobile).replace(/\D/g, "").length >= 9) { await queueFamily(m.mobile); await sql`update ama_os.efc_subs set at = now() where member_id = ${m.id}`; }
       else await keepSubs(m.id, m.school, r.body as Row[], today); ok++;

@@ -10,8 +10,8 @@ async function one(name, pick) {
   await p.route(/^https?:\/\/(?!localhost)/, async (r) => { if (!/functions\/v1/.test(r.request().url())) return r.abort(); const q = r.request().postDataJSON() || {}; if (q.act === 'recsend') sent = q.fields; return r.fulfill({ json: /amaos-me/.test(r.request().url()) ? { name, recOn: true, role: 'owner', perms: [] } : { ok: true } }); });
   await p.goto(`http://localhost:${srv.address().port}/recommend/`); await p.waitForFunction(() => !document.getElementById('amaOsApp').hidden && document.querySelector('#students .stu'), null, { timeout: 12000 }); await p.waitForTimeout(1500);
   const sel = p.locator('#amaEvery'); if (pick === null) { assert.equal(await sel.count(), 0, 'not shown to ' + name); return; }
-  assert.ok(await sel.isVisible(), 'the choice can be seen'); await sel.selectOption(pick); if (process.env.SHOTS) { await sel.scrollIntoViewIfNeeded(); await p.screenshot({ path: process.env.SHOTS + '/rec-every.png' }); }
+  assert.ok(await sel.isVisible(), 'the choice can be seen'); await sel.selectOption(pick); await p.locator('#amaFrom').selectOption(pick ? 'c' : ''); if (process.env.SHOTS) { await sel.scrollIntoViewIfNeeded(); await p.screenshot({ path: process.env.SHOTS + '/rec-every.png' }); }
   await p.evaluate(() => { document.querySelector('#amaIntake [data-q="joining_link_params"]').value = 'w=128.00&u=128.00'; document.getElementById('amaIntakeSubmit').click(); });
-  for (let i = 0; i < 30 && !sent; i++) await p.waitForTimeout(100); assert.equal(/&fq=2(&|$)/.test(sent.joining_link_params), pick === '2', sent.joining_link_params);
+  for (let i = 0; i < 30 && !sent; i++) await p.waitForTimeout(100); assert.equal(/&fq=2(&|$)/.test(sent.joining_link_params), pick === '2', sent.joining_link_params); assert.equal(/&pm=c(&|$)/.test(sent.joining_link_params), pick === '2', 'paid by card');
 }
 try { await Promise.all([one('Tate', '2'), one('Mark', ''), one('Laurie', null)]); console.log('recommendation fortnightly choice: all passed'); } finally { await b.close(); srv.close(); }

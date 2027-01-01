@@ -409,6 +409,7 @@ body{background:#eceee8 !important}
     try { if (window.amaArts && out.joining_link_params) { var ar = window.amaArts(); if (ar.some(Boolean)) out.joining_link_params += '&a=' + ar.join(','); } } catch (e) {}
     // and how often they pay (scripts/rec_art.js): fortnightly is fq=2
     try { if (window.amaEveryVal && window.amaEveryVal() === '2' && out.joining_link_params) out.joining_link_params += '&fq=2'; } catch (e) {}
+    try { if (window.amaFromVal && window.amaFromVal() === 'c' && out.joining_link_params) out.joining_link_params += '&pm=c'; } catch (e) {}
     // and "Start at a later date": the day, so the link's first payment falls on it
     try { var lc = document.getElementById('amaLaterChk'), ld = document.getElementById('amaLaterDate');
       if (lc && lc.checked && ld && /^\d{4}-\d{2}-\d{2}$/.test(ld.value) && out.joining_link_params) out.joining_link_params += '&ls=' + ld.value; } catch (e) {}
@@ -915,10 +916,11 @@ body{background:#eceee8 !important}
   function every() {
     var st = document.getElementById('students'); if (!on() || !st || document.getElementById('amaEvery')) return;
     var w = document.createElement('div'); w.style.margin = '12px 0';
-    w.innerHTML = '<label for="amaEvery" style="font-weight:500">Payments come out</label><select id="amaEvery"><option value="">Every week</option><option value="2">Every fortnight</option></select><div style="font-size:12.5px;margin-top:6px">Prices here stay weekly. Fortnightly takes two weeks at a time.</div>';
+    w.innerHTML = '<label for="amaEvery" style="font-weight:500">Payments come out</label><select id="amaEvery"><option value="">Every week</option><option value="2">Every fortnight</option></select><label for="amaFrom" style="font-weight:500;margin-top:10px">Paid from</label><select id="amaFrom"><option value="">Bank account (direct debit)</option><option value="c">Credit card</option></select><div style="font-size:12.5px;margin-top:6px">Prices here stay weekly. Fortnightly takes two weeks at a time.</div>';
     st.parentNode.insertBefore(w, st.nextSibling);
   }
   window.amaEveryVal = function () { var e = document.getElementById('amaEvery'); return e ? e.value : ''; };
+  window.amaFromVal = function () { var e = document.getElementById('amaFrom'); return e ? e.value : ''; };
   every();
   var box = document.getElementById('students');
   if (box) new MutationObserver(add).observe(box, { childList: true });

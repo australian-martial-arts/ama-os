@@ -28,9 +28,14 @@ export async function joinMode(): Promise<"off" | "test" | "on"> {
   const v = s((await sql`select value from ama_os.settings where key = 'join_efc_links'`.catch(() => []))[0]?.value);
   return v === "on" || v === "test" ? v : "off";
 }
-const TWO = "2W"; // the key for the fortnightly package
-/** EFC's package for fortnightly payments at this school: named "AMA Fortnightly", taken every two weeks. */
-export const twoWeeksPkg = (body: unknown) => { const p = listOf(body).find((x) => /^ama fortnightly\b/i.test(s(x.name ?? x.title)) && s((x.subscription as Row | undefined)?.frequency) === "twoWeeks"); return p ? s(p.id ?? p.packageId) : ""; };
+const WEEK = "1W", TWO = "2W"; // the keys for AMA's own weekly and fortnightly packages
+/** 2 Jan 2027 (Tate: "use these packages"): EFC has one AMA package for each way of paying, "AMA Weekly" and "AMA Fortnightly", (DDR) from a bank
+ *  account and (Credit) from a card. The amounts are always the family's own. "" when the school doesn't have it: never the other way of paying. */
+export function amaPkg(body: unknown, per: number, card: boolean) {
+  const p = listOf(body).find((x) => { const n = s(x.name ?? x.title); return (per === 2 ? /^ama fortnightly\b/i : /^ama weekly\b/i).test(n) && /credit|card/i.test(n) === card && s((x.subscription as Row | undefined)?.frequency) === (per === 2 ? "twoWeeks" : "week"); });
+  return p ? s(p.id ?? p.packageId) : "";
+}
+export const byCard = (cf: Row) => new URLSearchParams(s(cf[JF.params])).get("pm") === "c";
 export const fortnightly = (cf: Row) => new URLSearchParams(s(cf[JF.params])).get("fq") === "2";
 const money = (v: unknown) => { const x = s(v).replace(/[$,\s]/g, ""); if (!x) return NaN; return /^nothing$/i.test(x) ? 0 : Number(x); };
 const sydDate = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
@@ -56,8 +61,8 @@ export function termsOf(cf: Row, pkg: Record<string, string>, today: Date, schoo
   if (/existing family member:\s*yes/i.test(s(cf[JF.summary]))) return { ok: false as const, why: "existing family: the office sets up payment" };
   if (!SCHOOLS.includes(school)) return { ok: false as const, why: "no school" };
   // 2 Jan 2027 (Tate): paid fortnightly (fq=2 from the recommendation). How often EFC takes it comes from the package, so these use the one named
-  // "AMA Fortnightly" (twoWeeksPkg); the amounts are always this family's own, two weeks at a time
-  const per = q.get("fq") === "2" ? 2 : 1, packageId = pkg[per === 2 ? TWO : key]; if (!packageId) return { ok: false as const, why: per === 2 ? "no fortnightly package in EFC" : "no package for " + (key || "this mix") };
+  // "AMA Fortnightly" (amaPkg); the amounts are always this family's own, two weeks at a time
+  const per = q.get("fq") === "2" ? 2 : 1, card = q.get("pm") === "c", packageId = pkg[per === 2 ? TWO : WEEK] || (per === 2 || card ? "" : pkg[key]); if (!packageId) return { ok: false as const, why: per === 2 || card ? "no " + (per === 2 ? "fortnightly" : "weekly") + (card ? " card" : "") + " package in EFC" : "no package for " + (key || "this mix") };
   const weekly = [money(cf[JF.weekly]), money(q.get("w"))].find((n) => Number.isFinite(n) && n > 0);
   const fee = [money(cf[JF.dueToday]), money(q.get("u"))].find((n) => Number.isFinite(n) && n >= 0);
   if (weekly === undefined) return { ok: false as const, why: "no weekly amount" };
@@ -201,17 +206,21 @@ export async function joinLink(cid: string, cf: Row, fam: { first: string; last:
   const pays = (p: Payer) => ({ skip: "already pays EFC " + p.label, payer: p });
   if (own) return pays(own);
   const later = start || await laterDay(cid);
-  const two = fortnightly(cf); let pk = await packages();
-  if (two && SCHOOLS.includes(school)) try { const r = await efcGetFull(school, "/version/1/locations/" + (await efcLoc(school)) + "/packages"); pk = { ...pk, [TWO]: r.code === 200 ? twoWeeksPkg(r.body) : "" }; } catch { /* no link: the office sets it up */ }
+  const two = fortnightly(cf), card = byCard(cf), office = two || card; const mix = await packages(); let pk = mix;
+  if (SCHOOLS.includes(school)) try { const r = await efcGetFull(school, "/version/1/locations/" + (await efcLoc(school)) + "/packages"); if (r.code === 200) pk = { ...mix, [two ? TWO : WEEK]: amaPkg(r.body, two ? 2 : 1, card) }; } catch { /* weekly from a bank account keeps the package for the mix; anything else goes to the office */ }
   const t = termsOf(cf, pk, new Date(), school, later);
-  if (!t.ok) { if (!preview) await sql`insert into ama_os.audit (actor, action, detail) values ('AMA OS (joining form)', 'joinefclink', ${sql.json({ cid, school, mode, result: "skipped", error: t.why } as never)})`.catch(() => {}); return { skip: t.why, office: two }; } // the usual link is weekly, so it's never kept for a fortnightly family
+  if (!t.ok) { if (!preview) await sql`insert into ama_os.audit (actor, action, detail) values ('AMA OS (joining form)', 'joinefclink', ${sql.json({ cid, school, mode, result: "skipped", error: t.why } as never)})`.catch(() => {}); return { skip: t.why, office }; } // the usual link is weekly, so it's never kept for a fortnightly family
   if (preview) return { skip: "preview", terms: t.body, per: t.per, note: noteOf(cf, t, fam.names ?? [fam.student], school, new Date()) };
   const log = async (result: string, extra: Row) => { await sql`insert into ama_os.audit (actor, action, detail) values ('AMA OS (joining form)', 'joinefclink', ${sql.json({ cid, school, mode, result, terms: t.body, ...extra } as never)})`.catch(() => {}); };
   try {
     const loc = await efcLoc(school);
     const live = await payerLive(fam.phone, (p) => efcGetFull(school, "/version/1/locations/" + loc + p), sydDate(new Date())); if (live) { await log("skipped", { error: "already pays EFC" }); return pays(live); }
     const m = await memberFor(school, loc, { ...fam });
-    const { r, sent } = await askSignUp((x) => efcWrite(school, "POST", "/version/1/locations/" + loc + "/members/" + m.id + "/sign-up", x, { "Idempotency-Key": crypto.randomUUID() }), t.body); t.body = sent as typeof t.body;
+    const ask = (b: Row) => askSignUp((x) => efcWrite(school, "POST", "/version/1/locations/" + loc + "/members/" + m.id + "/sign-up", x, { "Idempotency-Key": crypto.randomUUID() }), b);
+    let { r, sent } = await ask(t.body);
+    // "AMA Weekly" may charge no sign-up fee: a family paying their joining fees today gets the weekly package for their mix, which does
+    if (r.code === 409 && !office && Number(t.body.signUpFee) > 0 && /charges no sign-up fee/i.test(s(r.text) + JSON.stringify(r.body ?? "")) && mix[t.key] && mix[t.key] !== t.body.packageId) ({ r, sent } = await ask({ ...t.body, packageId: mix[t.key] }));
+    t.body = sent as typeof t.body;
     const url = s((r.body ?? {}).url);
     if (r.code < 200 || r.code >= 300 || !/^https:\/\//.test(url)) throw new Error("EFC sign-up " + r.code + " " + s(r.text).slice(0, 160));
     let note = ""; try { note = await addNote(school, loc, m.id, noteOf(cf, t, fam.names ?? [fam.student], school, new Date())); } catch (e) { note = "failed " + String(e).slice(0, 120); }
@@ -219,7 +228,7 @@ export async function joinLink(cid: string, cf: Row, fam: { first: string; last:
     let enrol = ""; try { await queueEnrol(cid, school, m.id, { first: fam.first, last: fam.last, phone: fam.phone, email: fam.email }, studentsOf(cf, fam.names ?? [fam.student], fam.dobs ?? [fam.dob]), t.later || "", keep ? { url, expires: expires || new Date(Date.now() + 6 * 864e5).toISOString(), terms: t.body } : undefined); enrol = "queued"; } catch (e) { enrol = "failed " + String(e).slice(0, 120); }
     await log("ok", { member: m.id, created: m.created, expires, note, enrol, lasting: keep && enrol === "queued" });
     return { link: keep && enrol === "queued" ? PAY_URL + cid : url, terms: t.body };
-  } catch (e) { const msg = String((e as Error).message ?? e).slice(0, 240); await log("failed", { error: msg }); return { fail: msg, office: two }; }
+  } catch (e) { const msg = String((e as Error).message ?? e).slice(0, 240); await log("failed", { error: msg }); return { fail: msg, office }; }
 }
 
 /** Mark/Tate check: replay a submitted joining form through the link step without making anything (why it was or wasn't made). */
@@ -245,6 +254,7 @@ export async function joinRemake(b: Row, by: string) {
   if (b.list) return { ok: true, items: (await sql`select distinct on (j.cid) j.cid, j.at, j.data->>'first_name' as first, j.data->>'last_name' as last, j.data->>'location' as school, j.result from ama_os.joins j
     where j.result ~ 'no link made|link failed' and j.at > now() - interval '30 days' and not exists (select 1 from ama_os.join_enrol e where e.cid = j.cid and e.at >= j.at)
     and not exists (select 1 from ama_os.joins k where k.cid = j.cid and k.id > j.id and k.result like 'ok%') order by j.cid, j.id desc`).map((r) => ({ cid: s(r.cid), at: r.at, name: (s(r.first) + " " + s(r.last)).trim(), school: s(r.school), why: s(r.result).replace(/^ok;\s*/, "").slice(0, 220) })) };
+  if (b.kids) return await joinKids(b, by);
   const cid = s(b.cid), start = s(b.start), today = sydDate(new Date());
   if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || start < today) return { ok: false, error: "Pick the first payment day: today or later." };
   const row = (await sql`select id, at, data from ama_os.joins where cid = ${cid} and result like 'ok%' order by id desc limit 1`)[0]; if (!row) return { ok: false, error: "No joining form found." };
@@ -264,4 +274,32 @@ export async function joinRemake(b: Row, by: string) {
   await sql`update ama_os.joins set result = ${"ok; link made by " + by} where id = ${row.id}`;
   await sql`insert into ama_os.audit (actor, action, detail) values (${by}, 'joinremake', ${sql.json({ cid, sum, saved: put } as never)})`;
   return { ok: true, link: L.link, sum, warn: put ? "" : "GHL didn't save the link on their contact, so their joining form won't show it. Send them this link yourself." };
+}
+
+/** The children on a form who aren't among the family's EFC members. A first name on its own is matched on first name. Pure. */
+export function missingKids(names: string[], dobs: string[], known: Row[], last: string) {
+  const n = (x: unknown) => s(x).toLowerCase().replace(/\s+/g, " ");
+  return names.map((name, i) => { const [f, ...l] = s(name).split(/\s+/); return { first: f, last: l.join(" ") || last, dob: s(dobs[i]) }; })
+    .filter((k) => k.first && !known.some((m) => n(m.firstName) === n(k.first) && n(m.lastName) === n(k.last)));
+}
+/** 2 Jan 2027 (Tate: "create Ashley's profile on EFC"): the office set the payment up in EFC itself, so AMA OS never enrolled the children. Shows which
+ *  of them have no EFC profile, then makes those profiles in the same family. Only the profile: no enrolment, no payment, no message. */
+async function joinKids(b: Row, by: string) {
+  const row = (await sql`select id, data from ama_os.joins where cid = ${s(b.cid)} and result like 'ok%' order by id desc limit 1`)[0]; if (!row) return { ok: false, error: "No joining form found." };
+  const v = row.data as Row, n = Number(v.count) || 1, school = s(v.location), phone = s(v.phone); if (!SCHOOLS.includes(school)) return { ok: false, error: "No school on their form." };
+  const base = "/version/1/locations/" + await efcLoc(school) + "/members", q = await efcGetFull(school, base + "/query?telephone=" + encodeURIComponent(phone) + "&pageSize=50"); if (q.code !== 200) return { ok: false, error: "EFC didn't answer. Try again." };
+  const known = listOf(q.body); if (!known.length) return { ok: false, error: "Nobody in EFC at " + school + " has their mobile, so there's no family to add to." };
+  const kids = missingKids(((v.names ?? []) as string[]).slice(0, n), ((v.dobs ?? []) as string[]).slice(0, n), known, s(v.last_name)), have = known.map((m) => (s(m.firstName) + " " + s(m.lastName)).trim());
+  if (!b.go) return { ok: true, kids, have, school };
+  if (JSON.stringify(b.saw ?? null) !== JSON.stringify(kids)) return { ok: false, error: "This changed since you looked. Check again." };
+  const id0 = s(known[0].id ?? known[0].memberId), full = await efcGetFull(school, base + "/" + id0); if (full.code !== 200) return { ok: false, error: "EFC didn't answer. Try again." };
+  const head = s((full.body as Row).familyHeadId) || id0, made: string[] = [];
+  for (const k of kids) {
+    const r = await efcWrite(school, "POST", base, { firstName: k.first, lastName: k.last, gender: "unspecified", ...(k.dob ? { dob: k.dob } : {}), familyHeadId: head, contactFirstName: s(v.first_name), contactLastName: s(v.last_name), email: s(v.email), telephoneMobile: phone, pipeline: false }, { "Idempotency-Key": crypto.randomUUID() });
+    const id = s((r.body ?? {}).id ?? (r.body ?? {}).memberId), ok = r.code >= 200 && r.code < 300 && !!id;
+    await sql`insert into ama_os.audit (actor, action, detail) values (${by}, 'joinkid', ${sql.json({ cid: s(b.cid), school, member: id, result: ok ? "ok" : "failed " + r.code + " " + s(r.text).slice(0, 160) } as never)})`;
+    if (!ok) return { ok: false, error: "EFC didn't make " + k.first + "'s profile (" + r.code + ")." + (made.length ? " Made: " + made.join(", ") + "." : "") }; made.push(k.first + " " + k.last);
+  }
+  await sql`update ama_os.joins set result = ${"ok; paid in EFC, profiles checked by " + by} where id = ${row.id}`;
+  return { ok: true, made, done: true };
 }
