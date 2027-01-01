@@ -75,12 +75,12 @@ flows: ['clock', 'preshift', 'latehu', 'tkskip', 'bbctab', 'calsync', 'gnsheet',
 ## 3. Check, then switch (Automations screen, Mark or Tate)
 | Switch | Check first |
 | --- | --- |
-| Toolkit skip list | refresh `tkskip` shows AMA OS's list next to the Toolkit's. The differences should all be explainable |
+| Toolkit skip list | refresh `tkskip` shows AMA OS's list next to the Toolkit's. The differences should all be explainable (answer in cache `preview:tkskip`). 2 Jan: fixed, it would have let everyone on the list back in, because the Toolkit takes them off its own students |
 | Deputy clock-on check | refresh `clocksim:YYYY-MM-DD` replays a day. **Switch before 6am**: shifts already started stay with the hub's rules, and replies to the hub's texts are no longer read |
 | Shift starts in 30 minutes | Mark's OK. Same words as the hub |
 | Lateness heads-up | refresh `latepreview`. The hub only sends this if its own switch is on; AMA OS sends once this is switched, so check Mark wants it automatic |
 | Recommendations | the join page has to ask AMA OS first (step 4). The family text has the same words but the link is now `ama-os.train-ama.com/join/` |
-| Trial calendars | refresh `calpreview`: most should be "same". Only events the sync made itself are touched |
+| Trial calendars | refresh `calpreview`: most should be "same". Only events the sync made itself are touched . 2 Jan: the hub had put 4 trials in 56 extra times (a booking at the edge of the 14 days); AMA OS takes the copies off at its first run (`copies`, and `safe` must be true) |
 | Grading numbers sheet | refresh `gnpreview`: sheet and hub counts should match |
 | Leave and cover alerts | refresh `leavepreview` (cache `leavepreview`): today's messages. Same words, so they still say "in the hub" with the hub's link: Mark to OK new words before the hub goes |
 | End-of-shift check | refresh `eospreview` after the last shift shows today's messages (cache `eospreview`). Same words as the hub |

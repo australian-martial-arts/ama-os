@@ -25,20 +25,21 @@ export function calWords(id: string, cls: string, c: { name: string; phone: stri
 }
 /** What to add, change and take away. Only events the sync made itself (they carry [ghl:...]) are ever touched, and only ones still to start. */
 export function calDiff(want: Want[], have: Have[], now: number) {
-  const W = new Map(want.map((w) => [w.id, w])), add: Want[] = [], change: { id: string; w: Want }[] = [], remove: Have[] = [], seen = new Set<string>(); let same = 0;
+  const W = new Map(want.map((w) => [w.id, w])), add: Want[] = [], change: { id: string; w: Want }[] = [], remove: Have[] = [], seen = new Set<string>(); let same = 0, dup = 0; // dup: a second copy of a booking that stays
   for (const h of have) { const m = /\[ghl:([^\]]+)\]/.exec(h.desc); if (!m) continue;
-    const w = W.get(m[1]); if (!w || seen.has(m[1])) { if (new Date(h.start).getTime() > now) remove.push(h); continue; }
+    const w = W.get(m[1]); if (!w || seen.has(m[1])) { if (new Date(h.start).getTime() > now) { remove.push(h); if (w) dup++; } continue; }
     seen.add(m[1]);
     if (h.title === w.title && s(h.desc) === s(w.desc) && new Date(h.start).getTime() === new Date(w.start).getTime() && new Date(h.end).getTime() === new Date(w.end).getTime()) same++; else change.push({ id: h.id, w }); }
   for (const w of want) if (!seen.has(w.id)) add.push(w);
-  return { add, change, remove, same };
+  return { add, change, remove, same, dup };
 }
-/** A sudden large clear-out means GHL answered wrongly, not that every family cancelled. */
+/** A sudden large clear-out means GHL answered wrongly, not that every family cancelled. Second copies don't count: 2 Jan 2027, the hub had made 56. */
 export const calSafe = (have: number, remove: number) => !(remove > 5 && remove > have / 2);
 
 async function calPlan() {
   const G = await import("./ghl.ts"), now = Date.now(), to = now + 14 * DAY;
-  const promo = new Set(await G.promoCids()), evs = (await G.trialEvents(now, to, "ghl_cal_sync", 60)).filter((x) => new Date(x.e.startTime).getTime() > now && !(x.e.contactId && promo.has(String(x.e.contactId))));
+  const promo = new Set(await G.promoCids()), evs = (await G.trialEvents(now, to, "ghl_cal_sync", 60)).filter((x) => new Date(x.e.startTime).getTime() > now && new Date(x.e.startTime).getTime() < to && !(x.e.contactId && promo.has(String(x.e.contactId))));
+  // GHL can answer with the whole last day, Google stops at the minute: one between the two looked new every hour, so the hub added it again each time
   const list = ((await gapi("https://www.googleapis.com/calendar/v3/users/me/calendarList?maxResults=250")).items ?? []) as Row[], ids: Record<string, string> = {};
   for (const [loc, name] of Object.entries(CALS)) { const c = list.filter((x) => s(x.summaryOverride) === name || s(x.summary) === name); if (c.length === 1) ids[loc] = s(c[0].id); }
   const who = new Map<string, { name: string; phone: string; email: string; tags: string[] } | null>(), cids = [...new Set(evs.map((x) => String(x.e.contactId ?? "")).filter(Boolean))];
@@ -66,7 +67,7 @@ export async function calPreview() {
   for (let i = 0; i < list.length; i += 5) await Promise.all(list.slice(i, i + 5).map(async ({ l, h, id }) => {
     const r = await G.ghl("/calendars/events/appointments/" + id).then((d) => (d.appointment ?? d.event ?? d) as Row).catch((e) => ({ err: s((e as Error).message).slice(0, 60) }) as Row);
     why.push({ l, title: h.title, start: h.start, made: h.made, id, status: r.err ?? s(r.appointmentStatus ?? r.appoinmentStatus), now: s(r.startTime), cal: s(r.calendarId), promo: promo.has(s(r.contactId)) }); }));
-  return { ok: true, missing, why, schools: Object.fromEntries(Object.entries(out).map(([l, x]) => [l, { have: x.have, same: x.d.same, add: x.d.add.length, change: x.d.change.length, remove: x.d.remove.length }])) };
+  return { ok: true, missing, why, schools: Object.fromEntries(Object.entries(out).map(([l, x]) => [l, { have: x.have, same: x.d.same, add: x.d.add.length, change: x.d.change.length, remove: x.d.remove.length, copies: x.d.dup, safe: calSafe(x.have - x.d.dup, x.d.remove.length - x.d.dup) }])) };
 }
 export async function calTick() {
   if (!(await canSend("calendar_sync"))) return { ok: true, off: true };
@@ -75,7 +76,7 @@ export async function calTick() {
   const { out, missing } = await calPlan(), res: Record<string, Row> = {}, errs: string[] = [];
   for (const [loc, x] of Object.entries(out)) {
     const base = "https://www.googleapis.com/calendar/v3/calendars/" + enc(x.cal) + "/events", body = (w: Want) => JSON.stringify({ summary: w.title, description: w.desc, start: { dateTime: w.start, timeZone: TZ }, end: { dateTime: w.end, timeZone: TZ } });
-    const ok = calSafe(x.have, x.d.remove.length), n = { add: 0, change: 0, remove: 0 }, go = async (k: keyof typeof n, f: () => Promise<unknown>) => { try { await f(); n[k]++; } catch (e) { errs.push(loc + " " + k + ": " + s((e as Error).message).slice(0, 120)); } };
+    const ok = calSafe(x.have - x.d.dup, x.d.remove.length - x.d.dup), n = { add: 0, change: 0, remove: 0 }, go = async (k: keyof typeof n, f: () => Promise<unknown>) => { try { await f(); n[k]++; } catch (e) { errs.push(loc + " " + k + ": " + s((e as Error).message).slice(0, 120)); } };
     for (const w of x.d.add) await go("add", () => gapi(base + "?sendUpdates=none", { method: "POST", body: body(w) }));
     for (const c of x.d.change) await go("change", () => gapi(base + "/" + enc(c.id) + "?sendUpdates=none", { method: "PATCH", body: body(c.w) }));
     if (ok) for (const h of x.d.remove) await go("remove", () => gapi(base + "/" + enc(h.id) + "?sendUpdates=none", { method: "DELETE" })); else errs.push(loc + ": " + x.d.remove.length + " of " + x.have + " bookings would go, so none were taken off");

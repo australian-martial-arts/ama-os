@@ -11,6 +11,7 @@ Deno.test("calendar: words as the hub's, adds, changes and takes away only its o
   const have = [{ ...ev("e1", 2), id: "g1" }, { ...ev("e2", 3), id: "g2" }, { ...ev("e3", 4), id: "g3" }, { ...ev("e4", -1), id: "g4" }, { id: "own", title: "Staff lunch", desc: "", start: at(5), end: at(6) }, { ...ev("e1", 2), id: "g5" }];
   const d = G.calDiff([ev("e1", 2), ev("e2", 9), ev("e9", 5)], have, NOW.getTime());
   assertEquals([d.same, d.add.map((x) => x.id), d.change.map((x) => x.id), d.remove.map((x) => x.id)], [1, ["e9"], ["g2"], ["g3", "g5"]]); // moved e2, cancelled e3, the double g5; e4 has started, the lunch isn't ours
+  assertEquals([d.dup, G.calSafe(23 - 16, 16 - 16)], [1, true]); // only the double is a copy, and copies never trip the safety stop
   assert(G.calSafe(10, 3) && G.calSafe(4, 4)); assert(!G.calSafe(20, 15));
 });
 Deno.test("grading sheet: read as the hub reads it", () => {

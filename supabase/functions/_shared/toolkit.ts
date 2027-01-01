@@ -62,6 +62,11 @@ export function skipList(students: Row[], enrolled: Map<string, { name: string; 
   }
   return [...out.values()];
 }
+/** Everyone to check. The Toolkit takes a skipped student off its own list, so that list alone would let everyone on the skip list back in:
+ *  the hub's grading list and the people on the skip list now are checked too (2 Jan 2027). */
+export function skipWho(students: Row[], grading: Row[], now: Row[]): Row[] {
+  return [...students, ...grading.map((r) => ({ efc_id: r["Member ID"], full_name: (s(r["First name"]) + " " + s(r["Last name"])).trim(), phone: r["Mobile"] })), ...now];
+}
 export async function skipRows(): Promise<{ ok: true; rows: Skip[] } | { ok: false; error: string }> {
   // The list replaces the Toolkit's whole list, so a school whose EFC copy is missing or old would skip everyone there: stop instead.
   const have = await sql`select key, at, jsonb_array_length(data->'rows') as n from ama_os.cache where key like 'efc_school_%'`;
@@ -70,9 +75,9 @@ export async function skipRows(): Promise<{ ok: true; rows: Skip[] } | { ok: fal
   const m = await membersSaved({}), enrolled = new Map<string, { name: string; mobile: string }>();
   for (const r of m?.rows ?? []) enrolled.set(s(r["Member ID"]), { name: s(r["Student"]), mobile: s(r["Mobile"]) });
   if (enrolled.size < 500) return { ok: false, error: "Only " + enrolled.size + " enrolled students came back from EFC, so the skip list was left as it is." };
-  const [st, holds, cx] = await Promise.all([sql`select efc_id, full_name, phone from ama_os.tk_students()`, tab("Holds", "Request ID", true), tab("Cancellations", "Request ID", true)]);
+  const [st, ge, cur, holds, cx] = await Promise.all([sql`select efc_id, full_name, phone from ama_os.tk_students()`, tab("Grading EFC", "Member ID", true), sql`select efc_id, full_name from ama_os.tk_skip_now() where source = 'hub'`, tab("Holds", "Request ID", true), tab("Cancellations", "Request ID", true)]);
   if (!holds.length && !cx.length) return { ok: false, error: "No holds or cancellations could be read, so the skip list was left as it is." };
-  return { ok: true, rows: skipList(st as unknown as Row[], enrolled, pauses(holds, cx, new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date()))) };
+  return { ok: true, rows: skipList(skipWho(st as unknown as Row[], ge, cur as unknown as Row[]), enrolled, pauses(holds, cx, new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date()))) };
 }
 /** Checked before the switch: AMA OS's list next to the one the Toolkit has now (names only for the differences). */
 export async function skipCompare() {
