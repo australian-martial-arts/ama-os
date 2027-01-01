@@ -22,6 +22,7 @@
 // Back: set camp_native {"on": false} and camp_texts owner 'hub' (bookings made meanwhile are only in AMA OS: copy them to the hub first).
 import { canSend, sql } from "./amaos.ts";
 import { AU } from "./au.ts";
+import { designedIf, type FamMail, fromText } from "./cxmail.ts";
 
 type Row = Record<string, unknown>;
 type HRow = Row & { _row: number };
@@ -253,6 +254,10 @@ export function emailText(rs: Row[]) {
   L.push("Camp is even better with a mate! Send a friend this link to save their spot: " + shareUrl(s(r0["Booking ID"])), "", "Need to change a day or have a question? Just reply to this email or call us on (02) 9569 1943.", "", "See you at camp!", "The AMA team");
   return { subject: "You're booked for AMA Summer Holiday Camp", text: L.join("\n") };
 }
+/** 2 Jan 2027 (Tate): the same email in AMA's family look, used while the setting eventmail_design is 'on' (the hub has its own copy: famMail_). */
+export function emailMail(m: { subject: string; text: string }): FamMail {
+  return { subject: m.subject, label: "Summer Holiday Ninja Camp", title: "You're booked for camp", school: "Marrickville", blocks: fromText(m.text, "Open", /save their spot|^New to AMA/) };
+}
 /** The unpaid checkout reminder (hub campCoRemindText_; the same words as AMA OS's resend button). */
 export function coRemindText(c: Row) {
   const R = (Array.isArray(c.rows) ? c.rows : []) as unknown[][], H = CAMP.headers, first = s((R[0] || [])[H.indexOf("Parent first")]).trim();
@@ -281,7 +286,7 @@ async function email(id: string, rs: HRow[]) { // hub campEmail_: through GHL, o
   const m = emailText(rs), html = m.text.split("\n").map((l) => l.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/(https:\/\/\S+)/g, '<a href="$1">$1</a>')).join("<br>");
   const r = await campSend("camp:email:" + id, "email", "email", to, m.subject, m.text, async () => {
     const S = await import("./send.ts"), cid = await S.contactByPhone(rs[0]["Mobile"]); if (!cid) return "not sent - no GHL contact for that mobile";
-    return await S.sendEmailHtml(cid, to, m.subject, html, m.text);
+    return await S.sendEmailHtml(cid, to, m.subject, (await designedIf("eventmail_design", () => emailMail(m))).html ?? html, m.text);
   });
   return /^sent/.test(r);
 }

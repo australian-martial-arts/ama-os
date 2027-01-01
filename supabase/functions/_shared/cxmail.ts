@@ -3,6 +3,7 @@
 // Used only while the setting cxmail_design is 'on' (Mark sees family emails first); otherwise they go as plain text, as before.
 // The hold emails (holdflow.ts) use the same look through fromText, with their own setting holdmail_design.
 import { sql } from "./amaos.ts";
+// ---- design start (scripts/hubmail.mjs copies from here to "design end" into the hub: apps-script/Code.gs famMail_)
 type V = unknown;
 const s = (v: V) => String(v ?? "").trim();
 const esc = (v: V) => s(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -10,7 +11,7 @@ const A = "font-family:Arial,Helvetica,sans-serif;", O = "font-family:Oswald,'Ar
 export type Block = { p: string } | { button: string; url: string } | { rows: [string, string][] } | { box: string };
 export type FamMail = { subject: string; label: string; title: string; school: string; blocks: Block[] };
 
-const lines = (t: string) => esc(t).replace(/\n/g, "<br>").replace(/02 9569 1943/g, `<a href="tel:0295691943" style="color:${G};font-weight:bold;white-space:nowrap;text-decoration:none">02 9569 1943</a>`);
+const lines = (t: string) => esc(t).replace(/\n/g, "<br>").replace(/https:\/\/[^\s<]+/g, (u) => `<a href="${u}" style="color:${G};word-break:break-all">${u}</a>`).replace(/\(?02\)? 9569 1943/g, (p) => `<a href="tel:0295691943" style="color:${G};font-weight:bold;white-space:nowrap;text-decoration:none">${p}</a>`);
 const row = (inner: string, top = 18) => `<tr><td class="pad" style="${A}padding:${top}px 36px 0;font-size:16px;line-height:1.6;color:#2B2B2B">${inner}</td></tr>`;
 function block(b: Block): string {
   if ("p" in b) return row(lines(b.p));
@@ -19,7 +20,7 @@ function block(b: Block): string {
       `<tr><td class="pad" style="${A}padding:12px 36px 0;font-size:13px;line-height:1.5;color:#555555">Button not working? Open this link:<br><a href="${esc(b.url)}" style="color:${G};word-break:break-all">${esc(b.url)}</a></td></tr>`; }
   if ("box" in b) return `<tr><td class="pad" style="padding:22px 36px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="${A}background:#F3F2EE;padding:16px 18px;font-size:16px;line-height:1.6;color:#2B2B2B">${lines(b.box)}</td></tr></table></td></tr>`;
   return `<tr><td class="pad" style="padding:22px 36px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#F3F2EE">${b.rows.map(([k, v], i) =>
-    `<tr><td style="${A}padding:14px 18px;${i ? "border-top:1px solid #DDDAD1;" : ""}font-size:14px;line-height:1.5;color:#555555">${esc(k)}<br><strong style="font-size:18px;color:#0E0E0E">${esc(v)}</strong></td></tr>`).join("")}</table></td></tr>`;
+    `<tr><td style="${A}padding:14px 18px;${i ? "border-top:1px solid #DDDAD1;" : ""}font-size:14px;line-height:1.5;color:#555555">${esc(k)}<br>${v.length > 48 ? `<span style="font-size:16px;color:#0E0E0E">${esc(v)}</span>` : `<strong style="font-size:18px;color:#0E0E0E">${esc(v)}</strong>`}</td></tr>`).join("")}</table></td></tr>`;
 }
 export function famHtml(m: FamMail): string {
   const pre = m.blocks.filter((b): b is { p: string } => "p" in b).slice(1, 2).map((b) => b.p).join(" ");
@@ -33,14 +34,16 @@ export function famHtml(m: FamMail): string {
     `<tr><td style="height:12px;line-height:12px;font-size:0">&nbsp;</td></tr>` + m.blocks.map(block).join("") + `<tr><td style="height:36px;line-height:36px;font-size:0">&nbsp;</td></tr>` +
     `<tr><td class="pad" align="center" style="${A}background:#0E0E0E;padding:22px 36px;font-size:13px;line-height:1.7;color:#BDBDBD"><span style="color:#FFD200">Marrickville, Sydenham, Concord, Auburn, Sylvania</span><br><a href="https://www.australianmartialarts.com.au" style="color:#BDBDBD">australianmartialarts.com.au</a></td></tr></table></td></tr></table></body></html>`;
 }
-/** A plain email as designed blocks, word for word: its link becomes the button, its dates a clear box, and any line matching box stands out. */
-export function fromText(text: string, button: string, box?: RegExp): Block[] {
+/** A plain email as designed blocks, word for word: a link on its own (or "Do this: link") becomes the button, a list of "Name: value" lines
+ *  a clear box, and any line matching box stands out. */
+export function fromText(text: string, button: string, box?: RegExp, other = ""): Block[] {
   return text.split(/\n{2,}/).map((t) => t.trim()).filter(Boolean).flatMap((p) => box?.test(p) ? p.split("\n") : [p]).map((p): Block => {
-    if (/^https:\/\/\S+$/.test(p)) return { button, url: p };
-    const r = p.split("\n").map((l) => /^(Extension starts|Hold starts|Hold ends and billing restarts): (.+)$/.exec(l));
-    return r.every(Boolean) ? { rows: r.map((m) => [m![1], m![2]]) } : box?.test(p) ? { box: p } : { p };
+    const u = /^(?:([A-Z][^:.!?]{2,40}): )?(https:\/\/\S+)$/.exec(p); if (u) return { button: u[1] || button, url: u[2] };
+    const L = p.split("\n"), r = L.map((l) => /^([^:]{1,60}): (.+)$/.exec(l));
+    return L.length > 1 && r[0] ? { rows: r.map((m, i) => m ? [m[1], m[2][0].toUpperCase() + m[2].slice(1)] : [other, L[i]]) } : box?.test(p) ? { box: p } : { p };
   });
 }
+// ---- design end
 /** { html } while the setting is 'on'; {} (plain text, as before) otherwise or if anything goes wrong. */
 export async function designedIf(setting: string, make: () => FamMail): Promise<{ html?: string }> {
   try { const r = await sql`select value from ama_os.settings where key = ${setting}`; return s(r[0]?.value) === "on" ? { html: famHtml(make()) } : {}; } catch (e) { console.log(setting + " " + String(e).slice(0, 150)); return {}; }

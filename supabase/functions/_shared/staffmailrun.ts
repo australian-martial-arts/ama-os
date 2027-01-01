@@ -131,7 +131,7 @@ export function sampleOf(k: Kind): StaffMail[] {
 export const sampleText = (k: Kind) => sampleOf(k).map((m) => "Subject: " + m.subject + "\n\n" + staffText(m)).join("\n\n----------\n\n");
 /** "Email me a sample" on the Messages screen: made-up families, only to the person who pressed it. */
 export async function staffSample(key: string, email: string): Promise<Row> {
-  const fam = key.startsWith("cancels:") ? [(await import("./cxflow.ts")).cxSample(key.slice(8))] : key.startsWith("holds:") ? (await import("./holdflow.ts")).holdSample(key.slice(6)) : []; // 2 Jan 2027 (Tate): the cancellation and hold emails families get
+  const fam = key.startsWith("cancels:") ? [(await import("./cxflow.ts")).cxSample(key.slice(8))] : key.startsWith("holds:") ? (await import("./holdflow.ts")).holdSample(key.slice(6)) : [await (await import("./eventmail.ts")).eventSample(key)]; // 2 Jan 2027 (Tate): the cancellation and hold emails families get
   if (fam[0] && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) && !/\.local$/i.test(email)) { const G = await import("./gmail.ts");
     for (const x of fam) { const r = await G.gmailSendHtml(email, "SAMPLE: " + x!.m.subject, x!.html, x!.text); if (!/^sent/.test(r)) return { ok: false, error: "The sample did not send (" + r.slice(0, 120) + ")." }; }
     return { ok: true, msg: "Sent to " + email + "." }; }

@@ -10,6 +10,7 @@
 //  - The hub's own PNO booking code (PNOPUB) is on its past Christmas night. A paid booking is copied into the hub's 'PNO bookings'
 //    tab as 'Booked' with its texts already marked, so the hub's paid check and texts never act on it (one owner).
 import { canSend, sql } from "./amaos.ts";
+import { designedIf, type FamMail, fromText } from "./cxmail.ts";
 
 type Row = Record<string, unknown>;
 const s = (v: unknown) => String(v ?? "");
@@ -154,6 +155,10 @@ export function emailText(n: Night, rs: B[]) {
   return { subject: "You're booked for AMA's " + n.title, text: L.join("\n") };
 }
 
+/** 2 Jan 2027 (Tate): the same email in AMA's family look, used while the setting eventmail_design is 'on' (Mark sees it first). */
+export function emailMail(n: { title: string }, m: { subject: string; text: string }): FamMail {
+  return { subject: m.subject, label: n.title, title: "You're booked", school: "Marrickville", blocks: fromText(m.text, "Open", /save their spot|^Pick-up/, "Child") };
+}
 // ---------------------------------------------------------------- after paying: texts, email, the copy in the hub's tab
 async function copyToHub(n: Night, id: string) {
   if (!n.hub_event) return;
@@ -183,7 +188,7 @@ async function afterPaid(id: string) {
       const m = emailText(n, rs), html = m.text.split("\n").map((l) => l.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/(https:\/\/\S+)/g, '<a href="$1">$1</a>')).join("<br>");
       const r = await send("pno:email:" + id, "email", "email", to, m.subject, m.text, async () => {
         const S = await import("./send.ts"), cid = await S.contactByPhone(rs[0].mobile); if (!cid) return "not sent - no GHL contact for that mobile";
-        return await S.sendEmailHtml(cid, to, m.subject, html, m.text); });
+        return await S.sendEmailHtml(cid, to, m.subject, (await designedIf("eventmail_design", () => emailMail(n, m))).html ?? html, m.text); });
       if (/^sent/.test(r)) out.push("email sent");
     }
   } catch (e) { console.log("pno email " + String(e).slice(0, 160)); }
