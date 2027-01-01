@@ -2056,7 +2056,7 @@
     function shiftHome(force) {
       if (!SH.j) try { var sh0 = JSON.parse(localStorage.getItem('amaosShift') || 'null'); if (sh0 && sh0.who === String(ME && ME.name || '') && Date.now() - sh0.at < 6 * 3600e3) { SH.j = sh0.j; SH.at = sh0.at; } } catch (e) {}
       if (SH.j) shPaint();
-      if (SH.j && SH.j.linked && !SH.j.business) force = true; // a saved copy from before Clock in (no shift ids yet)
+      if (SH.j && SH.j.linked && (!SH.j.business || SH.j.dep == null)) force = true; // a saved copy from before Clock in (no shift ids yet)
       if (SH.busy || (!force && SH.at && Date.now() - SH.at < 180000)) return;
       SH.busy = 1;
       api('amaos-dash', { act: 'myshift' }).then(function (j) { SH.busy = 0; if (!j || !j.ok) return; SH.j = j; SH.at = Date.now();
@@ -2075,7 +2075,7 @@
       // 15 Dec 2026 (Tate): clocked in with no shift (extra time from the tablet without a finish time, or unscheduled time in Matside)
       var oc = j.open && j.open.clock_in ? '<section class="sh-card is-on">' + '<div class="sh-hi">' + hi + '</div><div class="sh-row"><div><div class="sh-big">You\'ve been working ' + shDur(Date.now() - new Date(j.open.clock_in).getTime()) + '</div>' +
         '<div class="sh-when">Clocked in at ' + esc(j.open.school || 'AMA') + ' since ' + shHm(j.open.clock_in) + (j.open.area ? ' · ' + esc(j.open.area) : '') + ' · extra time, not on the roster</div></div>' +
-        '<div class="sh-pills"><span class="sh-pill on">Clocked in</span><button type="button" class="sh-pill clk out" data-shclk="out" data-shi="-1">Clock out</button></div></div>' +
+        '<div class="sh-pills"><span class="sh-pill on">Clocked in</span>' + (j.dep === false ? '<button type="button" class="sh-pill clk out" data-shclk="out" data-shi="-1">Clock out</button>' : shDep('out')) + '</div></div>' +
         '<p class="note" style="margin:8px 0 0">Your manager approves the time on your timesheet.</p></section>' : '';
       if (oc) hi = '';
       if (!j.shifts.length) { if (oc) { box.innerHTML = oc; shBind(box); return; } box.innerHTML = '<section class="sh-card sh-quiet"><div class="sh-hi">' + hi + '</div><div class="sh-big">No shifts in the next week</div><p class="note" style="margin:4px 0 0">Your roster is in Matside. Pick up a shift there when one comes up.</p>' +
@@ -2132,7 +2132,14 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     /* 12 Dec 2026 (Tate): Clock in on the shift card from 30 minutes before the shift until it ends; Clock out until they do. With
        Matside's own rs_start_shift_v2 / rs_clock_out_v2 under the person's own sign-in, so Matside's rules still apply (GPS, tablet only).
        A school that needs a photo, or a long shift (the break question), opens Matside's Home instead. */
+    /* 2 Jan 2027 (Tate: "change my day and that to use deputy for now"): while the tablets use Deputy, the card shows Deputy's clock-ins and its button
+       opens Deputy, so nothing is clocked in Matside. Back to Matside's own buttons when Check-in tablets is set to Matside. */
+    function shDep(k) { return '<button type="button" class="sh-pill clk ' + k + '" data-shclk="dep" data-shi="-1" title="Opens Deputy. The check-in tablet works too.">Clock ' + k + ' on Deputy ›</button>'; }
     function shClockBtn(x, on, soon) {
+      if (SH.j && SH.j.dep !== false) { var t0 = new Date(x.start_at).getTime(), n0 = Date.now();
+        if (x.clock_in && !x.clock_out) return '<span class="sh-pill ok">Working ' + shDur(n0 - new Date(x.clock_in).getTime()) + ' · since ' + shHm(x.clock_in) + '</span>' + shDep('out');
+        if (x.clock_in) return '<span class="sh-pill ok">Clocked out ' + shHm(x.clock_out) + '</span>';
+        return n0 >= t0 - 30 * 6e4 && n0 < new Date(x.end_at).getTime() ? (on ? '<span class="sh-pill warn">Not clocked in</span>' : '') + shDep('in') : ''; }
       var now = Date.now(), a = new Date(x.start_at).getTime(), i = SH.j && SH.j.shifts ? SH.j.shifts.indexOf(x) : -1, ms = !!(I.matside && roleSees('matside'));
       if (x.clock_in && !x.clock_out) return '<span class="sh-pill ok">Working ' + shDur(Date.now() - new Date(x.clock_in).getTime()) + ' · since ' + shHm(x.clock_in) + '</span>' + (i > -1 ? '<button type="button" class="sh-pill clk out" data-shclk="out" data-shi="' + i + '">Clock out</button>' : '');
       if (x.clock_in) return '<span class="sh-pill ok">Clocked out ' + shHm(x.clock_out) + '</span>';
@@ -2142,6 +2149,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     }
     function shToMs(why) { if (I.matside && roleSees('matside')) { if (why) alert(why); MS.path = '/me/'; try { sessionStorage.setItem('amaosMsPath', MS.path); } catch (e) {} var f = $('msFrame'); if (f) f.src = '/matside/me/'; osOpen('matside'); } else alert(why || 'Clock in on the Matside app.'); }
     function shClock(kind, i, btn) {
+      if (kind === 'dep') { window.open(I.clock.x, '_blank', 'noopener'); return; }
       var j = SH.j, x = j && (i === -1 ? (j.open ? { clock_in: j.open.clock_in, school: j.open.school, photo_out: j.open.photo_out, phone_in: true } : null) : j.shifts && j.shifts[i]); if (!x || !j.business) return;
       if (kind === 'in' && !x.phone_in) return alert('At ' + x.school + ' you start your shift on the tablet.');
       if (kind === 'in' && x.photo_in) return shToMs(x.school + ' needs a photo to start a shift, so Matside will open to take it.');
@@ -4222,7 +4230,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         var acts = [];
         if (ihCan('attendance')) acts.push(['Sign students in', 'Attendance for today\'s classes', ' class="ihgo" data-v="attendance"', 150]);
         if (ihCan('trials')) acts.push(['Trials', 'Who is trialling and how it went', ' class="ihgo" data-v="trials"', 95]);
-        if (ms) { acts.push(['Clock in', 'Clock on and off in Matside', ' data-shgo="/me/"', 200]); acts.push(['My timesheets', 'Hours and pay', ' data-shgo="/my-timesheets/"', 40]); }
+        if (ms) { acts.push(SH.j && SH.j.dep === false ? ['Clock in', 'Clock on and off in Matside', ' data-shgo="/me/"', 200] : ['Clock in', 'Clock on and off in Deputy', ' data-shclk="dep" data-shi="-1"', 200]); acts.push(['My timesheets', 'Hours and pay', ' data-shgo="/my-timesheets/"', 40]); }
         else if (ihCan('clock')) acts.push(['Clock on', 'Open Deputy', ' class="ihgo" data-v="clock"', 200]);
         if (ihCan('toolkit')) acts.push(['Grading floor', 'Toolkit: grading and black belt prep', ' class="ihgo" data-v="toolkit"', 45]);
         h += '</div><div class="ih-col">';
