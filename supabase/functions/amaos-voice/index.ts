@@ -241,11 +241,7 @@ async function callback(b: Row) {
     await sql`insert into ama_os.callbacks (name, mobile, school, topic, students, details, status) values (${name}, ${mobile}, ${sc}, ${topic}, ${students}, ${details}, 'note')`;
     return { ok: true, saved: true, callback: false, say: "Done. It's noted" + (students ? " for " + students : "") + ". Nobody needs to call back, so don't promise a call." };
   }
-  // 2 Jan 2027 (Tate, after the 8:33 call): this agent only answers because the desk just rang out, so trying the same phones again a minute later
-  // rarely works and the caller hears "we are unable to answer" twice. Offer it only when it matters now: urgent (injury, complaint, upset, unsafe,
-  // refund, legal) or they asked for a person. Everything else is a callback.
-  const retry = person || topic === "urgent";
-  if (miss) { const on = s(b.connect) === "1" && retry ? staffOn(async () => { const C = await import("../_shared/clockin.ts"), [a, b2] = await Promise.all([C.adminOn(PHONES_AT), C.adminOn("Sydenham").catch(() => ({ people: [], errors: [] }))]); return { ...a, people: [...a.people, ...b2.people] }; }) /* 27 Dec 2026: the Sydenham phone counts too */ : null, busy = on ? phonesBusy(mobile, async () => (await import("../_shared/texts.ts")).callProbe()) : null; // looked up while the call is being saved
+  if (miss) { const on = s(b.connect) === "1" ? staffOn(async () => { const C = await import("../_shared/clockin.ts"), [a, b2] = await Promise.all([C.adminOn(PHONES_AT), C.adminOn("Sydenham").catch(() => ({ people: [], errors: [] }))]); return { ...a, people: [...a.people, ...b2.people] }; }) /* 27 Dec 2026: the Sydenham phone counts too */ : null, busy = on ? phonesBusy(mobile, async () => (await import("../_shared/texts.ts")).callProbe()) : null; // looked up while the call is being saved
     await missedSave({ name, mobile, school: sc, topic: person ? details : s(b.topic || b.reason_type), students, details: details || (person ? "Wants to talk to a person. Didn't say what about." : "") }, false); // a person wanted: the card is sorted by what they said it's about
     // Only the script that has the transfer asks for it (connect=1 on its URL)
     const first = name.split(" ")[0] || "them", go = on ? await connectOffer(mobile, await on, await busy ?? 0).catch(() => "nobody" as const) : "";
@@ -267,23 +263,6 @@ async function memberKids(mobile: string): Promise<string[]> {
   const d = mobile.replace(/\D/g, "").slice(-9); if (d.length !== 9) return [];
   try { const r = await sql`select data->>'Student' as st, data->>'Groups' as g, data->>'School' as sc from ama_os.mirror where source = 'EFC live' and right(regexp_replace(coalesce(data->>'Mobile', ''), '\\D', '', 'g'), 9) = ${d} limit 6`;
     return r.map((x) => s(x.st).split(/\s+/)[0] + " (" + [s(x.g).split(",")[0].trim(), s(x.sc)].filter(Boolean).join(", ") + ")").filter((x) => !/^\s*\(/.test(x)); } catch (e) { console.log("member check: " + e); return []; }
-}
-/** 2 Jan 2027 (Tate, after Ralph's 8:33 call: "how many classes does Luna have left, we cancelled"): a cancellation on this mobile (hub Cancellations),
- *  with the last class date, so Kate can answer instead of taking a callback. Only for the caller's own number. Nothing about fees, payments or refunds. */
-async function cancelNote(mobile: string): Promise<string> {
-  const d = mobile.replace(/\D/g, "").slice(-9); if (d.length !== 9) return "";
-  try {
-    const r = await sql`select data->>'Students' as st, data->>'Trains at' as sc, data->>'Status' as stt, data->>'Last class' as lc from ama_os.mirror where source = 'Cancellations'
-      and right(regexp_replace(coalesce(data->>'Mobile', ''), '\\D', '', 'g'), 9) = ${d} order by coalesce(data->>'Logged at', '') desc limit 3`;
-    const x = r.find((y) => !/withdrawn|saved|stayed|declined|closed|cancelled by/i.test(s(y.stt)) && Date.parse(s(y.lc)));
-    if (!x) return "";
-    const t = Date.parse(s(x.lc)), open = t + 864e5 > Date.now(); // the last class day isn't over yet
-    const day = new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", weekday: "long", day: "numeric", month: "long" }).format(new Date(t));
-    const who = s(x.st).split(/\s*,\s*/).map((n) => n.split(/\s+/)[0]).filter(Boolean), names = who.length > 1 ? who.slice(0, -1).join(", ") + " and " + who.at(-1) : who[0] || "the student";
-    return open
-      ? "This number has a membership cancellation" + (s(x.sc) ? " at " + s(x.sc) : "") + " for " + names + ". The last class is " + day + ": they can keep coming to their usual classes until then, and that day is the last one. If they ask how many classes are left, give that date and say any of their usual classes before it count. Don't talk about fees, payments or refunds: for those, or to change the date, offer a callback. "
-      : "This number had a membership cancellation for " + names + "; the last class was " + day + ". For anything about it, offer a callback. ";
-  } catch (e) { console.log("cancel note: " + e); return ""; }
 }
 /** 21 Dec 2026 (Tate): a member family asks when their child can do a class next. Only once the caller has said the child's name. */
 const hm12 = (t: string) => { const [h, m] = t.split(":").map(Number); return ((h % 12) || 12) + (m ? ":" + String(m).padStart(2, "0") : "") + (h < 12 ? "am" : "pm"); };
@@ -316,8 +295,7 @@ async function mytrial(b: Row) {
   const fam = kids.length ? "This number belongs to a current member family (" + sayList(kids).replace(/ or ([^,]*)$/, " and $1") + "). Treat them as a member: don't ask trial questions unless they want a trial for someone new. Ask how you can help with their classes or membership. If they ask when a child can come to class next, use \"My trial\" again with the child\u2019s first name. Don't read out a student's name, class or school until they have said it themselves. " : "";
   // 21 Dec 2026 (Tate): a member parent asking when their child can do a class: the child's name, no trial under it.
   if (name && !/move|change|resched|cancel/.test(what) && !named(all, name).length) { if (!sure) return NEED_ID; const kc = await kidClasses(mobile, name, b.day || b.time); if (kc) return kc; }
-  const cn = !all.length && !what && sure ? await cancelNote(mobile) : "";
-  if (!all.length) return kids.length ? { ok: true, found: false, member: true, say: fam + cn + "There is no trial booked under this number." } : cn ? { ok: true, found: false, member: false, cancelling: true, say: cn + "There is no trial booked under this number. Don't ask trial questions." } : { ok: true, found: false, member: false, say: "I can't see a trial coming up under that number. It may be under a different number, or a team member can call to check." };
+  if (!all.length) return kids.length ? { ok: true, found: false, member: true, say: fam + "There is no trial booked under this number." } : { ok: true, found: false, member: false, say: "I can't see a trial coming up under that number. It may be under a different number, or a team member can call to check." };
   if (!name) return { ok: true, found: true, need_name: true, member: kids.length > 0, say: fam + "I can see a trial booking under that number. If they ask about it, ask for the student's first name." };
   const mine = named(all, name);
   if (!mine.length) return { ok: false, need_name: true, say: "That name doesn't match the booking under that number. Could you spell the student's first name? Otherwise a team member will call." };

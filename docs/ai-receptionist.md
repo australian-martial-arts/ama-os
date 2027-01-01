@@ -289,8 +289,7 @@ A member family can ask when their child can come to class next. Kate uses "My t
 - **Desk phones in the weekly report** (`desk()` in `_shared/voiceweek.ts`): calls, answered at the desk (and the % of calls that rang the desk), rang out, straight to Kate, who answered, which desk, by day and by hour. Which way a call went comes from Kate's opening words (`legTag`). The desk is worked out from `adm_log`, a list of who was on the desk at each school, kept by `admWarm` whenever it changes (cache, 60 days, from 27 Dec 2026).
 - Sydenham phone caller names: "Display number" matching is on too, so incoming +61 numbers match the phonebook.
 
-## After Ralph's 8:33 call (2 Jan 2027, Tate: "make what u can better")
-Kate said "Hi, Luna" to Luna's dad, couldn't say how many classes Luna had left after cancelling, and re-rang the desk, which had just rung out. He heard "we are unable to answer" and got a callback.
-- **Greeting:** both welcome messages now say "Hi {{contact.ama_greet}}". AMA OS fills the GHL field **AMA greet** (`callerinfo.ts`) only when we know who answers that phone: staff, and adult members (the student is the account holder or 18+). A family's number could be either parent, so it's left empty there and so is any number AMA doesn't know, giving "Hi, thanks for calling...".
-- **Cancellations:** "My trial" with just the caller's own number now also reads the hub Cancellations list (`cancelNote`). A cancellation still running gives the last class date ("The last class is Tuesday 6 January; any of their usual classes before it count"). Nothing about fees, payments or refunds: those, or changing the date, are a callback.
-- **Re-ringing the desk:** AMA Missed Call only offers "see if a staff member is available" for urgent calls (injury, complaint, upset, unsafe, refund, legal) or when they asked for a person. Everything else is a callback, because the desk has just rung out.
+## After Ralph's 8:33 call (2 Jan 2027, Tate)
+Kate said "Hi, Luna" to Luna's dad (the GHL contact was under the child's name).
+- **Greeting:** both welcome messages say "Hi {{contact.ama_greet}}". AMA OS fills the GHL field **AMA greet** (`callerinfo.ts`) with the EFC contact on that mobile (the account holder, EFC live "Parent"), else the parent on a trial booking, or the staff member's name. A number AMA doesn't know gets "Hi, thanks for calling...".
+- Tried and taken back the same morning (Tate: "no" / "keep it"): Kate reading the last class date from Cancellations, and Missed Call only re-ringing the desk for urgent calls. Both are as before.
