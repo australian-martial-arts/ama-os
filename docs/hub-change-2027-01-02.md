@@ -1,7 +1,10 @@
 # Hub change, 2 Jan 2027: designed camp and $195 offer emails (not deployed yet)
 
 The hub still sends the holiday camp confirmation and the "finish your order" email. This gives both AMA's email look with the same words.
-Nothing else in the hub changes. **Deploy only once Mark has seen the two samples** (Messages > "Email me a sample").
+Nothing else in the hub changes. OK'd on 2 Jan ("on now for all", via Tate).
+
+**Quick way:** the live hub was v594 on 29 Dec, and this repo's Code.gs is v594 plus this change and Tate's access to Staff management (29 Dec).
+If the live version is still v594, replace the whole of Code.gs with this repo's file, save and deploy a new version. If it is later, use the steps below.
 
 `apps-script/Code.gs` in this repo already has the change. In the live Apps Script editor, by hand (the live hub may have moved on since this copy):
 
