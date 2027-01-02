@@ -1,6 +1,6 @@
 // A family that already trains: the rates they're on, and when a recommendation may be sent (_shared/recexist.ts). Invented families.
 import { assertEquals, assertMatch } from "jsr:@std/assert@1";
-import { existOn, lookUp, nobodyNow, type Look, paysOf, profileUrl, ratesNow, replacing, stopFor, tierOf, whoLine, withSince } from "../../functions/_shared/recexist.ts";
+import { existOn, familyIn, nobodyNow, type Look, paysOf, profileUrl, ratesNow, replacing, stopFor, tierOf, whoLine, withSince } from "../../functions/_shared/recexist.ts";
 import { breakdownOf, JF, memberIds, noteOf, termsOf } from "../../functions/_shared/efcjoin.ts";
 const T = "2027-01-02", sub = (x: Record<string, unknown>) => ({ description: "2x kickstarter + bbc", frequency: "twoWeeks", followingPaymentAmount: 187, nextInvoiceDate: "2027-01-14", ...x });
 const kids = [{ id: "a", name: "Sam Lee", dob: "2012-01-01" }, { id: "b", name: "Ava Lee", dob: "2014-01-01" }], sum = (k: { week: number }[]) => Math.round(k.reduce((a, x) => a + x.week, 0) * 100) / 100;
@@ -44,9 +44,24 @@ Deno.test("the new link: only when the old payment was replaced (xr=1); members 
 });
 Deno.test("someone inactive in EFC is never a current member", () => {
   const off = nobodyNow(["Max Lee"], []), on = nobodyNow(["Max Lee", "Kim Lee"], paysOf([sub({})], "a", "Max Lee", T));
-  assertMatch(stopFor(true, off, "", ["Max"]), /Max Lee is in EFC but isn't a current member.*Choose No/); assertEquals(stopFor(false, off, "", ["Max"]), "", "they can come back as a new family");
+  assertMatch(stopFor(true, off, "", ["Max"]), /Max Lee is in EFC but isn't a current member.*Type a|isn't a current member.*choose No/); assertEquals(stopFor(false, off, "", ["Max"]), "", "they can come back as a new family");
   assertMatch(stopFor(true, on, "", []), /aren't current members.*still taking 2x kickstarter/); assertMatch(stopFor(false, on, "", []), /still taking/, "never a second payment on top");
 });
-Deno.test("the family look-up asks EFC whether each person is enrolled", () => { // the daily list and the mobile search both still know people who left
-  const src = lookUp.toString(); assertMatch(src, /"\/enrolment"/); assertMatch(src, /=== "enrolled"/); assertMatch(src, /people\.filter\(\(p\)\s*=>\s*p\.now\)/); assertEquals(/train\.has/.test(src), false);
+// a stand-in EFC: the parent pays on a profile that isn't training, and the child's profile has another mobile
+const efc = (M: Record<string, Record<string, unknown>>) => { const calls: string[] = []; return { calls, get: (p: string) => { calls.push(p); const q = /^\/query\?(telephone|email)=([^&]+)/.exec(p), id = p.split("/")[1], m = M[id];
+  if (q) { const v = decodeURIComponent(q[2]); return Promise.resolve({ code: 200, body: { records: Object.entries(M).filter(([, x]) => q[1] === "email" ? x.email === v : x.telephoneMobile === v).map(([id, x]) => ({ id, enrolledOn: x.enrolledOn })) } }); }
+  if (!m) return Promise.resolve({ code: 404, body: null }); return Promise.resolve({ code: 200, body: p.endsWith("/enrolment") ? { status: m.status } : p.endsWith("/subscriptions") ? m.subs ?? [] : m }); } }; };
+const dad = { firstName: "Max", lastName: "Lee", telephoneMobile: "0400000711", status: "inactive", subs: [sub({})] }, kid = { firstName: "Ari", lastName: "Lee ", telephoneMobile: "0400000366", status: "enrolled", enrolledOn: "2024-06-17T00:00:00", dob: "2017-05-01" };
+const listed = (parent: string) => [{ id: "k", student: "Ari Lee", parent, last: "Lee " }, { id: "z", student: "Zed Lee", parent: "Someone Else", last: "Lee" }], other = { firstName: "Zed", lastName: "Lee", telephoneMobile: "0400000999", status: "enrolled" };
+const seen = async (M: Record<string, Record<string, unknown>>, parent: string, name = "") => (await familyIn(efc(M).get, "400000711", name, listed(parent), T)).map((p) => [p.name, p.now, p.since, p.pays.length]).sort();
+Deno.test("the whole family is found when the parent who pays and the child have different mobiles", async () => {
+  const want = [["Ari Lee", true, "2024-06-17", 0], ["Max Lee", false, "", 1]];
+  assertEquals(await seen({ d: dad, k: kid, z: other }, "Max Lee"), want, "the child's profile names the parent"); assertEquals(await seen({ d: dad, k: { ...kid, familyHeadId: "d" }, z: other }, "Kim Lee"), want, "EFC's family link");
+  assertEquals(await seen({ d: { ...dad, email: "a@example.com" }, k: { ...kid, email: "a@example.com" }, z: other }, "Kim Lee"), want, "the same email"); assertEquals(await seen({ d: dad, k: kid, z: other }, "Kim Lee", "ari  lee"), want, "the member staff named");
+  assertEquals(await seen({ d: dad, k: kid, z: other }, "Kim Lee"), [["Max Lee", false, "", 1]], "never a stranger with the same surname");
+});
+Deno.test("a number or email on many profiles isn't a family, and EFC failing is never read as nobody", async () => {
+  const many = Object.fromEntries(Array.from({ length: 12 }, (_, i) => ["x" + i, { firstName: "X" + i, lastName: "Y", telephoneMobile: "0411111111", status: "enrolled", email: "none@example.com" }]));
+  assertEquals((await familyIn(efc({ ...many, d: { ...dad, email: "none@example.com" } }).get, "400000711", "", [], T)).map((p) => p.name), ["Max Lee"]);
+  let threw = false; try { await familyIn((p) => Promise.resolve({ code: p.startsWith("/query") ? 200 : 500, body: [{ id: "d" }] }), "400000711", "", [], T); } catch { threw = true; } assertEquals(threw, true);
 });

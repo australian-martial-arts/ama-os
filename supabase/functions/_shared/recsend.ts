@@ -35,7 +35,7 @@ export async function recSend(f: Record<string, unknown>, me: { name: string }) 
   // nothing is saved or sent while the old payment is still on, or if EFC doesn't answer
   const existing = /existing family member:\s*yes/i.test(s(f.recommendation_summary)); let look: Look | null = null;
   if (existOn(me.name)) {
-    try { look = await lookUp(phone, s(f.location)); } catch { if (existing) return { ok: false, error: "EFC didn't answer, so we can't tell if the old payment is cancelled" }; }
+    try { look = await lookUp(phone, s(f.location), existing ? (/existing family member:\s*yes\s*\(([^)\n]*)\)/i.exec(s(f.recommendation_summary)) ?? [])[1] ?? "" : ""); } catch { if (existing) return { ok: false, error: "EFC didn't answer, so we can't tell if the old payment is cancelled" }; }
     const q = new URLSearchParams(s(f.joining_link_params)), names = s(q.get("m")).split("|").map((x) => x.split(":")[0]), no = look ? stopFor(existing, look, s(q.get("ls")), names) : ""; if (no) return { ok: false, error: no };
     if (existing) f = { ...f, needs_manual_billing: "No", joining_link_params: s(f.joining_link_params) + "&xr=1", ...(look?.ok ? { recommendation_summary: s(f.recommendation_summary) + "\n" + whoLine(look.kids, names) } : {}) };
   }
