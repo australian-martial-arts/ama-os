@@ -2153,8 +2153,8 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
        Matside's own rs_start_shift_v2 / rs_clock_out_v2 under the person's own sign-in, so Matside's rules still apply (GPS, tablet only).
        A school that needs a photo, or a long shift (the break question), opens Matside's Home instead. */
     /* 2 Jan 2027 (Tate: "change my day and that to use deputy for now"): while the tablets use Deputy, the card shows Deputy's clock-ins and its button
-       opens Deputy, so nothing is clocked in Matside. Back to Matside's own buttons when Check-in tablets is set to Matside. */
-    function shDep(k) { return '<button type="button" class="sh-pill clk ' + k + '" data-shclk="dep" data-shi="-1" title="Opens Deputy. The check-in tablet works too.">Clock ' + k + ' on Deputy ›</button>'; }
+       opens Deputy, so nothing is clocked in Matside. Clock out is done here (Tate: "make it clock you out on Deputy, not open Deputy"). Back to Matside's own buttons when Check-in tablets is set to Matside. */
+    function shDep(k) { if (k === 'out') return '<button type="button" class="sh-pill clk out" data-shclk="depout" data-shi="-1">Clock out on Deputy</button>'; return '<button type="button" class="sh-pill clk ' + k + '" data-shclk="dep" data-shi="-1" title="Opens Deputy. The check-in tablet works too.">Clock ' + k + ' on Deputy ›</button>'; }
     function shClockBtn(x, on, soon) {
       if (SH.j && SH.j.dep !== false) { var t0 = new Date(x.start_at).getTime(), n0 = Date.now();
         if (x.clock_in && !x.clock_out) return '<span class="sh-pill ok">Working ' + shDur(n0 - new Date(x.clock_in).getTime()) + ' · since ' + shHm(x.clock_in) + '</span>' + shDep('out');
@@ -2169,6 +2169,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     }
     function shToMs(why) { if (I.matside && roleSees('matside')) { if (why) alert(why); MS.path = '/me/'; try { sessionStorage.setItem('amaosMsPath', MS.path); } catch (e) {} var f = $('msFrame'); if (f) f.src = '/matside/me/'; osOpen('matside'); } else alert(why || 'Clock in on the Matside app.'); }
     function shClock(kind, i, btn) {
+      if (kind === 'depout') return shDepOut();
       if (kind === 'dep') { window.open(I.clock.x, '_blank', 'noopener'); return; }
       var j = SH.j, x = j && (i === -1 ? (j.open ? { clock_in: j.open.clock_in, school: j.open.school, photo_out: j.open.photo_out, phone_in: true } : null) : j.shifts && j.shifts[i]); if (!x || !j.business) return;
       if (kind === 'in' && !x.phone_in) return alert('At ' + x.school + ' you start your shift on the tablet.');
@@ -2185,6 +2186,21 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         if (kind === 'in') x.clock_in = new Date().toISOString(); else x.clock_out = new Date().toISOString(); if (i === -1) j.open = null;
         shPaint(); ihShiftRedraw(); setTimeout(function () { shiftHome(true); }, 1500);
       }, function () { btn.disabled = false; btn.textContent = lbl; alert('No connection. Try again.'); });
+    }
+    function shDepOut() {
+      var j = SH.j || {}, x = (j.shifts || []).filter(function (y) { return y.clock_in && !y.clock_out; })[0] || j.open, busy = false; if (!x) return;
+      var b = function (w, l, c) { return '<button type="button" class="' + (c ? 'sh-pill clk ' + c : 'chip') + '" data-dpo="' + w + '">' + esc(l) + '</button>'; };
+      function show(h, p, acts) { shPanel('<h3>' + esc(h) + '</h3><p role="status" style="margin:8px 0 0">' + esc(p) + '</p><div class="acts">' + acts + '</div>');
+        Array.prototype.forEach.call(document.querySelectorAll('#shPanel [data-dpo]'), function (e) { e.onclick = function () { var w = e.dataset.dpo;
+          if (w === 'x') return document.getElementById('shPanel').classList.remove('on'); if (w === 'dep') { window.open(I.clock.x, '_blank', 'noopener'); return document.getElementById('shPanel').classList.remove('on'); } go(w, e); }; }); }
+      function go(why, e) { if (busy) return; busy = true; e.disabled = true; e.textContent = 'Clocking out…';
+        api('amaos-dash', { act: 'clockout', why: why }).then(function (r) { busy = false; r = r || {};
+          if (r.ask) return show('You were due to finish at ' + r.rEnd, 'What time did you finish?', b('forgot', 'I forgot, finish at ' + r.rEnd, 'out') + b('worked', 'I worked until ' + r.now, 'out'));
+          if (!r.ok) return show("You're still clocked in", r.error || 'That did not work. Try again.', (r.deputy ? b('dep', 'Open Deputy ›', 'out') : '') + b('x', 'Close', ''));
+          x.clock_out = r.at || new Date().toISOString(); if (x === j.open) j.open = null; SH.at = Date.now(); shPaint(); ihShiftRedraw();
+          show(r.already ? 'Already clocked out' : "You're clocked out", r.msg || '', b('x', 'Done', 'in'));
+        }, function () { busy = false; show('No answer', "AMA OS couldn't tell if you were clocked out. Check your connection and try again.", b('', 'Try again', 'out') + b('dep', 'Open Deputy ›', '')); }); }
+      show('Clock out now?', 'You clocked in at ' + shHm(x.clock_in) + '. This ends your shift on Deputy.', b('', 'Clock out', 'out') + b('x', 'Not yet', ''));
     }
     var SH_INFO = [];
     /* 15 Dec 2026 (Mark: "click and get more information on anything"): the details behind a line on the shift card, in a panel */

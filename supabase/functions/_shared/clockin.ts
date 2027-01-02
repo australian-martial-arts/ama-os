@@ -448,7 +448,7 @@ async function clockFor0(dev: { id: string; school: string; name: string }, b: R
 /** 9 Dec 2026 (Tate): clock out, with the reason when it is past the rostered finish.
  *  forgot: the timesheet finishes at the rostered time. extended (a manager only): the Deputy shift is extended to now (AMA OS's
  *  extra time, logged on the hub's Shift changes tab) and they are clocked out now. */
-async function clockOut(emp: number, live: { id: number; start: number; unit: number; rid: number; rEnd: number }, why: string, boss: string | null, who: string) {
+async function clockOut(emp: number, live: { id: number; start: number; unit: number; rid: number; rEnd: number }, why: string, boss: string | null, who: string, where = "check-in tablet") {
   const now = Math.floor(Date.now() / 1000), over = overOf(live);
   const ended = async () => !(await openTs(emp)).some((t) => Number(t.Id) === live.id), app = await clockApp();
   let extra = "";
@@ -460,7 +460,7 @@ async function clockOut(emp: number, live: { id: number; start: number; unit: nu
     extra = r.ok ? " Shift extended by " + mins + " min to " + hm(live.rEnd + mins * 60) + "." : " The shift couldn't be extended in Deputy (" + String((r as { error?: string }).error ?? "") + "): fix it when approving.";
   }
   if (app === "matside" && over && why === "forgot" && live.rEnd > live.start) { // finish at the rostered time, in one step
-    await msJ(sql`select ama_ms.ms_end(${live.id}, ${live.rEnd}, ${"Forgot to clock out: finished at the rostered time (check-in tablet" + (boss ? ", " + boss : "") + ")"}) as j`); await forget();
+    await msJ(sql`select ama_ms.ms_end(${live.id}, ${live.rEnd}, ${"Forgot to clock out: finished at the rostered time (" + where + (boss ? ", " + boss : "") + ")"}) as j`); await forget();
     return { ok: true, msg: "Clocked out at your rostered finish, " + hm(live.rEnd) + "." };
   }
   const e = await endTs(live.id);
@@ -468,12 +468,36 @@ async function clockOut(emp: number, live: { id: number; start: number; unit: nu
   const done = !!e && Number(e.Id) === live.id && e.IsInProgress === false && Number(e.EndTime) > 0; // Deputy answers with the ended timesheet; ask again only if it didn't
   if (!done && !(await ended())) return { ok: false, error: "Deputy didn't confirm it. Clock out in the Deputy app." };
   if (over && why === "forgot" && live.rEnd > live.start) { // finish at the rostered time
-    try { await dep("supervise/timesheet/update", { method: "POST", body: JSON.stringify({ intTimesheetId: live.id, intStartTimestamp: live.start, intEndTimestamp: live.rEnd, intMealbreakMinute: 0, intOpunitId: live.unit, strComment: "Forgot to clock out: finished at the rostered time (check-in tablet" + (boss ? ", " + boss : "") + ")" }) });
+    try { await dep("supervise/timesheet/update", { method: "POST", body: JSON.stringify({ intTimesheetId: live.id, intStartTimestamp: live.start, intEndTimestamp: live.rEnd, intMealbreakMinute: 0, intOpunitId: live.unit, strComment: "Forgot to clock out: finished at the rostered time (" + where + (boss ? ", " + boss : "") + ")" }) });
       const t2 = await dep("resource/Timesheet/" + live.id) as Record<string, unknown>;
       return { ok: true, msg: Number(t2?.EndTime) === live.rEnd ? "Clocked out at your rostered finish, " + hm(live.rEnd) + "." : "Clocked out. Deputy didn't take the " + hm(live.rEnd) + " finish, so a manager will fix it when approving." };
     } catch (e) { console.error("clock forgot", String(e)); return { ok: true, msg: "Clocked out. Deputy didn't take the " + hm(live.rEnd) + " finish, so a manager will fix it when approving." }; }
   }
   return { ok: true, msg: "Clocked out at " + hm(now) + "." + extra };
+}
+
+/** Has a break been recorded on this timesheet (in the Deputy app)? */
+export const hasBreak = (t: Record<string, unknown>) => !!s(t.MealbreakSlots).trim() || (Array.isArray(t.Slots) && t.Slots.length > 0);
+/** 2 Jan 2027 (Tate: "make it clock you out on Deputy, not open Deputy"): Clock out on the shift card. Ends the signed-in person's own running
+ *  Deputy timesheet, as the check-in tablet does (no PIN: they are signed in). More than 10 minutes past the rostered finish it asks which first:
+ *  forgot = finish at the rostered time; worked = finish now (the shift isn't extended, so the manager approves the extra). With a break recorded
+ *  in the Deputy app it is left to Deputy, so the break isn't lost. */
+export async function selfOut(me: { email?: string; name?: string }, why: string) {
+  if (await clockApp() !== "deputy") return { ok: false, error: "The clock has moved to Matside. Reload this page." };
+  const r = await sql`select email, name from ama_os.staff where email = ${s(me.email)} and active limit 1`; if (!r.length) return { ok: false, error: "AMA OS couldn't find your staff record." };
+  const st: Staff = { key: s(r[0].email), name: s(r[0].name), phone: "" };
+  let res: Record<string, unknown>, id = 0;
+  try {
+    const x = await stateOf(st, "", true); if ("error" in x) return { ok: false, deputy: true, error: s(x.error) };
+    if (!x.live) return { ok: true, already: true, msg: "You're already clocked out on Deputy." };
+    const live = x.live; id = live.id;
+    if (hasBreak(DAY?.ts.find((t) => Number(t.Id) === live.id) ?? {})) return { ok: false, deputy: true, error: "You recorded a break in Deputy, so clock out there to keep it." };
+    if (overOf(live) && why !== "forgot" && why !== "worked") return { ok: false, ask: true, rEnd: hm(live.rEnd), now: hm(Date.now() / 1000) };
+    res = await clockOut(x.emp, live, why === "forgot" ? "forgot" : "", null, st.name, "AMA OS home page");
+    if (res.ok) res.at = new Date(why === "forgot" && overOf(live) && /rostered finish/.test(s(res.msg)) ? live.rEnd * 1000 : Date.now()).toISOString();
+  } catch (e) { console.error("self clock out", String(e)); res = { ok: false, error: "Deputy didn't answer. Try again, or clock out in Deputy." }; }
+  await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${st.name}, ${st.key}, 'staff', 'clocked out on the home page', ${sql.json({ timesheet: id, why, ok: !!res.ok } as never)})`.catch(() => {});
+  return res.ok ? res : { ...res, deputy: true };
 }
 
 /** 9 Dec 2026 (Tate): is this person working today? Rostered today or clocked in today in Deputy (first name, as AMA OS staff are
