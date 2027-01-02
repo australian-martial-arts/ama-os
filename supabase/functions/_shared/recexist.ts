@@ -14,8 +14,8 @@ const shift = (d: string, n: number) => { const t = new Date(d + "T12:00:00Z"); 
 export const EXIST_FOR = ["mark", "tate"]; // whose recommendations work this way (the page's scripts/rec_exist.js has the same list)
 export const existOn = (name: string) => EXIST_FOR.includes(s(name).split(/\s+/)[0].toLowerCase());
 
-/** EFC's web page for a member, {loc} and {id} filled in. Empty until we have the real address: the button then opens EFC itself. */
-export const EFC_PROFILE = "";
+/** EFC's web page for a member, {loc} and {id} filled in (Tate, 2 Jan 2027). */
+export const EFC_PROFILE = "https://app.efcaquila.net/location/{loc}/members/{id}";
 export const profileUrl = (loc: string, id: string, t = EFC_PROFILE) => t ? t.replace("{loc}", loc).replace("{id}", id) : "";
 export type Pay = { url?: string; mid: string; who: string; label: string; amount: number; freq: string; week: number; next: string; end: string; on: boolean };
 /** One member's repeating payments: still on, or cancelled or ending in the last or next 45 days (the one being replaced). Pure. */

@@ -31,7 +31,7 @@ Deno.test("nothing is sent until EFC says the old payment is cancelled", () => {
   assertMatch(stopFor(true, L({ cancelled: true, cancelledOn: T }), "", ["Sam", "Jo"]), /Ava Lee trains now/); assertMatch(stopFor(true, { ok: false, error: "Nobody in EFC has this mobile." }, "", all), /Nobody/);
   const run = { ...L({ cancelled: true, cancelledOn: T }), until: "2099-01-14" } as Look; assertMatch(stopFor(true, run, "2099-01-13", all), /runs to 14\/01\/2099/); assertEquals(stopFor(true, run, "2099-01-14", all), ""); assertMatch(stopFor(true, run, "", all), /runs to/);
   assertMatch(stopFor(false, L({}), "", all), /already pay in EFC .*Choose Yes/); assertEquals(stopFor(false, { ok: false, error: "x" }, "", all), ""); assertEquals([existOn("Tate H"), existOn("Mark L"), existOn("Laurie")], [true, true, false]);
-  assertEquals([profileUrl("L", "M", "https://x/{loc}/m/{id}"), profileUrl("L", "M")], ["https://x/L/m/M", ""]);
+  assertEquals(profileUrl("L", "M"), "https://app.efcaquila.net/location/L/members/M");
 });
 Deno.test("the new link: only when the old payment was replaced (xr=1); members already in EFC are left as they are", () => {
   const cf = { [JF.combo]: "K,K", [JF.weekly]: "110", [JF.dueToday]: "110", [JF.summary]: "Existing family member: Yes (Sam)", [JF.params]: "w=110&u=110&f=0&x=0", [JF.pkg[0]]: "Kickstarter Current Rate", [JF.pkg[1]]: "Kickstarter", [JF.rate[0]]: "51", [JF.rate[1]]: "59" }, go = (p: string) => termsOf({ ...cf, [JF.params]: cf[JF.params] + p }, { "K,K": "m" }, new Date("2027-01-02T02:00:00Z"), "Concord");
