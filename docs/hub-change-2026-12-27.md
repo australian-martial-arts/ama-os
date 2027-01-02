@@ -72,7 +72,7 @@ In `amaosWrite_`, the `kind === 'owns'` line's list becomes:
 flows: ['clock', 'preshift', 'latehu', 'tkskip', 'bbctab', 'calsync', 'gnsheet', 'shiftend', 'leavealerts', 'promostaff', 'payreport', 'updsummary', 'closedreply', 'mailin', 'efcbill', 'ldgask', 'efcuse', 'shoptick', 'tkphotos']
 ```
 
-**Switched 2 Jan 2027, 10:48am (migration 0242):** calsync, gnsheet, tkphotos, shoptick, efcuse, mailin. Still the hub's: the rest of the table.
+**Switched 2 Jan 2027, 10:48am (migration 0242):** calsync, gnsheet, tkphotos, shoptick, efcuse, mailin. Then tkskip (0243; the list before is in cache `tkskip_before`). Still the hub's: the rest of the table.
 
 ## 3. Check, then switch (Automations screen, Mark or Tate)
 | Switch | Check first |

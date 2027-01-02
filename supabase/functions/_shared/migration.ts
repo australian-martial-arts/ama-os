@@ -9,8 +9,9 @@ export const MIGRATION = {
   automations: { moved: 0, total: 21 },
   connections: ["EFC (read and write)", "GHL", "Deputy (read and write)", "Google"],
   friday: "Fri 11 Dec: every staff member works in AMA OS",
-  next: ["Switch over what is already built: holiday camp, the recommendation log, the Toolkit skip list, new member billing and the staff messages (pay report, shifts, leave, lateness)", "Build or finish: absentee texts, prep sessions and their reminders, new staff from Employment packs, move videos", "Hub texts moved one at a time, with Mark's OK", "Prep booking and referral join pages off hub links; then the data cut-over"],
+  next: ["Switch over what is already built: holiday camp, the recommendation log, new member billing and the staff messages (pay report, shifts, leave, lateness)", "Build or finish: absentee texts, prep sessions and their reminders, new staff from Employment packs, move videos", "Hub texts moved one at a time, with Mark's OK", "Prep booking and referral join pages off hub links; then the data cut-over"],
   recent: [
+    { at: "Sat 2 Jan, 11:18am", what: "The Toolkit skip list (who isn't invited to grade) moved from the hub." },
     { at: "Sat 2 Jan, 10:52am", what: "Six quiet jobs moved from the hub: trial calendars, grading numbers sheet, grading photos, shop checks, EFC membership reports and info@ emails into GHL." },
     { at: "Sat 2 Jan, 10:05am", what: "Bar brought up to date. Now counted as AMA OS's own: signing pages for holds, cancellations and changes, Parents' Night Out booking, events calendar pages, party booking pages, the Toolkit links, signed documents and AMA Stars. Camp, the recommendation log and every hub timer now count themselves when they switch. A hub timer only counts once all its jobs have moved." },
     { at: "Sat 2 Jan", what: "Little Dragons go up a belt by themselves once they have the stripes. Belts in other programs can be changed from the family page. Cancellation, hold and Parents' Night Out emails have AMA's new look." },
