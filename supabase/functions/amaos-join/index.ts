@@ -11,7 +11,7 @@ import { cors, sql } from "../_shared/amaos.ts";
 import { key as secretKey } from "../_shared/keys.ts";
 import { agreementPdf } from "../_shared/signpdf.ts";
 import { joiningTerms } from "../_shared/terms.ts";
-import { joinLink, payerNow, planFor, planSent } from "../_shared/efcjoin.ts";
+import { breakdownOf, joinLink, payerNow, planFor, planSent } from "../_shared/efcjoin.ts";
 import { photoOn, readPhotos, savePhotos } from "../_shared/joinphoto.ts";
 
 type Row = Record<string, unknown>;
@@ -91,9 +91,10 @@ async function load(cid: string) {
   // 29 Dec 2026 (Tate): a recommendation sent after their last form (changed or resent) opens the form fresh, so they can submit the new one
   const done = await sql`select j.at from ama_os.joins j where j.cid = ${cid} and j.result like 'ok%'
     and not exists (select 1 from ama_os.audit a where a.action = 'recsend' and a.detail->>'cid' = ${cid} and a.at > j.at) order by j.at desc limit 1`;
+  const members = await (await import("../_shared/recexist.ts")).sinceFor(cid, params, r.members) as { name: string; tier: string; now?: boolean }[]; // who already trains, and since when
   const payer = await payerNow(s(c.phone)).catch(() => null); // already pays by direct debit: that payment is changed, so no first payment or link
   return { ok: true, known, payer: payer ? { every: payer.every } : null, plan: payer ? null : await planFor(cid, cf, loc), firstPay: done.length ? await planSent(cid) : null, photos: await photoOn(/test/i.test(s(c.firstName) + " " + s(c.lastName))), draft: d.length ? d[0].data : null, draftAt: d.length ? d[0].at : null, submittedAt: done.length ? done[0].at : null, pay: done.length ? payOf(cf) : "",
-    rec: { location: r.loc, weekly: r.weekly, upfront: r.upfront, members: await (await import("../_shared/recexist.ts")).sinceFor(cid, params, r.members), // who already trains, and since when
+    rec: { location: r.loc, weekly: r.weekly, upfront: r.upfront, members, fees: breakdownOf(cf, members),
       memberships: s(cf[F.memberships]) },
     ...(await joiningTerms(TERMS, TERMS_VERSION).then((t) => ({ terms: t.lines, version: t.version }))), agree: AGREE, photoNo: PHOTO_NO, locations: LOCATIONS, programs: PROGRAMS };
 }

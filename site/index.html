@@ -4904,7 +4904,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       if (!MCV.st && !MCV.init) { MCV.init = 1; MCV.st = ''; }
       var list = lsFilter(MCV, all, 'stage');
       var h = '<h2 class="sec">Membership changes</h2><p class="note">Upgrades, downgrades and class changes. The family signs on their phone; once signed, set it up in EFC and tap Done in EFC.</p>' +
-        (MCV.flash ? '<p class="msg ok">' + esc(MCV.flash) + '</p>' : '') + '<button type="button" class="btn" id="mcOpen" style="width:auto;padding:9px 16px;margin:4px 0 6px">Log a membership change</button><div id="mcBox"></div>' + lsBar(MCV, all, G, 'stage');
+        (MCV.flash ? '<p class="msg ok">' + esc(MCV.flash) + '</p>' + mcDdr() : '') + '<button type="button" class="btn" id="mcOpen" style="width:auto;padding:9px 16px;margin:4px 0 6px">Log a membership change</button><div id="mcBox"></div>' + lsBar(MCV, all, G, 'stage');
       var open = MCV.st ? [G.filter(function (g) { return g[0] === MCV.st; })[0]] : G;
       open.forEach(function (g) { var it = list.filter(function (x) { return x.stage === g[0]; }); if (!it.length) return; var fold = !MCV.st && (g[0] === 'done' || g[0] === 'wd');
         h += fold ? '<details style="margin-top:12px"><summary class="tday" style="cursor:pointer">' + g[1] + ' (' + it.length + ')</summary>' : '<div class="tday" style="margin-top:12px">' + g[1] + ' (' + it.length + ')</div>';
@@ -4920,13 +4920,16 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         if (wd && !confirm('Withdraw this change? The family can no longer sign it.')) return; b.disabled = true; m.textContent = 'Saving…';
         hubAct({ kind: 'mcdone', id: c.dataset.id, withdraw: wd }).then(function (r) { if (!r || !r.ok) { b.disabled = false; m.textContent = (r && r.error) || 'Not saved.'; return; } m.textContent = 'Saved.'; setTimeout(function () { loadMc(true); }, 500); }); }; });
     }
+    /* 2 Jan 2027 (Tate): staff only, in the form and on its sent message, never in the family's text. Mark and Tate first; add '*' for everyone. */
+    var MC_DDR_FOR = ['mark', 'tate'];
+    function mcDdr() { return MC_DDR_FOR.indexOf(ME.first) >= 0 || MC_DDR_FOR.indexOf('*') >= 0 ? '<div class="exDdr" style="border-radius:10px;padding:12px 14px;margin:10px 0;background:#9b1c1c;color:#fff;font-weight:700;font-size:16px">MUST COMPLETE DDR IN PERSON!</div>' : ''; }
     function mcForm(pre) {
       pre = pre || {}; var box = $('mcBox'); if (!box) return;
       var pad = function (n) { return (n < 10 ? '0' : '') + n; }, ymd = function (d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }, today = ymd(new Date()), C = { fam: null, kids: [] };
       var lab = function (t, id) { return '<label class="hf-l"' + (id ? ' for="' + id + '"' : '') + '>' + t + '</label>'; };
       var F = function (id, label, type, extra) { return lab(label, id) + '<input id="' + id + '" type="' + (type || 'text') + '" value="' + esc(pre[id] || '') + '"' + (extra || '') + '>'; };
       var pick = function (id, opts) { return '<div class="hf-pick" data-for="' + id + '">' + opts.map(function (o) { return '<button type="button" data-v="' + esc(o[0]) + '" aria-pressed="false">' + o[1] + '</button>'; }).join('') + '</div><input type="hidden" id="' + id + '" value="">'; };
-      box.innerHTML = '<div class="box hf">' +
+      box.innerHTML = '<div class="box hf">' + mcDdr() +
         '<div class="hf-step"><h3><span>1</span>Find the family in EFC</h3><input id="mcFind" type="search" autocomplete="off" placeholder="Student or parent name, mobile, or paste the EFC profile link"><p class="tsum" id="mcFindMsg" style="margin:6px 0 0">Fills in the parent, students, school and their current class from EFC.</p><div id="mcRes"></div><div id="mcFam"></div>' +
         '<details id="mcMan"><summary>Family details (fill in by hand)</summary><div class="hf-2">' + F('mcFirst', 'Parent first name') + F('mcHolder', 'Account holder (full name)') + F('mcMobile', 'Mobile', 'tel') + F('mcEmail', 'Email', 'email') + '</div>' + F('mcKids', 'Students') + '</details></div>' +
         '<div class="hf-step"><h3><span>2</span>School</h3>' + pick('mcLoc', ['Marrickville', 'Sydenham', 'Concord', 'Auburn', 'Sylvania'].map(function (x) { return [x, x]; })) + '</div>' +

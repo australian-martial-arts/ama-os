@@ -1,7 +1,7 @@
 // A family that already trains: the rates they're on, and when a recommendation may be sent (_shared/recexist.ts). Invented families.
 import { assertEquals, assertMatch } from "jsr:@std/assert@1";
 import { existOn, type Look, paysOf, profileUrl, ratesNow, replacing, stopFor, tierOf, whoLine, withSince } from "../../functions/_shared/recexist.ts";
-import { JF, memberIds, noteOf, termsOf } from "../../functions/_shared/efcjoin.ts";
+import { breakdownOf, JF, memberIds, noteOf, termsOf } from "../../functions/_shared/efcjoin.ts";
 const T = "2027-01-02", sub = (x: Record<string, unknown>) => ({ description: "2x kickstarter + bbc", frequency: "twoWeeks", followingPaymentAmount: 187, nextInvoiceDate: "2027-01-14", ...x });
 const kids = [{ id: "a", name: "Sam Lee", dob: "2012-01-01" }, { id: "b", name: "Ava Lee", dob: "2014-01-01" }], sum = (k: { week: number }[]) => Math.round(k.reduce((a, x) => a + x.week, 0) * 100) / 100;
 Deno.test("EFC payments: on, cancelled, ended long ago, one-offs", () => {
@@ -37,5 +37,8 @@ Deno.test("the new link: only when the old payment was replaced (xr=1); members 
   const cf = { [JF.combo]: "K,K", [JF.weekly]: "110", [JF.dueToday]: "110", [JF.summary]: "Existing family member: Yes (Sam)", [JF.params]: "w=110&u=110&f=0&x=0", [JF.pkg[0]]: "Kickstarter Current Rate", [JF.pkg[1]]: "Kickstarter", [JF.rate[0]]: "51", [JF.rate[1]]: "59" }, go = (p: string) => termsOf({ ...cf, [JF.params]: cf[JF.params] + p }, { "K,K": "m" }, new Date("2027-01-02T02:00:00Z"), "Concord");
   assertEquals(go("").ok, false); const t = go("&xr=1&ls=2027-01-14"); assertEquals(t.ok && [t.body.signUpFee, t.body.firstPaymentAmount, t.body.firstPaymentDate], [0, 110, "2027-01-14"]);
   if (t.ok) assertMatch(noteOf(cf, t, ["Sam Lee", "Jo Lee"], "Concord", new Date("2027-01-02T02:00:00Z")), /Sam Lee: Kickstarter Current Rate, \$51.00\/week \(the rate they were on\)/);
+  const M = [{ name: "Sam Lee", tier: "Kickstarter", now: true }, { name: "Jo Lee", tier: "Kickstarter", now: false }], x = { ...cf, [JF.params]: "w=110&xr=1" };
+  assertEquals(breakdownOf(x, M), { rows: [{ name: "Sam Lee", tier: "Kickstarter", week: 51, kept: true, now: true }, { name: "Jo Lee", tier: "Kickstarter", week: 59, kept: false, now: false }], total: 110 });
+  assertEquals([breakdownOf(cf, M), breakdownOf({ ...x, [JF.weekly]: "128" }, M), breakdownOf({ ...x, [JF.rate[1]]: "" }, M)], [null, null, null], "only an existing family, and only when it adds up"); assertEquals(breakdownOf({ ...x, [JF.pkg[0]]: "Gold" }, M)?.rows[0].kept, false, "a changed membership isn't the old rate");
   assertEquals(memberIds([{ name: "sam lee" }, { name: "Jo Lee" }], [{ id: "a", name: "Sam Lee" }]), [{ name: "sam lee", member: "a" }, { name: "Jo Lee" }]);
 });

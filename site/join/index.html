@@ -166,6 +166,12 @@ pre{white-space:pre-wrap;font-size:12.5px;background:#f2f5f3;border-radius:10px;
   const plCard = (ms) => '<div class="card" style="padding:8px 18px">' + ms.map(plRow).join('') + '</div>', plHead = (t) => '<h2 style="font-size:16px;margin:4px 2px 8px">' + t + '</h2>';
   const plan$ = (ms) => { if (!mix(ms)) return plCard(ms); const now = ms.filter((m) => m.now), fresh = ms.filter((m) => !m.now); return plHead('Current members') + plCard(now) + (fresh.length ? plHead(fresh.length > 1 ? 'New members joining' : 'New member joining') + plCard(fresh) : ''); };
 
+  // what each person pays, closed until they press it, so a family adding someone can see current members stay on their rate
+  const feeBox = () => { const f = (D.rec || {}).fees; if (!f || !f.rows) return ''; const two = (D.plan || {}).per === 2;
+    return '<details class="card fees" style="padding:0 18px"><summary style="cursor:pointer;padding:16px 0;font-weight:600;color:var(--g);text-decoration:underline">Click here to see your fee breakdown</summary>' +
+      f.rows.map((x) => '<div class="pl"><div><b>' + esc(x.name) + '</b><small>' + esc(x.tier) + '</small><small>' + (x.kept ? 'Staying on your current rate' : x.now ? 'New membership' : 'New member') + '</small></div><b style="white-space:nowrap">' + money(x.week) + ' a week</b></div>').join('') +
+      '<div class="pl"><b>Family total</b><b style="white-space:nowrap">' + money(f.total) + ' a week</b></div>' + (two ? '<p class="muted" style="margin:0 0 14px">Taken as ' + money(f.total * 2) + ' each fortnight.</p>' : '') + '</details>'; };
+
   function recCard() {
     const r = D.rec || {}; if (!r.members || !r.members.length) return '';
     return '<div class="rec"><b>Your membership</b><br>' + r.members.map((m) => esc(m.name) + (m.tier ? ' - ' + esc(m.tier) : '') + (tagOf(m) ? ' (' + esc(tagOf(m).replace(/^[MAN]/, (c) => c.toLowerCase())) + ')' : '')).join('<br>') +
@@ -222,7 +228,7 @@ pre{white-space:pre-wrap;font-size:12.5px;background:#f2f5f3;border-radius:10px;
     app.innerHTML = (PREVIEW ? '<div class="pv">Preview: nothing you enter here is saved or sent.</div>' : '') +
       '<div class="hero"><h1>Welcome' + (first ? ', ' + esc(first) : '') + '</h1><p>' + (ms.length ? 'Here\u2019s the plan we talked about' + (r.location ? ' at ' + esc(r.location) : '') + '.' : 'Your joining form takes about 2 minutes.') + '</p></div>' +
       (ms.length ? plan$(ms) : '') +
-      payBoxes() +
+      payBoxes() + feeBox() +
       (r.weekly ? '<p class="muted" style="margin:-4px 0 14px">Your weekly rate increases by 3% every 52 weeks from the start of your membership.</p>' : '') +
       '<div class="card"><b>Three quick steps</b><div class="stp"><i class="y">1</i><span><b>Joining form</b> \u00b7 about 2 minutes, saves as you go</span></div><div class="stp"><i>2</i><span>' + (D.payer ? '<b>Payments</b> \u00b7 nothing to set up, we\u2019ll update the direct debit you already have' : '<b>Payment setup</b> \u00b7 a secure link from our billing partner') + '</span></div><div class="stp"><i>3</i><span><b>First class</b> \u00b7 see you on the mats</span></div>' +
       '<button class="btn" id="startF" type="button">Start the joining form</button></div>' +

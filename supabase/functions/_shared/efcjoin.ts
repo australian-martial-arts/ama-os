@@ -161,6 +161,13 @@ export function noteOf(cf: Row, t: { promo: string; weekToday: boolean; later?: 
   out.push("", "Payment link terms (made by AMA OS): sign-up " + $(Number(b.signUpFee || 0)) + ", first debit " + $(Number(b.firstPaymentAmount)) + " on " + s(b.firstPaymentDate) + ", then " + $(each) + (two ? " a fortnight." : " a week."));
   return out.join("\n");
 }
+/** 2 Jan 2027 (Tate): "click here to see your fee breakdown", for a family that already trains: what each person pays a week, and who stays on the
+ *  rate they have now. null unless every rate is known and they add up to the family's weekly price exactly. Pure. */
+export function breakdownOf(cf: Row, members: { name: string; tier: string; now?: boolean }[]) {
+  if (new URLSearchParams(s(cf[JF.params])).get("xr") !== "1" || !members.some((m) => m.now)) return null;
+  const rows = members.map((m, i) => ({ name: m.name, tier: m.tier, week: money(cf[JF.rate[i]]), kept: !!m.now && /current rate/i.test(s(cf[JF.pkg[i]])), now: !!m.now })), total = money(cf[JF.weekly]);
+  return rows.every((r) => Number.isFinite(r.week) && r.week >= 0) && Math.abs(rows.reduce((a, r) => a + r.week, 0) - total) < 0.03 ? { rows, total } : null;
+}
 async function addNote(school: string, loc: string, memberId: string, text: string) {
   const path = "/version/1/locations/" + loc + "/members/" + memberId + "/notes";
   let r = await efcWrite(school, "POST", path, { content: text }, { "Idempotency-Key": crypto.randomUUID() });
