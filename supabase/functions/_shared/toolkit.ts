@@ -51,7 +51,7 @@ export type Skip = { efc_id: string; name: string; reason: string };
 export function skipList(students: Row[], enrolled: Map<string, { name: string; mobile: string }>, P: ReturnType<typeof pauses>): Skip[] {
   const out = new Map<string, Skip>();
   for (const x of students) {
-    const id = s(x.efc_id); if (!id || out.has(id) || KEEP.has(id)) continue;
+    const id = s(x.efc_id); if (!id || out.has(id) || KEEP.has(id) || /^test:/i.test(id)) continue; // test: the Toolkit's own test students aren't in EFC
     const e = enrolled.get(id); let why = "";
     for (const m of [last9(e?.mobile), last9(x.phone)]) {
       if (why || m.length !== 9) continue;
