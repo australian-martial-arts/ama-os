@@ -27,7 +27,7 @@ Deno.test({ name: "Toolkit sign-in link: signed, 2 minutes, only the Toolkit's o
 Deno.test("skip list: cancelling, on hold, not enrolled, and the ones never skipped", () => {
   const P = pauses([], [], "2027-02-03"); P.can["400000001"] = { gone: false, text: "x" }; P.hold["400000002"] = { active: true, end: "", text: "On hold to 5 Mar" }; P.hold["400000003"] = { active: false, end: "", text: "Hold from May" };
   const st = (id: string, phone = "") => ({ efc_id: id, full_name: id.toUpperCase(), phone }), en = new Map(["a", "b", "c", "d"].map((x, i) => [x, { name: x, mobile: "040000000" + (i + 1) }]));
-  assertEquals(skipList([st("a"), st("b"), st("c"), st("d"), st("e"), st("e"), st("077ddba7-06ce-4a1f-9bb1-d8381ceacb5b")], en, P).map((x) => x.efc_id + ":" + x.reason), ["a:Cancelled", "b:On hold to 5 Mar", "e:Not enrolled in EFC"]);
+  assertEquals(skipList([st("a"), st("b"), st("c"), st("d"), st("e"), st("e"), st("test:tate2"), st("077ddba7-06ce-4a1f-9bb1-d8381ceacb5b")], en, P).map((x) => x.efc_id + ":" + x.reason), ["a:Cancelled", "b:On hold to 5 Mar", "e:Not enrolled in EFC"]);
   // someone skipped has gone from the Toolkit's own list: still skipped while the reason holds, back once it doesn't
   const who = skipWho([st("d")], [{ "Member ID": "a", "First name": "A", "Last name": "B", Mobile: "" }], [{ efc_id: "b", full_name: "B" }, { efc_id: "c", full_name: "C" }]);
   assertEquals(skipList(who, en, P).map((x) => x.efc_id + ":" + x.reason), ["a:Cancelled", "b:On hold to 5 Mar"]);
