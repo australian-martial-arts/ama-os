@@ -169,6 +169,29 @@ export function breakdownOf(cf: Row, members: { name: string; tier: string; now?
   const rows = members.map((m, i) => ({ name: m.name, tier: m.tier, week: money(cf[JF.rate[i]]), kept: !!m.now && /current rate/i.test(s(cf[JF.pkg[i]])), now: !!m.now })), total = money(cf[JF.weekly]);
   return rows.every((r) => Number.isFinite(r.week) && r.week >= 0) && Math.abs(rows.reduce((a, r) => a + r.week, 0) - total) < 0.03 ? { rows, total } : null;
 }
+/** 3 Jan 2027 (Tate: "the joining form should also have attached a pdf of what they agreed to"): the memberships and amounts for the signed PDF, in
+ *  the same words and sums as the form's own screen (site/join payRows; tabjoinflow.test.ts holds the two together). Pure. */
+export function agreedRows(cf: Row, members: { name: string; tier: string; now?: boolean }[], plan: Plan | null, payer: { every: string } | null, today: string): [string, string][] {
+  const q = new URLSearchParams(s(cf[JF.params])), W = money(q.get("w")), up = money(q.get("u")), out: [string, string][] = [], m = (n: number) => "$" + n.toFixed(2);
+  const rates = members.map((_, i) => money(cf[JF.rate[i]])), total = money(cf[JF.weekly]), known = members.length > 0 && rates.every((r) => Number.isFinite(r) && r >= 0) && Math.abs(rates.reduce((a, r) => a + r, 0) - total) < 0.03;
+  members.forEach((x, i) => out.push([i ? "" : members.length > 1 ? "Memberships" : "Membership", (x.name || "Member") + ": " + x.tier + (known ? ", " + m(rates[i]) + " a week" : "") + (x.now ? " (current member)" : "")]));
+  if (known && members.length > 1) out.push(["Family total", m(total) + " a week"]);
+  for (const [k, n, what] of payLines(plan, payer, W, up, today)) out.push([k, m(n) + (what ? " (" + what + ")" : "")]);
+  if (plan?.freeWeek && !payer) out.push(["Included", "Your first week is free"]);
+  return out;
+}
+export function payLines(p: Plan | null, payer: { every: string } | null, W: number, up: number, today: string): [string, number, string][] {
+  const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1), m = (n: number) => "$" + n.toFixed(2);
+  const nice = (d: string) => new Intl.DateTimeFormat("en-AU", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short", year: "numeric" }).format(new Date(d + "T12:00:00Z")).replace(/,/g, ""), plus = (d: string, n: number) => new Date(Date.parse(d + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+  if (payer && W) { const u = up - W, two = payer.every === "twoWeeks", on = "on the direct debit you already have";
+    return [...(u > 0.005 ? [["To get started", u, "Joining costs"] as [string, number, string]] : []), two ? ["Each fortnight", W * 2, m(W) + " a week, " + on] : ["Each week", W, cap(on)]]; }
+  const w = p ? p.weekly || W : W; if (!p || !p.date || !w) return Number.isFinite(W) && W ? [...(Number.isFinite(up) && up ? [["To get started", up, ""] as [string, number, string]] : []), ["Each week", W, ""]] : [];
+  const two = p.per === 2, each = two ? w * 2 : w, wks = two ? "fortnight" : "week", now = p.date <= today, same = Math.abs(p.first - each) < 0.005, out: [string, number, string][] = [];
+  if (p.today) out.push(["When you set up your payment", p.today, cap(p.fees)]);
+  if (!same) out.push([now ? "First payment, when you set it up" : "First payment, " + nice(p.date), p.first, p.first > each ? cap(p.fees) + (p.freeWeek ? " and a " + wks + " of classes" : " and first " + wks) : "Your first " + wks + ", less your discount"]);
+  out.push([same ? (now ? "Each " + wks + ", from when you set it up" : "Each " + wks + " from " + nice(p.date)) : "Then each " + wks + " from " + nice(plus(p.date, two ? 14 : 7)), each, two ? m(w) + " a week, paid in advance" : "Direct debit, paid in advance"]);
+  return out;
+}
 async function addNote(school: string, loc: string, memberId: string, text: string) {
   const path = "/version/1/locations/" + loc + "/members/" + memberId + "/notes";
   let r = await efcWrite(school, "POST", path, { content: text }, { "Idempotency-Key": crypto.randomUUID() });

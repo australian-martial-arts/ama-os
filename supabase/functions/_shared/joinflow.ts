@@ -28,7 +28,7 @@ export function joinText(kind: Kind, first: string, link: string): string {
 }
 /** The signed copy. link "" when the office sets the payment up by hand. */
 export function signedCopy(o: { first: string; school: string; students: string[]; link: string; attached: boolean }): FamMail & { text: string } {
-  const copy = o.attached ? "Your signed joining form is attached for your records." : "We have saved your signed joining form. Just reply if you would like a copy sent through.";
+  const copy = o.attached ? "Your signed joining form is attached. It has the memberships, prices and terms you agreed to." : "We have saved your signed joining form. Just reply if you would like a copy sent through.";
   const names = o.students.map(s).filter(Boolean), who = names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names[names.length - 1] : names[0] ?? "";
   const thanks = "Thanks for signing your joining form" + (who ? " for " + who : "") + ".";
   const next = o.link ? "The last step is setting up your direct debit with our billing provider, Educational Funding Company. It takes about 2 minutes, and your enrolment is confirmed once it is done." : "Our office will set up your payment with you and will be in touch.";

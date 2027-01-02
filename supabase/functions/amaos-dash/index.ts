@@ -1432,6 +1432,9 @@ Deno.serve(async (req) => {
       return json({ ok: true, name: ct.firstName + " " + ct.lastName, tags: ct.tags, fields: cfs });
     }
     if (b.act === "agreement") { // 11 Dec 2026: a signed agreement made by AMA OS's signing page (10-minute link)
+      const jn = /^join:(\d{1,12})$/.exec(String((b as { path?: string }).path ?? "")); // 3 Jan 2027 (Tate): a signed joining form, for whoever may see family details
+      if (jn) { if (!familyOk(me) || hubRole === "instructor") return json({ ok: false, error: "You can't open family documents." }, 403);
+        const r = (await sql`select pdf_path from ama_os.joins where id = ${jn[1]} and coalesce(pdf_path, '') <> ''`)[0]; const url = r ? await (await import("../_shared/holdflow.ts")).pdfLink(String(r.pdf_path), "amaos-joins") : ""; return json(url ? { ok: true, url } : { ok: false, error: "Not found" }); }
       const p = String((b as { path?: string }).path ?? "").replace(/^amaos:/, ""); if (!/^[a-z]+\/[A-Za-z0-9-]+\.pdf$/.test(p)) return json({ ok: false, error: "Not found" });
       const HF = await import("../_shared/holdflow.ts"); const url = await HF.pdfLink(p); return json(url ? { ok: true, url } : { ok: false, error: "Not found" });
     }

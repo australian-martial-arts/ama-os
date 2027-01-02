@@ -212,9 +212,12 @@ async function docs(m9: string, tab: Tab) { // hub docsFor_: signed hold, cancel
   for (const [kind, source] of [["cancel", "Cancellations"], ["hold", "Holds"], ["change", "Membership changes"]]) for (const r of await tab(source, "_none")) {
     const signed = r["Signed at"]; if (!signed || m9Of(r["Mobile"]) !== m9) continue;
     const url = s(r["Agreement PDF"]), f = /\/d\/([\w-]{20,})/.exec(url) || /[?&]id=([\w-]{20,})/.exec(url), d = (v: unknown, y: boolean) => AU({ timeZone: TZ, day: "numeric", month: "short", ...(y ? { year: "numeric" } : {}) }).format(new Date(s(v)));
-    out.push({ kind, id: s(r["Request ID"]), signedAt: ms(signed), when: fmt(signed), signedBy: s(r["Signed name"]), fileId: f ? f[1] : "",
+    out.push({ kind, id: s(r["Request ID"]), signedAt: ms(signed), when: fmt(signed), signedBy: s(r["Signed name"]), fileId: f ? f[1] : "", os: /^amaos:/.test(url) ? url : "",
       detail: kind === "hold" && r["Freeze starts"] ? d(r["Freeze starts"], false) + " to " + d(r["Freeze ends"], true) : kind === "change" ? s(r["Current membership"]) + " to " + s(r["New membership"]) + (r["Starts"] ? " from " + d(r["Starts"], true) : "") : kind === "cancel" && r["Last class"] ? "last class " + d(r["Last class"], true) : "" });
   }
+  // 3 Jan 2027 (Tate): the signed joining forms too, kept by AMA OS
+  for (const r of await sql`select id, at, data, coalesce(pdf_path, '') <> '' as pdf from ama_os.joins where result like 'ok%' and right(regexp_replace(coalesce(data->>'phone', ''), '\\D', '', 'g'), 9) = ${m9} order by at desc limit 20`.catch(() => [] as Row[])) { const d = (r.data ?? {}) as Row, at = new Date(r.at as string).toISOString();
+    out.push({ kind: "join", id: "", signedAt: ms(at), when: fmt(at), signedBy: s(d.sig_name) || (s(d.first_name) + " " + s(d.last_name)).trim(), fileId: "", os: r.pdf ? "join:" + r.id : "", detail: ((d.names ?? []) as unknown[]).slice(0, Math.max(1, Number(d.count) || 1)).map(s).filter(Boolean).join(", ") }); }
   return out.sort((a, c) => Number(c.signedAt) - Number(a.signedAt));
 }
 async function shopEvents(r: Row, tab: Tab) { // hub shopFamEvents_: paid shop sales

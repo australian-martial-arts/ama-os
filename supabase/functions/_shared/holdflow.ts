@@ -302,9 +302,9 @@ export async function pdfBytes(path: string): Promise<Uint8Array | null> {
   const r = await store("/object/" + BUCKET + "/" + path, { method: "GET" }).catch(() => null);
   return r && r.ok ? new Uint8Array(await r.arrayBuffer()) : null;
 }
-export async function pdfLink(path: string) { // a 10-minute link for staff
+export async function pdfLink(path: string, bucket = BUCKET) { // a 10-minute link for staff
   const url = Deno.env.get("SUPABASE_URL") ?? "";
-  const r = await store("/object/sign/" + BUCKET + "/" + path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ expiresIn: 600 }) });
+  const r = await store("/object/sign/" + bucket + "/" + path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ expiresIn: 600 }) });
   const j = await r.json().catch(() => ({})) as Row; return j.signedURL ? url + "/storage/v1" + s(j.signedURL) : "";
 }
 

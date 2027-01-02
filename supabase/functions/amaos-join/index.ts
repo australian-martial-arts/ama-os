@@ -13,7 +13,7 @@ import { key as secretKey } from "../_shared/keys.ts";
 import { agreementPdf } from "../_shared/signpdf.ts";
 import { joiningTerms } from "../_shared/terms.ts";
 import { fillStudents, namesWrong } from "../_shared/joinnames.ts";
-import { breakdownOf, joinLink, payerNow, planFor, planSent } from "../_shared/efcjoin.ts";
+import { agreedRows, breakdownOf, joinLink, payerNow, planFor, planSent } from "../_shared/efcjoin.ts";
 import { flowOurs, joinFlowRun } from "../_shared/joinflow.ts";
 import { photoOn, readPhotos, savePhotos } from "../_shared/joinphoto.ts";
 
@@ -198,16 +198,19 @@ Deno.serve(async (req) => {
     const sigPath = cid + "/" + now.getTime() + "-signature.png"; const sigOk = await save(sigPath, b64(sig), "image/png");
     const sigUrl = sigOk ? await longLink(sigPath) : "";
     if (sigUrl) customFields.push({ id: F.signature, field_value: sigUrl });
+    // 3 Jan 2027 (Tate): what they agreed to pay goes in the signed PDF, worked out as the form showed it. Never stops the form.
+    const agreed = await (async () => { const { c: cc, cf } = await contact(cid), payer = await payerNow(s(cc.phone)).catch(() => null), ms = await (await import("../_shared/recexist.ts")).sinceFor(cid, s(cf[F.params]), rec(s(cf[F.params])).members) as { name: string; tier: string; now?: boolean }[];
+      return agreedRows(cf, ms.map((m, i) => ({ ...m, name: v.names[i] || m.name })), payer ? null : await planFor(cid, cf, v.location), payer, new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(now)); })().catch((e) => { console.log("join agreed " + cid + " " + e); return [] as [string, string][]; });
     let pdfPath = "";
     try {
       const bytes = await agreementPdf({ title: "Membership joining form", sub: "Australian Martial Arts Academy - Signed joining form - Terms version " + T.version,
         rows: [["Name", v.first_name + " " + v.last_name], ["Mobile", v.phone], ["Email", v.email], ["Address", [v.address, v.city, v.state, v.postal_code].filter(Boolean).join(", ")],
-          ["Students", summary], ["School", v.location], ["Programs", v.programs.join(", ")], ["Intended training times", v.days], ["Medical / injuries / allergies", v.medical || "None"],
+          ["Students", summary], ["School", v.location], ...agreed, ["Programs", v.programs.join(", ")], ["Intended training times", v.days], ["Medical / injuries / allergies", v.medical || "None"],
           ["Emergency contact", v.emergency], ["How you heard about AMA", v.heard + (v.heard_who ? " (" + v.heard_who + ")" : "")], ["Photos and video", v.photo_no ? "Do NOT use photos or video" : "OK to use"]],
         terms: T.lines.join("\n\n"), agree: AGREE, sig, name: v.sig_name || (v.first_name + " " + v.last_name), signed: stampTxt });
       const p = cid + "/" + now.getTime() + "-joining-form.pdf"; if (await save(p, bytes, "application/pdf")) pdfPath = p;
     } catch (e) { console.log("join pdf " + e); }
-    const ins = await sql`insert into ama_os.joins (cid, data, sig_path, pdf_path, result, ip, ua) values (${cid}, ${sql.json({ ...v, summary, terms_version: T.version } as never)}, ${sigOk ? sigPath : ""}, ${pdfPath}, 'saving', ${ip}, ${ua}) returning id`;
+    const ins = await sql`insert into ama_os.joins (cid, data, sig_path, pdf_path, result, ip, ua) values (${cid}, ${sql.json({ ...v, summary, agreed, terms_version: T.version } as never)}, ${sigOk ? sigPath : ""}, ${pdfPath}, 'saving', ${ip}, ${ua}) returning id`;
     const id = ins[0].id as number;
     let ours = false, result = "ok", warn = "", firstPay: { amount: number; date: string; today: number } | null = null;
     try {

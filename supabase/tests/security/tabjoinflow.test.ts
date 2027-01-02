@@ -61,3 +61,15 @@ Deno.test({ name: "after the joining form: off unless switched on, test only tak
     await db`update ama_os.settings set value = 'off' where key = 'sending'`; assertEquals(await J.flowOurs(true), false);
   } finally { await db.end(); }
 } });
+Deno.test("signed PDF: the amounts are the ones the form showed, for every kind of start", async () => {
+  const { agreedRows, JF, payLines } = await import("../../functions/_shared/efcjoin.ts"), page = Deno.readTextFileSync(new URL("../../../site/join/index.html", import.meta.url));
+  const src = page.slice(page.indexOf("  const dOf = (d) =>"), page.indexOf("  const payBoxes = (fp)")), on = (D: unknown, today: string) => new Function("D", "money", src.replace(/const sydToday = .*;/, "const sydToday = () => '" + today + "';") + "return payRows();")(D, (n: number) => "$" + Number(n).toFixed(2)) as [string, number, string][];
+  const P = { today: 0, first: 264, date: "2027-01-12", weekly: 59, fees: "uniform and joining fees", freeWeek: false }, T = "2027-01-12"; let n = 0;
+  for (const plan of [P, { ...P, first: 59 }, { ...P, date: "2027-01-20" }, { ...P, today: 205, first: 59, date: "2027-02-10" }, { ...P, freeWeek: true, date: "2027-01-19", fees: "joining costs" }, { ...P, per: 2, first: 323 }, { ...P, per: 2, first: 118, date: "2027-01-30" }, { ...P, first: 40 }, null])
+    for (const payer of [null, { every: "week" }, { every: "twoWeeks" }]) for (const [w, u] of [["59", "264"], ["59", ""], ["59", "59"]]) {
+      const a = on({ rec: { weekly: w, upfront: u }, plan, payer }, T), b = payLines(plan, payer, Number(w), u ? Number(u) : NaN, T); assertEquals(b.map((x) => [x[1], x[2]]), a.map((x) => [x[1], x[2]])); n++; }
+  assertEquals(n, 81);
+  const cf = (x: Record<string, string>) => ({ [JF.params]: "w=94.00&u=504.00", [JF.weekly]: "94.00", [JF.rate[0]]: "59", [JF.rate[1]]: "35", ...x }), K = [{ name: "Ruby", tier: "Kickstarter", now: true }, { name: "Theo", tier: "1 Per Week" }];
+  assertEquals(agreedRows(cf({}), K, { ...P, weekly: 94, first: 504 }, null, T), [["Memberships", "Ruby: Kickstarter, $59.00 a week (current member)"], ["", "Theo: 1 Per Week, $35.00 a week"], ["Family total", "$94.00 a week"], ["First payment, when you set it up", "$504.00 (Uniform and joining fees and first week)"], ["Then each week from Tue 19 Jan 2027", "$94.00 (Direct debit, paid in advance)"]]);
+  assertEquals(agreedRows(cf({ [JF.rate[1]]: "40" }), K, null, null, T), [["Memberships", "Ruby: Kickstarter (current member)"], ["", "Theo: 1 Per Week"], ["To get started", "$504.00"], ["Each week", "$94.00"]]); // rates that don't add up are never shown
+});
