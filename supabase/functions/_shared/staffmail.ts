@@ -6,8 +6,8 @@ const s = (v: V) => String(v ?? "").trim();
 const esc = (v: V) => s(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const G = "#1B7A3D", INK = "#1c2420", MUTE = "#5d6963", LINE = "#e3e8e5", F = "font-family:Arial,Helvetica,sans-serif;";
 const TONE = { good: ["#e9f5ed", G], act: ["#fff4dc", "#8a5600"], info: ["#eaf1fa", "#235a97"] } as const;
-export type Student = { name: string; info?: string; plan?: string; price?: string };
-export type StaffMail = { subject: string; label: string; tone: keyof typeof TONE; who: string; line?: string; note?: string; todo?: string[]; facts?: [string, V][]; students?: Student[];
+export type Student = { name: string; info?: string; plan?: string; price?: string; parts?: [string, string][] }; // parts: each class and its price, when it's known
+export type StaffMail = { subject: string; label: string; tone: keyof typeof TONE; who: string; line?: string; note?: string; todo?: string[]; facts?: [string, V][]; students?: Student[]; total?: string;
   more?: [string, [string, V][]][]; phone?: string; email?: string; link?: { text: string; url: string } };
 
 const tel = (p: V) => { const d = s(p).replace(/[^\d+]/g, ""); return /^\+?\d{8,15}$/.test(d) ? d : ""; };
@@ -33,7 +33,7 @@ export function staffHtml(m: StaffMail): string {
     (m.note ? `<tr><td style="${F}padding:10px 24px 0;font-size:16px;line-height:23px;color:${INK}">${esc(m.note)}</td></tr>` : "") +
     (m.todo?.length ? `<tr><td style="padding:10px 24px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${bg};border-radius:6px"><tr><td style="${F}padding:14px 16px;font-size:16px;line-height:23px;color:${INK}"><strong>To do</strong>${m.todo.map((x, i) => `<br>${m.todo!.length > 1 ? i + 1 + ". " : ""}${esc(x)}`).join("")}</td></tr></table></td></tr>` : "") +
     (kids.length ? head(kids.length === 1 ? "Student" : kids.length + " students") + `<tr><td style="padding:0 24px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${kids.map((k) =>
-      `<tr><td valign="top" style="${F}padding:10px 12px 10px 0;border-top:1px solid ${LINE};font-size:16px;line-height:22px;color:${INK}"><strong>${esc(k.name || "Name not given yet")}</strong>${k.info ? `<br><span style="font-size:14px;color:${MUTE}">${esc(k.info)}</span>` : ""}</td><td valign="top" align="right" style="${F}padding:10px 0;border-top:1px solid ${LINE};font-size:15px;line-height:22px;color:${INK}">${esc(k.plan)}${k.price ? `<br><strong>${esc(k.price)}</strong>` : ""}</td></tr>`).join("")}</table></td></tr>` : "") +
+      `<tr><td valign="top" style="${F}padding:10px 12px 10px 0;border-top:1px solid ${LINE};font-size:16px;line-height:22px;color:${INK}"><strong>${esc(k.name || "Name not given yet")}</strong>${k.info ? `<br><span style="font-size:14px;color:${MUTE}">${esc(k.info)}</span>` : ""}</td><td valign="top" align="right" style="${F}padding:10px 0;border-top:1px solid ${LINE};font-size:15px;line-height:22px;color:${INK}">${k.parts?.length ? k.parts.map(([a, b]) => esc(a) + " " + esc(b)).join("<br>") : esc(k.plan)}${k.price ? `<br><strong>${esc(k.price)}</strong>` : ""}</td></tr>`).join("")}${m.total ? `<tr><td style="${F}padding:10px 12px 10px 0;border-top:2px solid ${INK};font-size:16px;line-height:22px;color:${INK}"><strong>Family total</strong></td><td align="right" style="${F}padding:10px 0;border-top:2px solid ${INK};font-size:16px;line-height:22px;color:${INK}"><strong>${esc(m.total)}</strong></td></tr>` : ""}</table></td></tr>` : "") +
     (facts.length ? head("Details") + rows(facts) : "") + more.map(([h, L]) => head(h) + rows(L)).join("") +
     `<tr><td style="${F}padding:20px 24px 22px;font-size:13px;line-height:19px;color:${MUTE}">Automatic staff email from AMA. For staff only, please don't forward it to families.</td></tr></table></td></tr></table></body></html>`;
 }
@@ -41,11 +41,11 @@ export function staffHtml(m: StaffMail): string {
 export function staffText(m: StaffMail): string {
   const L = (x: [string, V][] = []) => kept(x).map(([k, v]) => k + ": " + s(v)).join("\n");
   return [m.label + ": " + m.who, m.line, m.note, m.todo?.length ? "To do:\n" + m.todo.map((x) => "- " + x).join("\n") : "", [m.phone && "Phone: " + m.phone, m.email && "Email: " + m.email].filter(Boolean).join("\n"),
-    (m.students ?? []).filter((k) => s(k.name) || s(k.plan)).map((k) => "- " + [k.name || "Name not given yet", k.info, k.plan, k.price].filter(Boolean).join(", ")).join("\n"), L(m.facts), ...(m.more ?? []).map(([h, x]) => kept(x).length ? h + "\n" + L(x) : "")].filter(Boolean).join("\n\n");
+    (m.students ?? []).filter((k) => s(k.name) || s(k.plan)).map((k) => "- " + [k.name || "Name not given yet", k.info, k.parts?.length ? k.parts.map((x) => x.join(" ")).join(" + ") : k.plan, k.price].filter(Boolean).join(", ")).concat(m.total ? ["Family total: " + m.total] : []).join("\n"), L(m.facts), ...(m.more ?? []).map(([h, x]) => kept(x).length ? h + "\n" + L(x) : "")].filter(Boolean).join("\n\n");
 }
 
-type Fam = { name: string; phone?: string; email?: string; school?: string; students?: Student[]; link?: StaffMail["link"] };
-const base = (f: Fam) => ({ who: f.name, phone: f.phone, email: f.email, link: f.link, students: f.students });
+type Fam = { name: string; phone?: string; email?: string; school?: string; students?: Student[]; total?: string; link?: StaffMail["link"] };
+const base = (f: Fam) => ({ who: f.name, phone: f.phone, email: f.email, link: f.link, students: f.students, total: f.total });
 const nk = (f: Fam) => { const n = f.students?.length ?? 0; return n ? n + (n === 1 ? " student" : " students") : ""; };
 const at = (f: Fam, ...x: V[]) => [nk(f), f.school, ...x].map(s).filter(Boolean).join(", ");
 

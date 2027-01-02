@@ -17,12 +17,17 @@
   function sum() { return L ? L.kids.reduce(function (a, k) { return a + (Number(k.week) || 0); }, 0) : 0; }
   function adds() { return !!L && L.kids.every(function (k) { return Number(k.week) >= 0 && k.week !== ''; }) && Math.abs(sum() - L.week) < 0.05; }
   // the page's pricing (rec-blocks-36) asks this for each member: no joining or uniform again, and the rate they're on while their membership stays the same
-  window.amaNow = function (i, code) { var k = kidAt(i); return k ? { rate: k.tier && k.tier === code && Number(k.week) > 0 ? Number(k.week) : null } : null; };
+  window.amaNow = function (i, code) { var k = kidAt(i); if (!k) return null; if (k.tier && k.tier === code) return { rate: Number(k.week) > 0 ? Number(k.week) : null }; return { rate: Number(toOf(k, code)) > 0 ? Number(toOf(k, code)) : null, moved: true }; };
+  // 2 Jan 2027 (Tate): someone changing membership keeps the prices from when they joined, never today's. What staff type wins
+  function then(k, code) { return window.AMA_THEN ? window.AMA_THEN(k, code, L && L.rungs) : null; }
+  function toOf(k, code) { if (k.to && k.to[code] !== undefined) return k.to[code]; var t = then(k, code); return t ? t.week : ''; }
   function why() {
     if (!on()) return ''; if (!L || key !== now()) return 'Find this family in EFC first (under Existing family).';
     if (!adds()) return 'What each member pays now must add up to ' + usd(L.week) + ' a week (under Existing family).';
     var out = L.kids.filter(function (k) { return !rows().some(function (r) { return same(r.querySelector('.snm').value, k.name); }); });
     if (out.length) return out.map(function (k) { return k.name; }).join(' and ') + ' trains now, so they need to be on this recommendation too.';
+    var np = rows().filter(function (r, i) { var k = kidAt(i), m = r.querySelector('.mem').value; return k && m && m !== k.tier && !(Number(toOf(k, m)) > 0); });
+    if (np.length) return 'Put in the new weekly price for ' + np.map(function (r) { return r.querySelector('.snm').value.trim(); }).join(' and ') + '. They keep the prices from when they joined, not today\u2019s.';
     if (!L.pays.length) return 'EFC shows no payment for this family, on or just cancelled. Find who pays first (under Existing family).';
     return L.clear ? '' : 'Cancel the old payment in EFC, then press "I\u2019ve cancelled it, check".'; }
   window.amaExistWhy = why;
@@ -70,11 +75,21 @@
   // who is new, kept in step with the names typed, and the same label on each person's box
   function tags() {
     var ok = on() && L && key === now(), fresh = [];
-    rows().forEach(function (r, i) { var n = r.querySelector('.snm'), m = r.querySelector('.mem'), t = r.querySelector('.exTag'); if (!ok) { if (t) t.remove(); return; }
+    rows().forEach(function (r, i) { var n = r.querySelector('.snm'), m = r.querySelector('.mem'), t = r.querySelector('.exTag'); if (!ok) { if (t) t.remove(); moveBox(r, null, m); return; }
       var k = kidAt(i), nm = n ? n.value.trim() : ''; if (!t) { t = document.createElement('div'); t.className = 'exTag'; t.style.cssText = 'display:inline-block;border-radius:8px;padding:3px 10px;margin:0 0 8px;font-size:13px;font-weight:600'; r.insertBefore(t, r.firstChild); }
-      var tx = k ? 'Current member' + (k.since ? ', since ' + day(k.since).replace(/^\w+,? /, '') : '') + (Number(k.week) > 0 && m && m.value ? (m.value === k.tier ? ' \u00b7 stays on ' + usd(k.week) + ' a week' : ' \u00b7 pays ' + usd(k.week) + ' a week now, changing to the normal price') + ', no uniform or joining fee' : '') : 'New member'; if (t.textContent !== tx) t.textContent = tx; t.style.background = k ? '#e6ebe8' : '#ffd200'; t.style.color = '#16261b';
+      var tx = k ? 'Current member' + (k.since ? ', since ' + day(k.since).replace(/^\w+,? /, '') : '') + (Number(k.week) > 0 && m && m.value ? (m.value === k.tier ? ' \u00b7 stays on ' + usd(k.week) + ' a week' : ' \u00b7 pays ' + usd(k.week) + ' a week now, changing to ' + (Number(toOf(k, m.value)) > 0 ? usd(toOf(k, m.value)) + ' a week' : 'a price you need to add')) + ', no uniform or joining fee' : '') : 'New member'; if (t.textContent !== tx) t.textContent = tx; t.style.background = k ? '#e6ebe8' : '#ffd200'; t.style.color = '#16261b';
+      moveBox(r, k, m);
       if (!k) fresh.push(esc(nm || 'Name not typed yet') + (m && m.value && typeof TIERS !== 'undefined' && TIERS[m.value] ? ' \u00b7 ' + esc(TIERS[m.value].name) : '')); });
     var o = $('exNew'); if (o) o.innerHTML = fresh.length ? fresh.map(function (x) { return '<div>' + x + '</div>'; }).join('') : '<div>Nobody new: this only changes what the family pays.</div>'; }
+  // changing membership: the new weekly price, from the sheet they joined on, for staff to check
+  function moveBox(r, k, m) { var o = r.querySelector('.exTo'), code = m && m.value; if (!k || !code || code === k.tier) { if (o) o.remove(); return; }
+    var id = k.id + code; if (o && o.dataset.k === id) { var x = o.querySelector('input'); if (document.activeElement !== x) { x.value = show(toOf(k, code)); o.querySelector('small').textContent = hint(k, code); } return; }
+    if (o) o.remove(); o = document.createElement('div'); o.className = 'exTo'; o.dataset.k = id; o.style.cssText = 'margin-top:10px';
+    o.innerHTML = '<label style="font-weight:500">New ' + esc(TIERS[code].name) + ' price a week ($)</label><input inputmode="decimal" style="max-width:110px"><small style="display:block;color:#55645b"></small>'; r.appendChild(o);
+    var i = o.querySelector('input'); i.value = show(toOf(k, code)); o.querySelector('small').textContent = hint(k, code);
+    i.oninput = function () { var v = i.value.replace(/[^0-9.]/g, ''); k.to = k.to || {}; k.to[code] = v === '' || isNaN(+v) ? '' : +v; o.querySelector('small').textContent = hint(k, code); tags(); }; }
+  function show(v) { return typeof v === 'number' ? v.toFixed(2) : v; }
+  function hint(k, code) { if (k.to && k.to[code] !== undefined) return 'The price you typed.'; return window.AMA_THEN_SAY ? window.AMA_THEN_SAY(then(k, code)) : ''; }
   // another member's name typed: find the family again with it
   document.addEventListener('input', function (e) { if (e.target && e.target.id === 'existName' && (L || err)) { L = null; err = ''; draw(); } });
   document.addEventListener('input', function (e) { if (e.target && e.target.closest && e.target.closest('#students')) tags(); });
@@ -83,7 +98,7 @@
     if (busy) return; busy = true; err = ''; draw(); var k = now(), old = L && key === k ? L : null;
     window.AMAOS_API('amaos-dash', { act: 'recexist', phone: $('ph').value, school: $('loc').value, name: $('existName').value }).then(function (r) { busy = false; if (k !== now()) return draw();
       if (!r || !r.ok) { err = (r && r.error) || 'Could not check EFC. Try again.'; if (!old) L = null; else old.clear = false; return draw(); }
-      if (old) { r.kids.forEach(function (x) { old.kids.forEach(function (y) { if (y.id === x.id) { x.week = y.week; x.guess = y.guess; } }); }); } // what staff corrected stays
+      if (old) { r.kids.forEach(function (x) { old.kids.forEach(function (y) { if (y.id === x.id) { x.week = y.week; x.guess = y.guess; x.to = y.to; } }); }); } // what staff corrected stays
       L = r; key = k; if (!first && !r.clear) err = 'EFC still shows it as on. It can take a minute after you cancel it.'; if (!$('existName').value.trim() && r.kids[0]) $('existName').value = r.kids[0].name; if (first) fill(); draw(); },
       function () { busy = false; err = 'Could not reach AMA OS. Try again.'; if (old) old.clear = false; draw(); }); }
   // nothing is sent until it's all right (registered before the page's own steps, so nothing is logged either)

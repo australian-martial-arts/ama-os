@@ -103,7 +103,7 @@ SP_NEW && !function () {
     if (!e.target || e.target.id !== "calc") return;
     window.SP_OVR = {}; window.SP_FEE_DELTA = 0;
     var nowOf = function () { members().forEach(function (m) { var k = m.code && TIERS[m.code] && window.amaNow ? window.amaNow(m.i, m.code) : null; if (!k) return; var o = window.SP_OVR[m.i]; // 2 Jan 2027: already trains here (scripts/rec_exist.js)
-      if (!o) window.SP_OVR[m.i] = { code: m.code, name: m.name, rate: k.rate, joining: 0, uniform: 0, now: true }; else { if (o.joining == null) o.joining = 0; if (o.uniform == null) o.uniform = 0; if (o.rate == null && k.rate != null) { o.rate = k.rate; o.now = true; } } }); };
+      if (!o) window.SP_OVR[m.i] = { code: m.code, name: m.name, rate: k.rate, joining: 0, uniform: 0, now: true, moved: k.moved }; else { if (o.joining == null) o.joining = 0; if (o.uniform == null) o.uniform = 0; if (o.rate == null && k.rate != null) { o.rate = k.rate; o.now = true; o.moved = k.moved; } } }); };
     if (!on()) { nowOf(); return; }
     var ms = members().filter(function (m) { return m.code && TIERS[m.code]; }), bad = [], O = {};
     ms.forEach(function (m) {
@@ -144,7 +144,7 @@ SP_NEW && !function () {
   // Agree & send: each member's package name, and the office note (after the page fills the student fields)
   document.addEventListener("click", function (e) {
     if (!e.target || e.target.id !== "agree" || !state) return;
-    Object.keys(window.SP_OVR || {}).forEach(function (i) { var f = document.querySelector('[data-q="student_' + (+i + 1) + '_package"]'), o = window.SP_OVR[i]; if (f && o.now && o.rate != null) setNative(f, TIERS[o.code].name + " Current Rate"); });
+    Object.keys(window.SP_OVR || {}).forEach(function (i) { var f = document.querySelector('[data-q="student_' + (+i + 1) + '_package"]'), o = window.SP_OVR[i]; if (f && o.now && o.rate != null) setNative(f, TIERS[o.code].name + (o.moved ? " Joined Rate" : " Current Rate")); });
     if (!on() || !state.special) return;
     try {
       var O = window.SP_OVR; state.linkReady = false;

@@ -6,6 +6,7 @@ import { efcGetFull, efcLoc, SCHOOLS } from "./efc.ts";
 import { listOf } from "./efcpkg.ts";
 import { aWeek } from "./famplus.ts";
 import { type Split, splitsFor } from "./efcnotes.ts";
+import { type Rung, rungsFor } from "./oldrates.ts";
 
 type Row = Record<string, unknown>;
 const s = (v: unknown) => String(v ?? "").trim(), r2 = (n: number) => Math.round(n * 100) / 100;
@@ -42,7 +43,7 @@ export function ratesNow(kids: { id: string; name: string; dob: string; since?: 
   return kids.map((k, i) => ({ ...k, tier: all, week: i ? each : r2(total - each * (n - 1)), what: "", guess: n > 1 }));
 }
 
-export type Look = { ok: true; school: string; kids: Kid[]; pays: Pay[]; week: number; clear: boolean; next: string; until: string } | { ok: false; error: string; paying?: string };
+export type Look = { ok: true; school: string; kids: Kid[]; pays: Pay[]; week: number; clear: boolean; next: string; until: string; rungs?: Rung[] } | { ok: false; error: string; paying?: string };
 /** Nobody on this mobile trains now: say who was found, and whether an old payment is still being taken. Pure. */
 export function nobodyNow(names: string[], pays: Pay[]): Look {
   const on = pays.filter((p) => p.on).map((p) => p.label + " $" + p.amount + " (" + p.who + ")").join(", "), many = names.length > 1, who = names.join(" and ") + (many ? " are" : " is") + " in EFC but " + (many ? "aren't current members" : "isn't a current member") + ", and nobody else on this mobile is. ";
@@ -96,7 +97,7 @@ export async function lookUp(phone0: string, school: string, name = ""): Promise
   const k = "rec_next:" + m9, seen = pays.filter((p) => p.on && p.next >= today).map((p) => p.next).sort()[0] ?? "";
   if (seen) await sql`insert into ama_os.cache (key, data, at) values (${k}, ${sql.json({ next: seen })}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
   const kept = seen ? "" : s(((await sql`select data from ama_os.cache where key = ${k} and at > now() - interval '45 days'`)[0]?.data as Row | undefined)?.next), next = [seen, kept, ...pays.map((p) => p.next)].filter((d) => d >= today).sort()[0] ?? "";
-  return { ok: true, school, kids: ratesNow(kids, pays, await splitsFor(kids.map((x) => x.id)).catch(() => [])), pays, week: r2(pays.reduce((a, p) => a + p.week, 0)), clear, next, until: clear ? pays.map((p) => p.end).filter((d) => d > today).sort().pop() ?? "" : "" };
+  return { ok: true, school, rungs: rungsFor(school), kids: ratesNow(kids, pays, await splitsFor(kids.map((x) => x.id)).catch(() => [])), pays, week: r2(pays.reduce((a, p) => a + p.week, 0)), clear, next, until: clear ? pays.map((p) => p.end).filter((d) => d > today).sort().pop() ?? "" : "" };
 }
 /** Before a recommendation goes: "" when it may, else why not. start = the new payment's first day ("" = today). Pure. */
 export function stopFor(existing: boolean, L: Look, start: string, names: string[]) {

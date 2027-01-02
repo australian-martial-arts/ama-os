@@ -30,10 +30,12 @@ export function ageText(v: unknown, today = ymd()) { // a GHL date: 2018-03-02, 
   const x = s(v); if (!x) return ""; const d = /^\d{4}-\d\d-\d\d/.test(x) ? x.slice(0, 10) : (() => { const t = new Date(/^-?\d{9,}$/.test(x) ? Number(x) : x); return isNaN(t.getTime()) ? "" : ymd(t); })(); if (!d) return "";
   const n = Number(today.slice(0, 4)) - Number(d.slice(0, 4)) - (today.slice(5) < d.slice(5) ? 1 : 0); return n >= 0 && n < 100 ? n + (n === 1 ? " year old" : " years old") : "";
 }
-export type Con = { id: string; name: string; phone: string; email: string; post: string; address: string; cf: Record<string, unknown>; attr: Row };
+export type Con = { id: string; name: string; phone: string; email: string; post: string; address: string; cf: Record<string, unknown>; attr: Row; kids?: Kid[] };
+type Kid = { name: string; since?: string; what?: string }; // a family that already trained when this was sent (recsend.ts)
 async function contact(cid: string): Promise<Con> {
   const d = await ghl("/contacts/" + cid), c = (d.contact ?? d) as Row, cf: Record<string, unknown> = {}; for (const f of (c.customFields ?? []) as Row[]) cf[s(f.id)] = f.value ?? f.field_value;
-  return { id: cid, name: (s(c.firstName) + " " + s(c.lastName)).trim() || s(c.email) || "No name", phone: local(c.phone), email: s(c.email), post: s(c.postalCode), address: [c.address1, c.city, [s(c.state), s(c.postalCode)].filter(Boolean).join(" ")].map(s).filter(Boolean).join(", "), cf, attr: (c.attributionSource ?? c.lastAttributionSource ?? {}) as Row };
+  const kids = new URLSearchParams(s(cf[JF.params])).get("xr") === "1" ? ((await sql`select data from ama_os.cache where key = ${"rec_exist:" + cid}`)[0]?.data as { kids?: Kid[] } | undefined)?.kids : undefined;
+  return { kids, id: cid, name: (s(c.firstName) + " " + s(c.lastName)).trim() || s(c.email) || "No name", phone: local(c.phone), email: s(c.email), post: s(c.postalCode), address: [c.address1, c.city, [s(c.state), s(c.postalCode)].filter(Boolean).join(" ")].map(s).filter(Boolean).join(", "), cf, attr: (c.attributionSource ?? c.lastAttributionSource ?? {}) as Row };
 }
 /** What was agreed, from the contact's recommendation fields. GHL keeps old answers in the unused student boxes, so only as many as this recommendation has are read. */
 export function agreed(cf: Record<string, unknown>, today = ymd(), laterWas = "", given: { name: string; dob?: string }[] = []) {
@@ -46,14 +48,26 @@ export function agreed(cf: Record<string, unknown>, today = ymd(), laterWas = ""
   return { students, weekly, fees, due: due && withWeek ? due + " (fees " + fees + " + first week)" : due, later, far: !!later && later > shift(today, 14), promo: s(cf[JF.promotion]), manual: /^yes/i.test(s(cf[JF.manual])),
     payLink: /^https:\/\//.test(s(cf[JF.efc])), plans: students.map((k) => s(k.plan)).filter(Boolean).join(", "), school: s(cf[JF.recLocation]) };
 }
-const fam = (c: Con, school: string, students: Student[]) => ({ name: c.name, phone: c.phone, email: c.email, school, students, link: LINK });
+const perWeek = (k: Student) => num(s(k.price).replace(/ a week$/, ""));
+/** 2 Jan 2027 (Tate): someone added to a family that already trains: who is new, who was here, and what each pays for each class, adding up to the
+ *  family's total. A member's classes are only split when the split saved in AMA OS is exactly what they'll pay. Any other family is left as it is. Pure. */
+export function familyPays<T extends { students: Student[]; weekly: string }>(a: T, cf: Record<string, unknown>, kids: Kid[] = []): T & { total?: string } {
+  const first = (n: string) => s(n).toLowerCase().split(/\s+/)[0]; if (!kids.length) return a;
+  const students = a.students.map((k, i) => { const now = kids.find((x) => first(x.name) && first(x.name) === first(k.name)), pkg = s(cf[JF.pkg[i]]), plan = s(k.plan).replace(/ (current|joined) rate$/i, ""), rate = perWeek(k);
+    const P = s(now?.what).split(" + ").map((x) => /^(.+) \$(\d+(?:\.\d+)?)$/.exec(x)), known = !!now && /current rate$/i.test(pkg) && P.every(Boolean) && Math.abs(P.reduce((t, x) => t + Number(x![2]), 0) - rate) < 0.01;
+    const who = !now ? "New member" : "Current member" + (now.since ? " since " + dayText(now.since).replace(/^\w+,? /, "") : "") + (/current rate$/i.test(pkg) ? ", keeps their rate" : plan ? ", changing to " + plan : "");
+    return { ...k, plan, info: [k.info, who].filter(Boolean).join(". "), ...(known ? { parts: P.map((x) => [x![1], usd(x![2])] as [string, string]) } : {}) }; });
+  const two = new URLSearchParams(s(cf[JF.params])).get("fq") === "2", adds = students.every((k) => k.price) && Math.abs(students.reduce((t, k) => t + perWeek(k), 0) - num(a.weekly)) < 0.03;
+  return { ...a, students, ...(adds ? { total: a.weekly + " a week" + (two ? " (" + usd(num(a.weekly) * 2) + " a fortnight)" : "") } : {}) };
+}
+const fam = (c: Con, school: string, students: Student[], total?: string) => ({ name: c.name, phone: c.phone, email: c.email, school, students, total, link: LINK });
 export function recOf(c: Con, o: { by?: string; fix?: boolean; loc?: string } = {}, today = ymd()): StaffMail {
-  const a = agreed(c.cf, today); return recMail(fam(c, a.school || s(o.loc), a.students), { by: s(c.cf[CF.staff]) || s(o.by), weekly: a.weekly, today: a.due, promo: a.promo, start: a.later ? dayText(a.later) : "", why: s(c.cf[CF.why]), whyNow: s(c.cf[CF.whyNow]), score: s(c.cf[CF.score]), time: s(c.cf[CF.time]), referred: s(c.cf[CF.ref]), manual: a.manual, changed: !!o.fix });
+  const a = familyPays(agreed(c.cf, today), c.cf, c.kids); return recMail(fam(c, a.school || s(o.loc), a.students, a.total), { by: s(c.cf[CF.staff]) || s(o.by), weekly: a.weekly, today: a.due, promo: a.promo, start: a.later ? dayText(a.later) : "", why: s(c.cf[CF.why]), whyNow: s(c.cf[CF.whyNow]), score: s(c.cf[CF.score]), time: s(c.cf[CF.time]), referred: s(c.cf[CF.ref]), manual: a.manual, changed: !!o.fix });
 }
 /** A signed form: what the family typed (from the form itself), with what was agreed. Also the payment-by-hand email when the office has to set it up. */
 export function joinOf(d: Row, c: Con, at: number, laterWas = "", today = ymd()): { signed: StaffMail; manual: StaffMail | null } {
-  const names = ((d.names ?? []) as unknown[]).map(s), dobs = ((d.dobs ?? []) as unknown[]).map(s), n = Math.max(1, Number(d.count) || 1), a = agreed(c.cf, today, laterWas, Array.from({ length: n }, (_, i) => ({ name: names[i] ?? "", dob: dobs[i] ?? "" })));
-  const byHand = a.manual || !a.payLink, f = { ...fam(c, s(d.location) || a.school, a.students), name: (s(d.first_name) + " " + s(d.last_name)).trim() || c.name, phone: local(d.phone) || c.phone, email: s(d.email) || c.email };
+  const names = ((d.names ?? []) as unknown[]).map(s), dobs = ((d.dobs ?? []) as unknown[]).map(s), n = Math.max(1, Number(d.count) || 1), a = familyPays(agreed(c.cf, today, laterWas, Array.from({ length: n }, (_, i) => ({ name: names[i] ?? "", dob: dobs[i] ?? "" }))), c.cf, c.kids);
+  const byHand = a.manual || !a.payLink, f = { ...fam(c, s(d.location) || a.school, a.students, a.total), name: (s(d.first_name) + " " + s(d.last_name)).trim() || c.name, phone: local(d.phone) || c.phone, email: s(d.email) || c.email };
   return { signed: signedMail(f, { days: s(d.days), programs: ((d.programs ?? []) as unknown[]).map(s).join(", "), medical: s(d.medical), emergency: s(d.emergency), heard: s(d.heard) + (s(d.heard_who) ? " (" + s(d.heard_who) + ")" : ""), photoNo: !!d.photo_no, address: [d.address, d.city, [s(d.state), s(d.postal_code)].filter(Boolean).join(" ")].map(s).filter(Boolean).join(", "), signedAt: when(at), weekly: a.weekly, manual: byHand }),
     manual: byHand ? manualMail(f, { start: a.later ? dayText(a.later) : "", far: a.far, weekly: a.weekly, fees: a.fees, memberships: a.plans }) : null };
 }
@@ -74,8 +88,8 @@ const FIND: Record<Kind, (from: number) => Promise<Due[]>> = {
   enrolled: async (from) => { const L = (await chaseOpps()).filter((o) => /^enrolled/i.test(o.stage) && ms(o.since) > from); // every page of GHL's Enrolment 2026 cards, kept 2 minutes
     return L.map((o) => { const cid = o.cid;
       return { kind: "enrolled", key: "enrolled:" + o.id + ":" + ms(o.since), record: cid, name: o.name, make: async () => { const c = await contact(cid), j = (await sql`select data from ama_os.joins where cid = ${cid} and result like 'ok%' order by at desc limit 1`)[0]?.data as Row | undefined;
-        const a = agreed(c.cf, ymd(), "", j ? Array.from({ length: Number(j.count) || 1 }, (_, i) => ({ name: s(((j.names ?? []) as unknown[])[i]), dob: s(((j.dobs ?? []) as unknown[])[i]) })) : []);
-        return enrolledMail(fam(c, s(j?.location) || s(c.cf[CF.school]) || a.school, a.students), { weekly: a.weekly, days: s(j?.days ?? c.cf[CF.days]), medical: s(j?.medical ?? c.cf[CF.medical]), address: c.address }); } } as Due; }); },
+        const a = familyPays(agreed(c.cf, ymd(), "", j ? Array.from({ length: Number(j.count) || 1 }, (_, i) => ({ name: s(((j.names ?? []) as unknown[])[i]), dob: s(((j.dobs ?? []) as unknown[])[i]) })) : []), c.cf, c.kids);
+        return enrolledMail(fam(c, s(j?.location) || s(c.cf[CF.school]) || a.school, a.students, a.total), { weekly: a.weekly, days: s(j?.days ?? c.cf[CF.days]), medical: s(j?.medical ?? c.cf[CF.medical]), address: c.address }); } } as Due; }); },
   enquiry: async (from) => { const P = await pipe(/enquir/i), L = ((await ghl("/opportunities/search", { location_id: LOCATION, pipeline_id: P.id, limit: 50 })).opportunities ?? []) as Row[];
     return L.filter((o) => ms(o.createdAt) > from).map((o) => { const cid = s(o.contactId ?? (o.contact as Row)?.id); return { kind: "enquiry", key: "enquiry:" + o.id, record: cid, name: s((o.contact as Row)?.name ?? o.name),
       make: async () => { const c = await contact(cid), ch = leadChannel(c.attr); return enquiryMail(fam(c, s(c.cf[CF.school]) || s(c.cf[JF.recLocation]), []), { postcode: c.post, source: ch === "Unknown" ? "" : ch }); } } as Due; }); },
