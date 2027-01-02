@@ -1371,6 +1371,9 @@
           };
           api('amaos-conn', { act: 'joinlinks' }).then(jlShow);
           joinRemake(el.querySelector('#jlOut'));
+          (function () { var w = document.createElement('div'); w.id = 'rwBox'; $('jlOut').insertAdjacentElement('beforebegin', w); // 2 Jan 2027 (Tate): old payment cancelled, new one not set up
+            api('amaos-conn', { act: 'joinremake', waiting: true }).then(function (r) { if (!r || !r.ok || !r.items.length) return;
+              w.innerHTML = '<div class="box" style="margin:8px 0"><b>Old payment cancelled, new one not set up yet</b>' + r.items.map(function (x) { return '<div style="margin-top:6px">' + esc(x.name) + ' <span class="tsum">' + esc(x.school) + ' \u00b7 sent ' + esc(new Date(x.at).toLocaleDateString('en-AU')) + ' \u00b7 ' + esc(x.state) + '</span></div>'; }).join('') + '</div>'; }, function () {}); })();
           el.querySelector('#jlOut').insertAdjacentHTML('afterend', '<div style="margin-top:10px"><button class="btn" type="button" id="jxGo" style="width:auto;padding:7px 14px">Explain the last joining form</button><pre id="jxOut" class="note" style="white-space:pre-wrap;margin-top:8px"></pre></div>');
           $('jxGo').insertAdjacentHTML('afterend', ' <button class="btn" type="button" id="ecGo" style="width:auto;padding:7px 14px">EFC programs and groups</button>');
           $('ecGo').insertAdjacentHTML('afterend', ' <button class="btn" type="button" id="enGo" style="width:auto;padding:7px 14px">Enrolments waiting</button>');

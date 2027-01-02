@@ -795,6 +795,10 @@ Deno.serve(async (req) => {
     const hubOn = can(me, "hub"); // 11 Dec 2026 (Tate, Mark OK): Bianca is opened up like any other staff member
     const hubRole = String((await sql`select coalesce(hub_role, '') as r from ama_os.staff where email = ${me.email}`)[0]?.r ?? "");
     // 8 Dec 2026 (Mark): recommendation tool in AMA OS ("Agree & send"). Mark and Tate first; the hub page stays for everyone else.
+    if (b.act === "recexist") { // 2 Jan 2027 (Tate): a family that already trains, as EFC has them now (reads only)
+      const R = await import("../_shared/recexist.ts"), q = b as unknown as Record<string, unknown>; if (!R.existOn(String(me.name))) return json({ ok: false, error: "Not switched on for you yet" }, 403);
+      try { return json(await R.lookUp(String(q.phone ?? ""), String(q.school ?? ""), String(q.name ?? "").slice(0, 80))); } catch { return json({ ok: false, error: "EFC didn't answer. Try again in a minute." }); }
+    }
     if (b.act === "recsend") {
       if (!can(me, "recsend") && !can(me, "mgmt") && me.role !== "owner") return json({ ok: false, error: "Not switched on for you yet" }, 403);
       const { recSend } = await import("../_shared/recsend.ts");

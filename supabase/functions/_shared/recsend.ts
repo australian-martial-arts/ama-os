@@ -4,6 +4,7 @@
 // from the same place (one owner). Nothing here sends a message itself.
 import { key as secretKey } from "./keys.ts";
 import { sql } from "./amaos.ts";
+import { existOn, lookUp, stopFor, type Look } from "./recexist.ts";
 
 const BASE = "https://services.leadconnectorhq.com", LOCATION = "mJHWOMMUzCTf7U6UVESA";
 const WORKFLOW = "ad6bee50-a9d7-49f0-80f4-4b0eef41adf7"; // Enrolment 2026 - 1. Recommendation to Joining Link
@@ -30,6 +31,14 @@ export async function recSend(f: Record<string, unknown>, me: { name: string }) 
   const first = s(f.first_name), phone = s(f.phone), email = s(f.email);
   if (!first || !phone || !email) return { ok: false, error: "First name, mobile and email are needed" };
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, error: "That email doesn't look right" };
+  // 2 Jan 2027 (Tate): a family that already trains gets one new payment in place of the old one. EFC is asked now, whatever the screen said:
+  // nothing is saved or sent while the old payment is still on, or if EFC doesn't answer
+  const existing = /existing family member:\s*yes/i.test(s(f.recommendation_summary)); let look: Look | null = null;
+  if (existOn(me.name)) {
+    try { look = await lookUp(phone, s(f.location)); } catch { if (existing) return { ok: false, error: "EFC didn't answer, so we can't tell if the old payment is cancelled" }; }
+    const q = new URLSearchParams(s(f.joining_link_params)), names = s(q.get("m")).split("|").map((x) => x.split(":")[0]), no = look ? stopFor(existing, look, s(q.get("ls")), names) : ""; if (no) return { ok: false, error: no };
+    if (existing) f = { ...f, needs_manual_billing: "No", joining_link_params: s(f.joining_link_params) + "&xr=1" };
+  }
   const customFields = Object.entries(CF).filter(([q]) => s(f[q]) !== "").map(([q, id]) => ({ id, field_value: s(f[q]) }));
   // 8 Dec 2026: a test send matched Mark's own contact by email and renamed it. Before saving anything, look up who already has
   // this email and this mobile. If it's someone with a different first name, or the email and mobile are on two different
@@ -47,6 +56,9 @@ export async function recSend(f: Record<string, unknown>, me: { name: string }) 
   // GHL keeps one contact per mobile and per email: if this email is on a contact whose mobile belongs to someone else, the mobile isn't saved and the text can't go
   const saved = (up.contact ?? {}) as { phone?: string };
   const warn = s(saved.phone) ? "" : "GHL didn't save the mobile on this family's contact (it may already be on another contact), so only the email went. Check the contact in GHL and text them the link.";
+  // who is already a member and what the new payment replaces, for their link and enrolling (efcjoin.ts); saved before anything goes out
+  if (existing && look?.ok) await sql`insert into ama_os.cache (key, data, at) values (${"rec_exist:" + cid}, ${sql.json({ name: (first + " " + s(f.last_name)).trim(), school: look.school, kids: look.kids.map((k) => ({ id: k.id, name: k.name })), payer: look.pays[0]?.mid ?? "", was: look.pays.map((p) => p.label + " $" + p.amount + " " + p.freq) } as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
+  else await sql`delete from ama_os.cache where key = ${"rec_exist:" + cid}`;
   await ghl(`/contacts/${cid}/workflow/${WORKFLOW}`, "POST", {}, "2021-07-28");
   await sql`insert into ama_os.audit (actor, action, detail) values (${me.name}, 'recsend', ${sql.json({ cid, loc: s(f.location), memberships: s(f.recommended_memberships), weekly: s(f.family_weekly) } as never)})`;
   return { ok: true, cid, warn };

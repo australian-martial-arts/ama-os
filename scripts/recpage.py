@@ -131,6 +131,7 @@ PAYNOTE_SNIP = '<script>' + (ROOT / 'scripts/rec_paynote.js').read_text() + '</s
 _m = "var MGMT = /^(mark|sarah|busra)\\\\b/i.test(me);"
 assert _m in run, "MGMT line not found"
 run = run.replace(_m, "var MGMT = /^(mark|sarah|busra)\\\\b/i.test(me) || !!(ss && ss.mgmt);")
-out = head + boot + run + FF_SNIP + REF_SNIP + SMART_SNIP + MGMT_SNIP + DESIGN_SNIP + PAYNOTE_SNIP + ART_SNIP + '</body></html>'
+EXIST_SNIP = '<script>' + (ROOT / 'scripts/rec_exist.js').read_text() + '</script>'  # 2 Jan 2027: a family that already trains; first, so it can stop a send
+out = head + EXIST_SNIP + boot + run + FF_SNIP + REF_SNIP + SMART_SNIP + MGMT_SNIP + DESIGN_SNIP + PAYNOTE_SNIP + ART_SNIP + '</body></html>'
 (ROOT / 'site/recommend/index.html').write_text(out)
 print('site/recommend/index.html', len(out), 'bytes,', len(blocks), 'page blocks')

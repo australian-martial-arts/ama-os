@@ -38,7 +38,7 @@ SP_NEW && !function () {
   var base = window.priceOf;
   if (typeof base === "function" && !base.amaSp) {
     window.priceOf = function (codes) {
-      var parts = base(codes), O = on() ? window.SP_OVR : {}, lost = 0;
+      var parts = base(codes), O = window.SP_OVR || {}, lost = 0;
       parts.forEach(function (p, i) { var o = O[i]; if (o && o.code === p.code && o.rate != null) { if (p.discounted) lost++; p.rate = o.rate; p.charged = o.rate; p.discounted = false; p.special = true; } });
       if (lost) parts.map(function (p, i) { return i; }).filter(function (i) { return !parts[i].special && !parts[i].discounted; })
         .sort(function (a, b) { return parts[a].rate - parts[b].rate; }).slice(0, lost).forEach(function (i) { parts[i].discounted = true; parts[i].charged = parts[i].rate * 0.75; });
@@ -102,7 +102,9 @@ SP_NEW && !function () {
   document.addEventListener("click", function (e) {
     if (!e.target || e.target.id !== "calc") return;
     window.SP_OVR = {}; window.SP_FEE_DELTA = 0;
-    if (!on()) return;
+    var nowOf = function () { members().forEach(function (m) { var k = m.code && TIERS[m.code] && window.amaNow ? window.amaNow(m.i, m.code) : null; if (!k) return; var o = window.SP_OVR[m.i]; // 2 Jan 2027: already trains here (scripts/rec_exist.js)
+      if (!o) window.SP_OVR[m.i] = { code: m.code, name: m.name, rate: k.rate, joining: 0, uniform: 0, now: true }; else { if (o.joining == null) o.joining = 0; if (o.uniform == null) o.uniform = 0; if (o.rate == null && k.rate != null) { o.rate = k.rate; o.now = true; } } }); };
+    if (!on()) { nowOf(); return; }
     var ms = members().filter(function (m) { return m.code && TIERS[m.code]; }), bad = [], O = {};
     ms.forEach(function (m) {
       var w = weekly(m.i, m.code), j = num("spJoin_" + m.i), u = num("spUni_" + m.i);
@@ -113,41 +115,43 @@ SP_NEW && !function () {
     var stop = !Object.keys(O).length && !bad.length ? "Enter a special price for at least one member, or untick special rates." : bad.length ? "Check the prices for " + bad.join(", ") + "." : !why ? "Add the reason (office only) to apply the special rates." : "";
     msg(stop);
     if (stop) { e.stopImmediatePropagation(); e.preventDefault(); return; }
-    window.SP_OVR = O;
+    window.SP_OVR = O; nowOf();
   }, true);
 
   // after the page (and its promotion and first-week steps) has worked out the figures: the fees, the lines, the note
   document.addEventListener("click", function (e) {
-    if (!e.target || e.target.id !== "calc" || !on() || !Object.keys(window.SP_OVR).length) return;
+    if (!e.target || e.target.id !== "calc" || !Object.keys(window.SP_OVR).length) return;
     setTimeout(function () {
       try {
         var O = window.SP_OVR, parts = priceOf(state.codes), d = 0;
         Object.keys(O).forEach(function (i) { var o = O[i], t = TIERS[o.code]; if (o.joining != null) d += o.joining - t.joining; if (o.uniform != null) d += o.uniform - t.uniform; });
         window.SP_FEE_DELTA = d; state.upfront = Math.max(0, state.upfront + d);
-        state.linkReady = false; state.special = true; state.specialTier = O[Object.keys(O)[0]].code;
-        state.specialLines = Object.keys(O).filter(function (i) { return O[i].rate != null; }).map(function (i) { return O[i].name + " (" + TIERS[O[i].code].name + ") " + m2(O[i].rate) + "/week"; });
-        var nm = function (i) { return TIERS[state.codes[i]].name + (O[i] && O[i].rate != null ? " Special Rate" : ""); };
+        if (on()) { state.linkReady = false; state.special = true; state.specialTier = O[Object.keys(O)[0]].code; }
+        state.specialLines = Object.keys(O).filter(function (i) { return O[i].rate != null && !O[i].now; }).map(function (i) { return O[i].name + " (" + TIERS[O[i].code].name + ") " + m2(O[i].rate) + "/week"; });
+        var nm = function (i) { return TIERS[state.codes[i]].name + (O[i] && O[i].rate != null && !O[i].now ? " Special Rate" : ""); };
         var esc2 = function (s) { return String(s).replace(/[&<>]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]; }); };
         var wl = $("wklines"); if (wl) wl.innerHTML = parts.map(function (p, i) { return '<div class="line"><span class="d">' + esc2(state.names[i] || "Member " + (i + 1)) + " \u2014 " + nm(i) + (p.discounted ? ' <em style="color:#1B7A3D">(25% family discount)</em>' : "") + "</span><span>" + money(p.charged) + "</span></div>"; }).join("");
         var ul = $("uplines"); if (ul) ul.innerHTML = state.codes.map(function (c, i) {
           var t = TIERS[c], o = O[i] || {}, un = o.uniform != null ? o.uniform : t.uniform, jo = o.joining != null ? o.joining : t.joining, tot = un + jo;
-          var dd = tot === 0 ? "included" : [un ? "uniform " + money(un) : null, jo ? "joining fee " + money(jo) : null].filter(Boolean).join(" + ");
+          var dd = tot === 0 ? (window.amaNow && window.amaNow(i, c) ? "already a member" : "included") : [un ? "uniform " + money(un) : null, jo ? "joining fee " + money(jo) : null].filter(Boolean).join(" + ");
           return '<div class="line"><span class="d">' + esc2(state.names[i] || "Member " + (i + 1)) + " \u2014 " + nm(i) + '<br><span style="font-size:12.5px;color:#8b959e">' + dd + "</span></span><span>" + money(tot) + "</span></div>"; }).join("");
         var ut = $("uptot"); if (ut) ut.textContent = state.upfront === 0 ? "Nothing" : money(state.upfront);
-        var box = $("manual"); if (box) { box.innerHTML = "<strong>Special rates: " + (state.specialLines.join(", ") || "fees only") + ".</strong> The joining form goes out as normal with these figures. There is no payment link: the office gets a task to set billing up by hand."; box.classList.remove("hide"); }
+        var box = $("manual"); if (box && on()) { box.innerHTML = "<strong>Special rates: " + (state.specialLines.join(", ") || "fees only") + ".</strong> The joining form goes out as normal with these figures. There is no payment link: the office gets a task to set billing up by hand."; box.classList.remove("hide"); }
       } catch (err) {}
     }, 0);
   });
 
   // Agree & send: each member's package name, and the office note (after the page fills the student fields)
   document.addEventListener("click", function (e) {
-    if (!e.target || e.target.id !== "agree" || !on() || !state || !state.special) return;
+    if (!e.target || e.target.id !== "agree" || !state) return;
+    Object.keys(window.SP_OVR || {}).forEach(function (i) { var f = document.querySelector('[data-q="student_' + (+i + 1) + '_package"]'), o = window.SP_OVR[i]; if (f && o.now && o.rate != null) setNative(f, TIERS[o.code].name + " Current Rate"); });
+    if (!on() || !state.special) return;
     try {
       var O = window.SP_OVR; state.linkReady = false;
       var lk = document.querySelector('[data-q="efc_link"]'); if (lk) setNative(lk, "");
-      Object.keys(O).forEach(function (i) { var f = document.querySelector('[data-q="student_' + (+i + 1) + '_package"]'); if (f && O[i].rate != null) setNative(f, TIERS[O[i].code].name + " Special Rate"); });
+      Object.keys(O).forEach(function (i) { var f = document.querySelector('[data-q="student_' + (+i + 1) + '_package"]'); if (f && O[i].rate != null && !O[i].now) setNative(f, TIERS[O[i].code].name + " Special Rate"); });
       var n = $("notes");
-      var line = "SPECIAL RATE approved by " + me + ": " + Object.keys(O).map(function (i) {
+      var line = "SPECIAL RATE approved by " + me + ": " + Object.keys(O).filter(function (i) { return !O[i].now; }).map(function (i) {
         var o = O[i], t = TIERS[o.code];
         return o.name + " (" + t.name + ") " + (o.rate != null ? m2(o.rate) + "/week (normal $" + t.rate + "/week)" : "normal weekly") + ", joining $" + (o.joining != null ? o.joining : t.joining) + ", uniform $" + (o.uniform != null ? o.uniform : t.uniform);
       }).join("; ") + ". Reason: " + raw("spWhy") + ". MANUAL BILLING - do not use the standard EFC package.";

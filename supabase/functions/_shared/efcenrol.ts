@@ -44,7 +44,7 @@ export function planOf(art: string, age: number | null) {
   return { programme: "Taekwondo", group: age < 9 ? "Dragons" : age < 13 ? "Ninjas" : age < 18 ? "Teens" : "Adults" };
 }
 
-export type Student = { name: string; dob: string; code: string; art: string };
+export type Student = { name: string; dob: string; code: string; art: string; member?: string }; // member: already in EFC (an existing family), so left as they are
 export type Family = { first: string; last: string; phone: string; email: string };
 
 /** Queue a family when their link is made. */
@@ -102,17 +102,19 @@ export async function enrolFamily(job: Row, force = false) {
   const { P, G } = await catalog(school, loc);
   const q = await efcGetFull(school, "/version/1/locations/" + loc + "/members/query?telephone=" + encodeURIComponent(fam.phone) + "&pageSize=50");
   const known = q.code === 200 ? list(q.body) : [];
-  const out: Row[] = [];
+  const out: Row[] = [], old = students.some((x) => x.member); let famHead = head;
+  if (old) { const h = await efcGetFull(school, "/version/1/locations/" + loc + "/members/" + head); if (h.code !== 200) throw new Error("read member " + h.code); famHead = s((h.body as Row).familyHeadId) || head; }
   for (const [i, st] of students.entries()) {
     const [first, ...rest] = s(st.name).split(/\s+/), last = rest.join(" ") || fam.last;
     const plan = planOf(st.art, ageOn(st.dob, start)), pid = P[norm(plan.programme)] ?? "", gid = plan.group ? G[norm(plan.group)] ?? "" : "";
     const sessions = st.code in CLASSES ? CLASSES[st.code] : null;
+    if (st.member) { out.push({ name: st.name, member: st.member, already: true }); continue; }
     const row: Row = { name: st.name, programme: plan.programme, group: plan.group, sessionsPerWeek: sessions };
     try {
-      let id = i === 0 ? head : s((known.find((m) => norm(s(m.firstName)) === norm(first) && norm(s(m.lastName)) === norm(last)) ?? {}).id);
+      let id = i === 0 && !old ? head : s((known.find((m) => norm(s(m.firstName)) === norm(first) && norm(s(m.lastName)) === norm(last)) ?? {}).id);
       if (!id) { // a brother or sister: created in the head's family, so the parent contact is shared
         const r = await efcWrite(school, "POST", "/version/1/locations/" + loc + "/members", {
-          firstName: first, lastName: last, gender: "unspecified", ...(st.dob ? { dob: st.dob } : {}), familyHeadId: head,
+          firstName: first, lastName: last, gender: "unspecified", ...(st.dob ? { dob: st.dob } : {}), familyHeadId: famHead,
           contactFirstName: fam.first, contactLastName: fam.last, email: fam.email, telephoneMobile: fam.phone, pipeline: false, ...(gid ? { groupIds: [gid] } : {}) }, key());
         id = s((r.body ?? {}).id ?? (r.body ?? {}).memberId);
         if (!ok(r) || !id) throw new Error("create member " + r.code + " " + s(r.text).slice(0, 120));
