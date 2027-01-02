@@ -198,9 +198,10 @@ pre{white-space:pre-wrap;font-size:12.5px;background:#f2f5f3;border-radius:10px;
           (PH[i] ? '<button type="button" data-rot="' + i + '">Rotate</button><button type="button" data-del="' + i + '">Remove</button>' : '') +
           (touch && PH[i] ? '' : '<button type="button" class="' + (touch || PH[i] ? '' : 'go') + '" data-file="' + i + '">' + (PH[i] ? 'Change photo' : 'Choose a photo') + '</button>') + '</div></div></div>').join('') +
         '<p class="hint">This is optional. Only AMA staff and our check-in iPads show it. We never use it for promotion.</p><input type="file" id="phCam" accept="image/*" capture="environment" hidden><input type="file" id="phFile" accept="image/*" hidden>'; }
+    if (at('Training')) autoProgs();
     if (at('Training')) return '<label class="f" for="i_location">Location you will train at <i>*</i></label><select class="t" id="i_location" data-k="location"><option value="">Choose a school</option>' +
       D.locations.map((l) => '<option' + (S.location === l ? ' selected' : '') + '>' + esc(l) + '</option>').join('') + '</select>' +
-      '<label class="f">Programs you intend to train in <i>*</i></label><div class="chips" id="progs">' + D.programs.map((p) => '<label class="' + (S.programs.indexOf(p) >= 0 ? 'on' : '') + '"><input type="checkbox" value="' + esc(p) + '"' + (S.programs.indexOf(p) >= 0 ? ' checked' : '') + '>' + esc(p) + '</label>').join('') + '</div>' +
+      '<label class="f">Programs you intend to train in <i>*</i></label><div class="chips" id="progs">' + D.programs.map((p) => '<label class="' + (S.programs.indexOf(p) >= 0 ? 'on' : '') + '"><input type="checkbox" value="' + esc(p) + '"' + (S.programs.indexOf(p) >= 0 ? ' checked' : '') + '>' + esc(p) + '</label>').join('') + '</div>' + progNote() +
       area('days', 'Days and times you intend to train', 'e.g. Mondays and Wednesdays 4:30pm') +
       area('medical', 'Medical conditions, injuries or allergies we should know about', 'Leave blank if none') +
       '<div class="stu"><p class="f" style="margin-bottom:0">Emergency contact</p><p class="hint" style="margin:2px 0 0">Someone we can call if we can\u2019t reach you.</p>' + inp('em_name', 'Full name', 1, 'autocomplete="off"') +
@@ -214,10 +215,20 @@ pre{white-space:pre-wrap;font-size:12.5px;background:#f2f5f3;border-radius:10px;
       '<label class="f" for="i_sig_name">Your full name</label><input class="t" id="i_sig_name" data-k="sig_name" value="' + esc(S.sig_name || ((S.first_name || '') + ' ' + (S.last_name || '')).trim()) + '" autocomplete="name">' +
       '<label class="f">Signature of parent, guardian or adult member <i>*</i></label><div class="pad"><canvas id="cv"></canvas><button class="clear" id="clr" type="button">Clear</button></div><p class="hint">Sign here with your finger or mouse to confirm you accept the terms above.</p>';
   }
+  // 2 Jan 2027 (Tate): the programs are picked from each student's date of birth, as old as they are on the day they start (the same ages as their EFC
+  // group, efcenrol.ts planOf). Picked again only when a student or a birthday changes, so a change the family makes is kept.
+  const GROUPS = ['Mini Dragons', 'Little Dragons', 'Dragons', 'Ninjas', 'Teens', 'Adults'];
+  const ageOf = (dob) => { const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dob || ''), on = (D.plan || {}).date > sydToday() ? D.plan.date : sydToday(); return d ? Number(on.slice(0, 4)) - Number(d[1]) - (on.slice(5) < d[2] + '-' + d[3] ? 1 : 0) : null; };
+  const groupOf = (a) => a === null || a < 1 || a > 100 ? '' : GROUPS[a < 3 ? 0 : a < 6 ? 1 : a < 9 ? 2 : a < 13 ? 3 : a < 18 ? 4 : 5];
+  const progOf = (i) => { const a = ageOf(S.dobs[i]), art = ((D.rec || {}).arts || [])[i], g = groupOf(a); return !g ? '' : art === 'F' && a >= 5 ? 'Kung Fu' : art === 'X' && a >= 3 ? 'Kickboxing' : g; }; // arts: from the recommendation
+  const picks = () => Array.from({ length: S.count }, (_, i) => ({ name: (S.names[i] || '').trim().split(/\s+/)[0] || 'Student ' + (i + 1), age: ageOf(S.dobs[i]), prog: progOf(i) })).filter((x) => x.prog && D.programs.indexOf(x.prog) >= 0);
+  function autoProgs() { const key = S.dobs.slice(0, S.count).join('|'), L = picks(); if (!L.length || S.prog_key === key) return;
+    S.programs = D.programs.filter((x) => L.some((y) => y.prog === x) || (GROUPS.indexOf(x) < 0 && S.programs.indexOf(x) >= 0)); S.prog_key = key; persist(); }
+  const progNote = () => { const L = picks(); return L.length ? '<p class="hint" id="progNote">Picked from ' + (L.length > 1 ? 'their dates' : 'the date') + ' of birth: ' + L.map((x) => esc(x.name) + ' (' + x.age + ') ' + esc(x.prog)).join(', ') + '. You can change this.</p>' : ''; };
   function missing() {
     const m = [];
     if (step === 0) { if (!S.first_name.trim()) m.push('your first name'); if (!S.last_name.trim()) m.push('your last name'); if (S.phone.replace(/\D/g, '').length < 8) m.push('your mobile'); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(S.email.trim())) m.push('your email'); }
-    if (step === 1) for (let i = 0; i < S.count; i++) { if (!(S.names[i] || '').trim()) m.push('student ' + (i + 1) + "'s name"); if (!S.dobs[i]) m.push('student ' + (i + 1) + "'s date of birth"); }
+    if (step === 1) for (let i = 0; i < S.count; i++) { if (!(S.names[i] || '').trim()) m.push('student ' + (i + 1) + "'s name"); if (!S.dobs[i]) m.push('student ' + (i + 1) + "'s date of birth"); else if (!groupOf(ageOf(S.dobs[i]))) m.push('student ' + (i + 1) + "'s date of birth again (the year looks wrong)"); }
     if (at('Training')) { if (!S.location) m.push('the school'); if (!S.programs.length) m.push('at least one program'); if ((S.em_name || '').trim().length < 2) m.push("your emergency contact's name"); if ((S.em_phone || '').replace(/\D/g, '').length < 8) m.push("your emergency contact's mobile"); if (!S.em_rel) m.push("your emergency contact's relationship"); }
     if (at('Agree and sign')) { if (!S.agree) m.push('a tick to accept the terms'); if (!S.photo_ok) m.push('your photos and video choice'); if (sigDrawn < 60) m.push('your signature'); }
     return m;

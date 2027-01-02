@@ -98,7 +98,7 @@ async function load(cid: string) {
   if (d.length && Array.isArray((d[0].data as Row)?.names)) members.forEach((m, i) => { if (m.now) ((d[0].data as Row).names as string[])[i] = names[i]; }); // typed before this recommendation
   const payer = await payerNow(s(c.phone)).catch(() => null); // already pays by direct debit: that payment is changed, so no first payment or link
   return { ok: true, known, payer: payer ? { every: payer.every } : null, plan: payer ? null : await planFor(cid, cf, loc), firstPay: done.length ? await planSent(cid) : null, photos: await photoOn(/test/i.test(s(c.firstName) + " " + s(c.lastName))), draft: d.length ? d[0].data : null, draftAt: d.length ? d[0].at : null, submittedAt: done.length ? done[0].at : null, pay: done.length ? payOf(cf) : "",
-    rec: { location: r.loc, weekly: r.weekly, upfront: r.upfront, members, fees: breakdownOf(cf, members),
+    rec: { arts: s(new URLSearchParams(params).get("a")).split(","), location: r.loc, weekly: r.weekly, upfront: r.upfront, members, fees: breakdownOf(cf, members),
       memberships: s(cf[F.memberships]) },
     ...(await joiningTerms(TERMS, TERMS_VERSION).then((t) => ({ terms: t.lines, version: t.version }))), agree: AGREE, photoNo: PHOTO_NO, locations: LOCATIONS, programs: PROGRAMS };
 }

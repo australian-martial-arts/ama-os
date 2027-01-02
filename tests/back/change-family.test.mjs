@@ -27,5 +27,14 @@ try {
   await p.click('#mfGo'); await p.locator('#mfSend').waitFor(); await p.fill('#mfT0', '54'); assert.equal(await p.locator('#mfSend').count(), 0, 'a change means showing the text again'); await p.fill('#mfT0', '55'); await p.click('#mfGo'); await p.locator('#mfSend').waitFor(); await shot('mf2'); await p.click('#mfSend'); await p.waitForFunction(() => window.loaded);
   const s = await p.evaluate(() => window.sent); assert.equal(s.length, 1); assert.deepEqual(s[0].who.map((w) => [w.id, w.cur, Number(w.now), w.next, Number(w.to)]), [['a', 'Kickstarter', 48, 'Gold', 55], ['b', 'Kickstarter', 48, '', 0]]); assert.equal(s[0].id, 'M1234567'); assert.doesNotMatch(JSON.stringify(s), /DDR/); assert.deepEqual(errs, []);
   const o = await open('sarah'); assert.equal(await o.p.locator('#mfFind').count(), 0, 'other staff keep the old form'); assert.equal(await o.p.locator('#mcFind').count(), 1);
+  // 2 Jan 2027: the family page opens the same form, already looked up; other staff keep the one that was there
+  const fam = html.slice(html.indexOf('    function famChange(f, b) {'), html.indexOf('    function famMemberOnly(')); assert.ok(fam.length > 500);
+  for (const who of ['tate', 'sarah']) { const { p: q, errs: e } = await open(who, 1360);
+    await q.addScriptTag({ content: fam }); await q.evaluate(() => { const h = window.hubAct; window.hubAct = async (o) => o.kind === 'mclist' ? { ok: true, items: [] } : h(o); document.body.innerHTML = '<div id="fam"><div class="fw-grid"></div></div>'; famChange({ names: ['Kim Lee'], mobile: '0400000000', email: 'kim@example.com', school: 'Concord', students: [{ name: 'Sam Lee', belt: 'White' }] }, document.getElementById('fam')); });
+    await q.getByText('None yet.').waitFor(); await q.click('[data-mcnew]');
+    if (who === 'sarah') { assert.equal(await q.locator('#mfFind').count(), 0); assert.equal(await q.locator('[data-k=next]').count(), 1); continue; }
+    await q.locator('#mfW0').waitFor(); assert.equal(await q.locator('[data-k=next]').count(), 0); await q.evaluate(() => { window.on = false; }); await q.click('#mfChk'); await q.getByText('EFC says the old payment is cancelled.').waitFor(); await q.selectOption('#mfN0', 'G');
+    if (process.env.SHOTS) await q.screenshot({ path: process.env.SHOTS + '/mf-family.png', fullPage: true });
+    await q.click('#mfGo'); await q.click('#mfSend'); await q.getByText('Sent as M1234567').waitFor(); assert.equal(await q.locator('#mfFind').count(), 0); await q.getByText('None yet.').waitFor(); assert.deepEqual(e, []); }
   console.log('membership change, family: all passed');
 } finally { await b.close(); }
