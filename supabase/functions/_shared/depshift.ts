@@ -19,3 +19,28 @@ export function clockOf(d: DepDay, emp: number, start_at: unknown, end_at: unkno
 }
 /** The timesheet they have running now, if any. */
 export const liveOf = (d: DepDay, emp: number) => d.ts.find((t) => n(t.Employee) === emp && t.IsInProgress && !t.Discarded) ?? null;
+// 2 Jan 2027 (Tate: "for people with a break in their shift, go on break now"): breaks on a Deputy timesheet. Deputy keeps them in MealbreakSlots
+// ({"unix": "OUT", "unix": "IN"}, or "start-end" text in some accounts) and in Slots (type B; intState 0 not started, 1 running, 2 finished, 3 length only, 4 length finished;
+// strBreakType R = a paid rest break).
+export type Brk = { on: boolean; since: number; mins: number; paid: boolean };
+export function breakOf(t: Row, now: number): Brk {
+  const o: Brk = { on: false, since: 0, mins: 0, paid: false }; let fromSlots = false;
+  // ended = Deputy says the break is over (its clock can be a little ahead of ours); otherwise a finish still to come means it is running
+  const add = (a: number, b: number, ended = false) => { if (a > now + 60) return; if (!b || (!ended && b > now + 60)) { o.on = true; o.since = Math.max(o.since, a); o.mins += Math.max(0, now - a) / 60; } else o.mins += Math.max(0, b - a) / 60; };
+  for (const x of (Array.isArray(t.Slots) ? t.Slots : []) as Row[]) {
+    if (x.blnEmptySlot === true || !(String(x.strType ?? x.type ?? "").toUpperCase() === "B" || /break/i.test(String(x.strTypeName ?? x.typeName ?? x.strType ?? "")))) continue;
+    const m = (x.mixedActivity ?? {}) as Row, st = m.intState == null ? -1 : n(m.intState), a = n(x.intUnixStart) || n(x.intStart), b = n(x.intUnixEnd) || n(x.intEnd);
+    if (st === 0 || st === 3) continue; // planned, not taken
+    if (String(m.strBreakType ?? "").toUpperCase() === "R") { o.paid = true; if (st === 1) { o.on = true; o.since = a; } continue; }
+    if (st === 4) { o.mins += Math.max(0, n(x.intEnd) - n(x.intStart)) / 60; fromSlots = true; } else if (a > 1e9) { add(a, st === 1 ? 0 : b, st === 2); fromSlots = true; }
+  }
+  if (!fromSlots && !o.paid) { let mb: unknown = t.MealbreakSlots; if (typeof mb === "string" && mb.trim().startsWith("{")) { try { mb = JSON.parse(mb); } catch { /* left as text */ } }
+    if (typeof mb === "string") for (const p of mb.split(/[,;]/)) { const m = /^\s*(\d{9,11})\s*-\s*(\d{9,11})?\s*$/.exec(p); if (m) add(n(m[1]), n(m[2])); }
+    else if (mb && typeof mb === "object") { let out = 0; for (const [k, v] of Object.entries(mb as Row).sort((a, b) => n(a[0]) - n(b[0]))) { if (/out/i.test(String(v))) { if (!out) out = n(k); } else if (out) { add(out, n(k), true); out = 0; } } if (out) add(out, 0); } }
+  o.mins = Math.round(o.mins); return o;
+}
+/** The unpaid break rostered in a shift, in minutes. */
+export const rosterBreak = (r: Row | null | undefined) => r && n(r.TotalTime) > 0 ? Math.max(0, Math.round(((n(r.EndTime) - n(r.StartTime)) / 3600 - n(r.TotalTime)) * 60)) : 0;
+/** The rostered shift a timesheet is for. */
+export const rosterOf = (d: DepDay, t: Row) => d.ro.find((x) => n(x.MatchedByTimesheet) === n(t.Id) || (n(t.Roster) > 0 && n(x.Id) === n(t.Roster)))
+  ?? d.ro.find((x) => n(x.Employee) === n(t.Employee) && n(x.StartTime) <= n(t.StartTime) + 3 * 3600 && n(x.EndTime) >= n(t.StartTime));

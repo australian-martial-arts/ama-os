@@ -911,9 +911,13 @@ Deno.serve(async (req) => {
       const H = await import("../_shared/shifthome.ts");
       return json(await H.shiftHome(me, u?.id ?? null, can(me, "mgmt") || me.role === "owner"));
     }
+    if (b.act === "clockbreak") { // 2 Jan 2027 (Tate): Go on break now / Finish break on the shift card, on the person's own Deputy timesheet
+      if (!(HUB_PREVIEW.includes(me.first) || can(me, "s.myshift"))) return json({ ok: false, error: "Not switched on for you." }, 403);
+      return json(await (await import("../_shared/clockin.ts")).selfBreak(me, (b as unknown as Record<string, unknown>).on === true));
+    }
     if (b.act === "clockout") { // 2 Jan 2027 (Tate): Clock out on the shift card ends the person's own Deputy timesheet
       if (!(HUB_PREVIEW.includes(me.first) || can(me, "s.myshift"))) return json({ ok: false, error: "Not switched on for you." }, 403);
-      return json(await (await import("../_shared/clockin.ts")).selfOut(me, String((b as unknown as Record<string, unknown>).why ?? "")));
+      const q = b as unknown as Record<string, unknown>; return json(await (await import("../_shared/clockin.ts")).selfOut(me, String(q.why ?? ""), String(q.took ?? "")));
     }
     if (b.act === "mslink") { // 12 Dec 2026 (Tate): Matside inside AMA OS. Accepts the signed-in person's Matside invite with their AMA OS
       // sign-in (Matside profile matched to their AMA OS staff record by email, then mobile), so they never sign in to Matside separately.
