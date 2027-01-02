@@ -235,6 +235,9 @@ export function studentsOf(cf: Row, names: string[], dobs: string[]) {
 export function memberIds<T extends { name: string }>(L: T[], kids: { id: string; name: string }[]): (T & { member?: string })[] {
   const f = (x: string) => s(x).toLowerCase().split(/\s+/)[0]; return L.map((x) => { const k = kids.find((y) => f(y.name) === f(x.name)); return k ? { ...x, member: k.id } : x; });
 }
+/** Would the usual EFC link take the wrong amount? It's weekly from a bank account at the standard price, so never for a fortnightly, card or existing family, nor
+ *  (2 Jan 2027: told $110 with no uniform, the link asked for $240) when the first payment was changed. Without their own link the office sets these up. Pure. */
+export const needsOwn = (cf: Row) => fortnightly(cf) || byCard(cf) || new URLSearchParams(s(cf[JF.params])).get("xr") === "1" || extraOf(cf) !== 0;
 export async function joinLink(cid: string, cf: Row, fam: { first: string; last: string; phone: string; email: string; student: string; dob: string; location: string; names?: string[]; dobs?: string[] }, preview = false, start = "") {
   const mode = await joinMode();
   const isTest = /test/i.test(fam.first + " " + fam.last);
@@ -244,7 +247,7 @@ export async function joinLink(cid: string, cf: Row, fam: { first: string; last:
   const pays = (p: Payer) => ({ skip: "already pays EFC " + p.label, payer: p });
   if (own) return pays(own);
   const later = start || await laterDay(cid);
-  const two = fortnightly(cf), card = byCard(cf), xr = new URLSearchParams(s(cf[JF.params])).get("xr") === "1", office = two || card || xr; const mix = await packages(); let pk = mix;
+  const two = fortnightly(cf), card = byCard(cf), xr = new URLSearchParams(s(cf[JF.params])).get("xr") === "1", fixed = two || card || xr, office = needsOwn(cf); const mix = await packages(); let pk = mix;
   if (SCHOOLS.includes(school)) try { const r = await efcGetFull(school, "/version/1/locations/" + (await efcLoc(school)) + "/packages"); if (r.code === 200) pk = { ...mix, [two ? TWO : WEEK]: amaPkg(r.body, two ? 2 : 1, card) }; } catch { /* weekly from a bank account keeps the package for the mix; anything else goes to the office */ }
   const t = termsOf(cf, pk, new Date(), school, later);
   if (!t.ok) { if (!preview) await sql`insert into ama_os.audit (actor, action, detail) values ('AMA OS (joining form)', 'joinefclink', ${sql.json({ cid, school, mode, result: "skipped", error: t.why } as never)})`.catch(() => {}); return { skip: t.why, office }; } // the usual link is weekly, so it's never kept for a fortnightly family
@@ -262,7 +265,7 @@ export async function joinLink(cid: string, cf: Row, fam: { first: string; last:
     const ask = (b: Row) => askSignUp((x) => efcWrite(school, "POST", "/version/1/locations/" + loc + "/members/" + m.id + "/sign-up", x, { "Idempotency-Key": crypto.randomUUID() }), b);
     let { r, sent } = await ask(t.body);
     // "AMA Weekly" may charge no sign-up fee: a family paying their joining fees today gets the weekly package for their mix, which does
-    if (r.code === 409 && !office && Number(t.body.signUpFee) > 0 && /charges no sign-up fee/i.test(s(r.text) + JSON.stringify(r.body ?? "")) && mix[t.key] && mix[t.key] !== t.body.packageId) ({ r, sent } = await ask({ ...t.body, packageId: mix[t.key] }));
+    if (r.code === 409 && !fixed && Number(t.body.signUpFee) > 0 && /charges no sign-up fee/i.test(s(r.text) + JSON.stringify(r.body ?? "")) && mix[t.key] && mix[t.key] !== t.body.packageId) ({ r, sent } = await ask({ ...t.body, packageId: mix[t.key] }));
     t.body = sent as typeof t.body;
     const url = s((r.body ?? {}).url);
     if (r.code < 200 || r.code >= 300 || !/^https:\/\//.test(url)) throw new Error("EFC sign-up " + r.code + " " + s(r.text).slice(0, 160));
@@ -295,8 +298,9 @@ export async function joinExplain(cid0: string) {
  *  amounts. Nothing is texted or emailed: the link is saved on their contact (so their joining form shows it) and shown to copy. */
 export async function joinRemake(b: Row, by: string) {
   if (b.list) return { ok: true, items: (await sql`select distinct on (j.cid) j.cid, j.at, j.data->>'first_name' as first, j.data->>'last_name' as last, j.data->>'location' as school, j.result from ama_os.joins j
-    where j.result ~ 'no link made|link failed' and j.at > now() - interval '30 days' and not exists (select 1 from ama_os.join_enrol e where e.cid = j.cid and e.at >= j.at)
-    and not exists (select 1 from ama_os.joins k where k.cid = j.cid and k.id > j.id and k.result like 'ok%') order by j.cid, j.id desc`).map((r) => ({ cid: s(r.cid), at: r.at, name: (s(r.first) + " " + s(r.last)).trim(), school: s(r.school), why: s(r.result).replace(/^ok;\s*/, "").slice(0, 220) })) };
+    where (j.result ~ 'no link made|link failed' or (j.result = 'ok' and not exists (select 1 from ama_os.efc_people p join ama_os.efc_subs u on u.member_id = p.member_id
+      where p.m9 = right(regexp_replace(j.data->>'phone', '\\D', '', 'g'), 9) and jsonb_array_length(coalesce(u.subs, '[]'::jsonb)) > 0))) and j.at > now() - interval '30 days' and not exists (select 1 from ama_os.join_enrol e where e.cid = j.cid and e.at >= j.at)
+    and not exists (select 1 from ama_os.joins k where k.cid = j.cid and k.id > j.id and k.result like 'ok%') order by j.cid, j.id desc`).map((r) => ({ cid: s(r.cid), at: r.at, name: (s(r.first) + " " + s(r.last)).trim(), school: s(r.school), why: s(r.result) === "ok" ? "Signed, but no payment in EFC yet. If they got the usual link and the amount was wrong, make their own here." : s(r.result).replace(/^ok;\s*/, "").slice(0, 220) })) };
   if (b.kids) return await joinKids(b, by);
   if (b.waiting) return await (await import("./recexist.ts")).waiting();
   const cid = s(b.cid), start = s(b.start), today = sydDate(new Date());

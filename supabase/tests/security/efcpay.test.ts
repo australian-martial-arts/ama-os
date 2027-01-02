@@ -1,7 +1,7 @@
 // 2 Jan 2027: the payment link that doesn't expire (_shared/efcpay.ts), and referral discounts and adjustments in the link's terms
 import { assertEquals } from "jsr:@std/assert@1";
 import { freshTerms, type Io, type Job, openPay } from "../../functions/_shared/efcpay.ts";
-import { extraOf, JF, termsOf } from "../../functions/_shared/efcjoin.ts";
+import { extraOf, JF, needsOwn, termsOf } from "../../functions/_shared/efcjoin.ts";
 
 const NOW = new Date("2027-01-10T02:00:00Z"), day = 864e5;
 const TERMS = { packageId: "p", signUpFee: 205, firstPaymentDate: "2027-02-01", firstPaymentAmount: 59, followingPaymentAmount: 59 };
@@ -56,4 +56,12 @@ Deno.test("link terms: recommendations sent before this carry the discount in th
   const sum = "Venue: Concord\nFirst payment includes: Referral: Ava (referred by Sam) -$50.00; Gloves +$1,040.00. Referrers get a $50 Visa gift card in class once the family joins.";
   assertEquals([extraOf({ [JF.summary]: sum }), extraOf({ [JF.summary]: "Venue: Concord" }), extraOf({ [JF.params]: "x=0.00", [JF.summary]: sum })], [990, 0, 0]);
   assertEquals(T("&f=205.00", "214", { [JF.summary]: "First payment includes: Referral: Ava (referred by Sam) -$50.00. Referrers get a $50 Visa gift card in class once the family joins." }), [0, 214, 59]);
+});
+
+Deno.test("a changed first payment never falls back to the usual EFC link (told $110, asked for $240)", () => {
+  const sum = "First payment includes: No uniform needed -$130.00", cf = { [JF.combo]: "W", [JF.weekly]: "35.00", [JF.dueToday]: "110.00", [JF.promotion]: "None", [JF.summary]: sum };
+  for (const params of ["w=35&u=110", "w=35&u=110&f=205", "w=35&u=110&f=205&x=-130"]) { const c = { ...cf, [JF.params]: params }, t = termsOf(c, { W: "pkg" }, new Date("2027-01-03T01:00:00Z"), "Marrickville");
+    assertEquals(t.ok && [t.body.signUpFee, t.body.firstPaymentAmount, t.body.followingPaymentAmount], [0, 110, 35], params); assertEquals(needsOwn(c), true, params); }
+  assertEquals(needsOwn({ ...cf, [JF.summary]: "Venue: Marrickville", [JF.params]: "w=35&u=240" }), false, "the standard price may use the usual link");
+  assertEquals([needsOwn({ [JF.params]: "fq=2" }), needsOwn({ [JF.params]: "pm=c" }), needsOwn({ [JF.params]: "xr=1" })], [true, true, true]);
 });

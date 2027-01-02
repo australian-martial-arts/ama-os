@@ -232,7 +232,7 @@ Deno.serve(async (req) => {
         else if ("payer" in L && L.payer) { await ghl("/contacts/" + cid, "PUT", { customFields: [{ id: F.manual, field_value: "Yes" }] }); // the office's job, as for any existing family: no link goes out
           warn = (warn ? warn + "; " : "") + L.skip + ": change that payment, don't set up a second one"; }
         else if ("office" in L && L.office) { await ghl("/contacts/" + cid, "PUT", { customFields: [{ id: F.manual, field_value: "Yes" }] });
-          warn = (warn ? warn + "; " : "") + "paid fortnightly or by card, no link made: the office sets it up (" + String(("fail" in L && L.fail) || ("skip" in L && L.skip) || "").slice(0, 100) + ")"; }
+          warn = (warn ? warn + "; " : "") + "the usual link has the wrong amount for them, no link made: the office sets it up (" + String(("fail" in L && L.fail) || ("skip" in L && L.skip) || "").slice(0, 100) + ")"; }
         else if (await laterDay(cid)) { await ghl("/contacts/" + cid, "PUT", { customFields: [{ id: F.manual, field_value: "Yes" }] }); // 2 Jan 2027: the usual link starts now, so a later start without its own link is the office's job
           warn = (warn ? warn + "; " : "") + "later start, no link made: the office sets it up (" + String(("fail" in L && L.fail) || ("skip" in L && L.skip) || "").slice(0, 100) + ")"; }
         else if ("fail" in L && L.fail) warn = (warn ? warn + "; " : "") + "own EFC link failed, kept the usual link (" + String(L.fail).slice(0, 100) + ")";
