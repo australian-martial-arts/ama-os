@@ -10,7 +10,7 @@
 // name contains "test") | on. Off by default.
 import { sql } from "./amaos.ts";
 import { efcGetFull, efcLoc, efcWrite, SCHOOLS } from "./efc.ts";
-import { codeOf, queueEnrol } from "./efcenrol.ts";
+import { codeOf, emergencyFor, queueEnrol } from "./efcenrol.ts";
 import { listOf, pageIds } from "./efcpkg.ts";
 import { PAY_URL, payLinkOn } from "./efcpay.ts";
 
@@ -315,5 +315,9 @@ async function joinKids(b: Row, by: string) {
     if (!ok) return { ok: false, error: "EFC didn't make " + k.first + "'s profile (" + r.code + ")." + (made.length ? " Made: " + made.join(", ") + "." : "") }; made.push(k.first + " " + k.last);
   }
   await sql`update ama_os.joins set result = ${"ok; paid in EFC, profiles checked by " + by} where id = ${row.id}`;
-  return { ok: true, made, done: true };
+  // the emergency contact on their form, on everyone it was for
+  const N = ((v.names ?? []) as string[]).slice(0, n).map((x) => s(x).toLowerCase().replace(/\s+/g, " ")), now = await efcGetFull(school, base + "/query?telephone=" + encodeURIComponent(phone) + "&pageSize=50").catch(() => ({ code: 0, body: null }));
+  const rows: Row[] = listOf(now.body).filter((m) => N.includes((s(m.firstName) + " " + s(m.lastName)).trim().toLowerCase().replace(/\s+/g, " "))).map((m) => ({ member: s(m.id ?? m.memberId) }));
+  await emergencyFor(s(b.cid), school, await efcLoc(school), rows, phone); const bad = rows.find((r) => /^failed/.test(s(r.contact))); if (rows.length) await sql`insert into ama_os.audit (actor, action, detail) values (${by}, 'joincontact', ${sql.json({ cid: s(b.cid), school, rows } as never)})`;
+  return { ok: true, made, done: true, ...(bad ? { contact: "The emergency contact didn't save in EFC. Add it by hand under Other contacts." } : {}) };
 }

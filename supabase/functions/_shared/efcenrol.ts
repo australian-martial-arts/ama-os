@@ -5,10 +5,12 @@
 //     (familyHeadId), so they share the same parent contact;
 //   - each child is enrolled on their program with their classes a week (1 Per Week 1, Kickstarter 2, Gold 3, Unlimited no limit);
 //   - each child goes in their class group, by martial art and age on the start day;
-//   - a note on each child says what was set.
+//   - a note on each child says what was set;
+//   - the emergency contact on their form goes under Other contacts in EFC (efccontact.ts).
 // Only families whose link AMA OS made are queued, so the joining form switch (off / test / on) decides who this reaches.
 import { sql } from "./amaos.ts";
 import { efcGetFull, efcWrite, efcLoc } from "./efc.ts";
+import { readEmergency, saveEmergency } from "./efccontact.ts";
 
 type Row = Record<string, unknown>;
 const s = (v: unknown) => (v == null ? "" : String(v)).trim();
@@ -89,6 +91,13 @@ async function note(school: string, loc: string, id: string, text: string) {
   return "failed";
 }
 
+/** The emergency contact on the family's latest joining form, on each of these students in turn (one contact, shared by the household). */
+export async function emergencyFor(cid: string, school: string, loc: string, rows: Row[], phone: string) {
+  const e = cid ? readEmergency(s((await sql`select data->>'emergency' as e from ama_os.joins where cid = ${cid} and result like 'ok%' order by id desc limit 1`.catch(() => []))[0]?.e)) : null; if (!e) return;
+  const base = "/version/1/locations/" + loc + "/members";
+  for (const r of rows) if (s(r.member)) r.contact = await saveEmergency((p) => efcGetFull(school, base + p), (m, p, b) => efcWrite(school, m, base + p, b, key()), s(r.member), e, phone);
+}
+
 /** Put one queued family in place. Returns what was done, child by child. */
 export async function enrolFamily(job: Row, force = false) {
   const school = s(job.school), head = s(job.head), d = job.data as Row, fam = d.fam as Family, students = (d.students ?? []) as Student[];
@@ -129,6 +138,7 @@ export async function enrolFamily(job: Row, force = false) {
     } catch (err) { row.error = String((err as Error).message ?? err).slice(0, 200); }
     out.push(row);
   }
+  await emergencyFor(s(job.cid), school, loc, out, fam.phone); // never stops the enrolment: the result is kept beside each student
   return { done: true, start, students: out };
 }
 
@@ -164,7 +174,7 @@ export async function enrolTest() {
   if (!/test/i.test(name + " " + s(m.contactFirstName) + " " + s(m.contactLastName))) return { ok: false, error: "Not a test record: " + name };
   const y = Number(new Date().toLocaleDateString("en-CA", { timeZone: "Australia/Sydney" }).slice(0, 4)) - 10;
   const dob = s(m.dob).slice(0, 10) || y + "-01-01";
-  const job = { school, head, data: { fam: { first: s(m.contactFirstName), last: s(m.contactLastName), phone: s(m.telephoneMobile), email: s(m.email) }, students: [{ name, dob, code: "K", art: "Kung Fu" }], start: "" } };
+  const job = { cid: s(a.cid), school, head, data: { fam: { first: s(m.contactFirstName), last: s(m.contactLastName), phone: s(m.telephoneMobile), email: s(m.email) }, students: [{ name, dob, code: "K", art: "Kung Fu" }], start: "" } };
   const r = await enrolFamily(job as Row, true);
   await sql`insert into ama_os.join_enrol (cid, school, head, data, status, log, done_at) values (${s(a.cid)}, ${school}, ${head}, ${sql.json(job.data as never)}, ${(r as Row).students && ((r as Row).students as Row[]).some((x) => x.error) ? "partial" : "done"}, ${sql.json(r as never)}, now())`;
   await sql`insert into ama_os.audit (actor, action, detail) values ('AMA OS (enrolment test)', 'joinenrol', ${sql.json({ cid: a.cid, school, test: true, ...r } as never)})`.catch(() => {});
