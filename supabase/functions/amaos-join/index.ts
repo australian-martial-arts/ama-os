@@ -14,7 +14,7 @@ import { agreementPdf } from "../_shared/signpdf.ts";
 import { joinPdf } from "../_shared/joinpdf.ts";
 import { joiningTerms } from "../_shared/terms.ts";
 import { fillStudents, namesWrong } from "../_shared/joinnames.ts";
-import { type Agreed, agreedOf, agreedRows, breakdownOf, joinLink, payerNow, planFor, planSent } from "../_shared/efcjoin.ts";
+import { type Agreed, agreedOf, agreedRows, breakdownOf, joinLink, laterDay, payerNow, planFor, planSent } from "../_shared/efcjoin.ts";
 import { flowOurs, joinFlowRun } from "../_shared/joinflow.ts";
 import { photoOn, readPhotos, savePhotos } from "../_shared/joinphoto.ts";
 
@@ -233,6 +233,8 @@ Deno.serve(async (req) => {
           warn = (warn ? warn + "; " : "") + L.skip + ": change that payment, don't set up a second one"; }
         else if ("office" in L && L.office) { await ghl("/contacts/" + cid, "PUT", { customFields: [{ id: F.manual, field_value: "Yes" }] });
           warn = (warn ? warn + "; " : "") + "paid fortnightly or by card, no link made: the office sets it up (" + String(("fail" in L && L.fail) || ("skip" in L && L.skip) || "").slice(0, 100) + ")"; }
+        else if (await laterDay(cid)) { await ghl("/contacts/" + cid, "PUT", { customFields: [{ id: F.manual, field_value: "Yes" }] }); // 2 Jan 2027: the usual link starts now, so a later start without its own link is the office's job
+          warn = (warn ? warn + "; " : "") + "later start, no link made: the office sets it up (" + String(("fail" in L && L.fail) || ("skip" in L && L.skip) || "").slice(0, 100) + ")"; }
         else if ("fail" in L && L.fail) warn = (warn ? warn + "; " : "") + "own EFC link failed, kept the usual link (" + String(L.fail).slice(0, 100) + ")";
       } catch (e) { console.log("join efc link " + cid + " " + e); }
       ours = await flowOurs(/test/i.test(v.first_name + " " + v.last_name)).catch(() => false); // 2 Jan 2027 (Tate): AMA OS or the GHL workflow, never both (joinflow.ts)

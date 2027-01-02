@@ -40,7 +40,7 @@ export function signedCopy(o: { first: string; school: string; students: string[
 
 /** Texts go 8am to 8pm Sydney, as GHL's did. */
 export const awake = (now: number) => { const h = clockOf(now).h; return h >= 8 && h < 20; };
-export type Flow = { by: "amaos"; moved?: boolean; moveTries?: number; out?: boolean; outTries?: number; mail?: string; sent?: { k: Kind; at: string; r: string }[]; stop?: string };
+export type Flow = { by: "amaos"; tagged?: boolean; tagTries?: number; moved?: boolean; moveTries?: number; out?: boolean; outTries?: number; mail?: string; sent?: { k: Kind; at: string; r: string }[]; stop?: string };
 /** The next text, or null when it isn't time (or there are none left). Pure. */
 export function nextText(f: Flow, now: number): Kind | null {
   const done = f.sent ?? [], k = KINDS[done.length]; if (!k || f.stop || !awake(now)) return null;
@@ -52,10 +52,12 @@ export function stageStop(stage: string): string { return /^enrolled/i.test(stag
 /** Everything process() touches, so the order of things can be tested without GHL, EFC or a family. */
 export type Io = {
   now: () => number; payLink: () => Promise<string>; // "" when the office sets it up by hand
-  stage: () => Promise<string>; move: (to: "form" | "manual") => Promise<boolean>; leaveRec: () => Promise<boolean>;
+  stage: () => Promise<string>; move: (to: "form" | "manual") => Promise<boolean>; leaveRec: () => Promise<boolean>; tag: (add: string) => Promise<boolean>;
   newer: () => Promise<boolean>; paid: () => Promise<boolean | null>; // null: EFC didn't answer
   mail: (link: string) => Promise<string>; text: (k: Kind, link: string) => Promise<string>; save: (f: Flow) => Promise<void>;
 };
+/** GHL's own tags for where a family is up to: staff screens (ghl.ts REC_TAGS) and the changed-recommendation text (reclog.ts) read them. */
+export const TAGS = { chase: "in joining chase", link: "efc link sent automatically", office: "awaiting efc payment" };
 const over = (r: string) => !/^failed|^already: failed|^would send|^already: the hub/.test(r); // sent, switched off or can't be sent: go on. Failed: try again
 /** One family, one pass: safe to run again and again. */
 export async function process(f: Flow, tries: (k: string) => Promise<number>, io: Io): Promise<Flow> {
@@ -64,11 +66,13 @@ export async function process(f: Flow, tries: (k: string) => Promise<number>, io
   if (await io.newer()) { f.stop = "a newer recommendation or form"; await keep(); return f; }
   // 1. nobody who has signed is chased for the form
   if (!f.out) { f.outTries = (f.outTries ?? 0) + 1; f.out = await io.leaveRec().catch(() => false) || f.outTries >= 5; await keep(); }
+  // GHL's tags, as its workflow kept them. Its "Joining forms" spreadsheet row is dropped (Tate, 2 Jan 2027: "we use supabase"): the form is in ama_os.joins
+  if (!f.tagged && (f.tagTries ?? 0) < 10) { f.tagTries = (f.tagTries ?? 0) + 1; f.tagged = await io.tag(link ? TAGS.link : TAGS.office).catch(() => false); await keep(); }
   // 2. the card moves on the board staff work from
   if (!f.moved && (f.moveTries ?? 0) < 30) { f.moveTries = (f.moveTries ?? 0) + 1; f.moved = await io.move(link ? "form" : "manual").catch(() => false); await keep(); } // about an hour of tries
   // 3. the signed copy, straight away
   if (!f.mail) { const r = await io.mail(link); if (over(r) || await tries("copy") >= 3) { f.mail = r; await keep(); } }
-  if (!link) { if (f.mail && (f.moved || (f.moveTries ?? 0) >= 30)) { f.stop = "the office sets it up"; await keep(); } return f; } // never a payment text for these
+  if (!link) { if (f.mail && (f.tagged || (f.tagTries ?? 0) >= 10) && (f.moved || (f.moveTries ?? 0) >= 30)) { f.stop = "the office sets it up"; await keep(); } return f; } // never a payment text for these
   // 4. the payment link, then the reminders, each only after checking they still need it
   const k = nextText(f, io.now()); if (!k) { if ((f.sent ?? []).length >= KINDS.length) { f.stop = "all sent"; await keep(); } return f; }
   const st = f.moved ? stageStop(await io.stage()) : ""; if (st) { f.stop = st; await keep(); return f; }
@@ -100,6 +104,8 @@ export async function joinFlowRun(id: number): Promise<string> {
         stage: async () => (await card())?.stage ?? "",
         move: async (to) => { const o = await card(); if (!o) return false; if (stageStop(o.stage)) return true; await (await import("./chase.ts")).moveOpp(o.id, to === "form" ? /^joining form completed/i : /^manual billing/i); await sql`delete from ama_os.cache where key = 'ghl_chase_opps'`.catch(() => {}); return true; },
         leaveRec: async () => { const r = await fetch("https://services.leadconnectorhq.com/contacts/" + cid + "/workflow/" + REC_WORKFLOW, { method: "DELETE", signal: AbortSignal.timeout(15000), headers: { Authorization: "Bearer " + await (await import("./keys.ts")).key("GHL_TOKEN"), Version: "2021-07-28", Accept: "application/json", "content-type": "application/json" } }); return r.ok; },
+        tag: async (add) => { const u = "https://services.leadconnectorhq.com/contacts/" + cid + "/tags", H = { Authorization: "Bearer " + await (await import("./keys.ts")).key("GHL_TOKEN"), Version: "2021-07-28", Accept: "application/json", "content-type": "application/json" };
+          for (const [method, tags] of [["POST", [add]], ["DELETE", [TAGS.chase]]] as const) if (!(await fetch(u, { method, headers: H, body: JSON.stringify({ tags }), signal: AbortSignal.timeout(15000) })).ok) return false; return true; },
         newer: async () => (await sql`select 1 from ama_os.audit where action = 'recsend' and detail->>'cid' = ${cid} and at > ${at} union all select 1 from ama_os.joins where cid = ${cid} and id > ${id} and result like 'ok%' limit 1`).length > 0,
         paid: () => payState(cid),
         mail: async (link) => {

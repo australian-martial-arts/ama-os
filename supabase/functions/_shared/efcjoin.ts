@@ -131,7 +131,7 @@ export async function payerNow(phone: string): Promise<Payer | null> {
     return null;
   } catch (e) { console.log("payer check " + String(e).slice(0, 120)); return own; } // EFC didn't answer: keep to what we know
 }
-const laterDay = async (cid: string) => s(((await sql`select data from ama_os.cache where key = ${"later_start:" + cid}`.catch(() => []))[0]?.data as Row | undefined)?.day);
+export const laterDay = async (cid: string) => s(((await sql`select data from ama_os.cache where key = ${"later_start:" + cid}`.catch(() => []))[0]?.data as Row | undefined)?.day);
 export async function planFor(cid: string, cf: Row, school: string) { return await joinMode() === "off" ? null : planFrom(cf, new Date(), school, await laterDay(cid)); }
 /** The terms of the link a family already has (they come back to the form after sending it). */
 export async function planSent(cid: string) {

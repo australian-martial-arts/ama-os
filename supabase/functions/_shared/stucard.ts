@@ -80,6 +80,8 @@ export async function stuCardNative(name0: string, noMoney: boolean, school: str
     else what = tb + (get("Status") ? ": " + fmt(get("Status")) : "");
     timeline.push({ t: d.getTime(), d: new Intl.DateTimeFormat("en-AU", { timeZone: TZ, day: "numeric", month: "short", year: "numeric" }).format(d), what });
   }
+  // 2 Jan 2027 (Tate: "dont need spreadsheets anymore we use supabase"): signed joining forms from AMA OS's own records, not the "Joining forms" sheet
+  for (const r of await formsFor(Object.keys(fam), one ? first : low(name))) { const d = new Date(r.at as string); timeline.push({ t: d.getTime(), d: new Intl.DateTimeFormat("en-AU", { timeZone: TZ, day: "numeric", month: "short", year: "numeric" }).format(d), what: "Joining form signed" }); }
   timeline.sort((a, b) => b.t - a.t);
   const pick = (kv: [string, string][] | undefined, h: string) => (kv ?? []).find((p) => p[0] === h)?.[1] ?? "";
   const efc = (sections["EFC students"] ?? [])[0] ?? (sections["Grading EFC"] ?? [])[0], gr = (sections["Grading EFC"] ?? [])[0];
@@ -106,6 +108,13 @@ export async function stuCardNative(name0: string, noMoney: boolean, school: str
   return { ok: true, name, facts, timeline: timeline.slice(0, 40), sections: secList, family: Object.keys(family).slice(0, 12), noMoney,
     at: new Intl.DateTimeFormat("en-AU", { timeZone: TZ, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }).format(new Date()),
     found: found.length, native: true };
+}
+
+/** The joining forms this student is on: the family's mobile, and their own name on the form (the whole name, or the first when that's all there is). */
+export async function formsFor(mobiles: string[], name: string): Promise<Row[]> {
+  if (!mobiles.length || !name) return [];
+  return await sql`select at from ama_os.joins j where result like 'ok%' and right(regexp_replace(coalesce(data->>'phone', ''), '\\D', '', 'g'), 9) = any(${mobiles})
+    and exists (select 1 from jsonb_array_elements_text(coalesce(data->'names', '[]'::jsonb)) n where lower(regexp_replace(trim(n), '\\s+', ' ', 'g')) = ${name} or split_part(lower(trim(n)), ' ', 1) = ${name}) order by at desc limit 10`.catch((e) => { console.log("student forms " + String(e).slice(0, 120)); return []; }) as Row[];
 }
 
 /** The hub's tabs AMA OS doesn't copy: taken from the hub's own record (kept an hour), merged into AMA OS's. */
