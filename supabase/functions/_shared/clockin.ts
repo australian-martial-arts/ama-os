@@ -8,6 +8,7 @@ import { hex, pinHash, pinRemember, same } from "./pinstore.ts";
 import { AU } from "./au.ts";
 import { addShift, dep, depQuery, extraTime, meta as depMeta, replaceShift } from "./deputy.ts";
 import { cached, cachedNow } from "./ghl.ts";
+import { type Brk, breakOf, rosterBreak } from "./depshift.ts";
 
 // 9 Dec 2026 (Tate): which app the tablets clock staff in to: Deputy (as before) or Matside (AMA's own rostering app, the rs_* tables in this
 // project, reached only through the ama_ms.ms_* functions, set up by an owner: supabase/owner/0051_matside_clock_owner.sql). The "clockApp" check-in rule, set in AMA OS (Check-in tablets) by Mark or Tate.
@@ -43,9 +44,9 @@ async function openTs(emp: number): Promise<Record<string, unknown>[]> {
   return (await depQuery("Timesheet", { s1: { field: "Employee", type: "eq", data: emp }, s2: { field: "IsInProgress", type: "eq", data: true } })).filter((t) => !t.Discarded);
 }
 /** End a timesheet now. */
-async function endTs(id: number): Promise<TS> {
+async function endTs(id: number, brk = 0): Promise<TS> {
   if (await clockApp() === "matside") return await msJ(sql`select ama_ms.ms_end(${id}, 0, '') as j`) as TS;
-  return await dep("supervise/timesheet/end", { method: "POST", body: JSON.stringify({ intTimesheetId: id, intMealbreakMinute: 0 }) }) as TS;
+  return await dep("supervise/timesheet/end", { method: "POST", body: JSON.stringify({ intTimesheetId: id, intMealbreakMinute: brk }) }) as TS;
 }
 
 // 9 Dec 2026: the app's people and areas kept in AMA OS's cache for 10 minutes, so a fresh copy of the function doesn't wait on it
@@ -144,7 +145,7 @@ async function stateOfEmp(emp: number, school: string, fresh = false) {
     // 9 Dec 2026: the shift they clocked in for (linked to the timesheet, else their shift today around that time), for "over the rostered finish"
     const r = d.ro.find((x) => Number(x.MatchedByTimesheet) === Number(live.Id)) ?? d.ro.find((x) => Number(x.Employee) === e.id && Number(x.StartTime) <= ls + 3 * 3600 && Number(x.EndTime) >= ls);
     return { emp: e.id, live: { id: Number(live.Id), start: ls, unit: Number(live.OperationalUnit), school: u?.school ?? "", area: u?.name ?? "",
-      rid: r ? Number(r.Id) : 0, rEnd: r ? Number(r.EndTime) : 0 }, here: here(u?.school ?? "") }; }
+      rid: r ? Number(r.Id) : 0, rEnd: r ? Number(r.EndTime) : 0, brk: breakOf(live, Math.floor(now)), rBrk: rosterBreak(r) }, here: here(u?.school ?? "") }; }
   const shifts: Shift[] = d.ro.filter((r) => Number(r.Employee) === e.id && Number(r.EndTime) > now && !r.MatchedByTimesheet).map((r) => { const u = U.get(Number(r.OperationalUnit));
     return { roster: Number(r.Id), start: Number(r.StartTime), end: Number(r.EndTime), unit: Number(r.OperationalUnit), school: u?.school ?? "", area: u?.name ?? "" }; })
     .sort((a, b) => a.start - b.start);
@@ -448,7 +449,8 @@ async function clockFor0(dev: { id: string; school: string; name: string }, b: R
 /** 9 Dec 2026 (Tate): clock out, with the reason when it is past the rostered finish.
  *  forgot: the timesheet finishes at the rostered time. extended (a manager only): the Deputy shift is extended to now (AMA OS's
  *  extra time, logged on the hub's Shift changes tab) and they are clocked out now. */
-async function clockOut(emp: number, live: { id: number; start: number; unit: number; rid: number; rEnd: number }, why: string, boss: string | null, who: string) {
+// 2 Jan 2027: brk = the unpaid break minutes Deputy is told (the break recorded on the timesheet; before, always 0, which could lose it)
+async function clockOut(emp: number, live: { id: number; start: number; unit: number; rid: number; rEnd: number; brk: Brk }, why: string, boss: string | null, who: string, where = "check-in tablet", brk = live.brk.mins) {
   const now = Math.floor(Date.now() / 1000), over = overOf(live);
   const ended = async () => !(await openTs(emp)).some((t) => Number(t.Id) === live.id), app = await clockApp();
   let extra = "";
@@ -460,20 +462,72 @@ async function clockOut(emp: number, live: { id: number; start: number; unit: nu
     extra = r.ok ? " Shift extended by " + mins + " min to " + hm(live.rEnd + mins * 60) + "." : " The shift couldn't be extended in Deputy (" + String((r as { error?: string }).error ?? "") + "): fix it when approving.";
   }
   if (app === "matside" && over && why === "forgot" && live.rEnd > live.start) { // finish at the rostered time, in one step
-    await msJ(sql`select ama_ms.ms_end(${live.id}, ${live.rEnd}, ${"Forgot to clock out: finished at the rostered time (check-in tablet" + (boss ? ", " + boss : "") + ")"}) as j`); await forget();
+    await msJ(sql`select ama_ms.ms_end(${live.id}, ${live.rEnd}, ${"Forgot to clock out: finished at the rostered time (" + where + (boss ? ", " + boss : "") + ")"}) as j`); await forget();
     return { ok: true, msg: "Clocked out at your rostered finish, " + hm(live.rEnd) + "." };
   }
-  const e = await endTs(live.id);
+  const e = await endTs(live.id, brk);
   await forget();
   const done = !!e && Number(e.Id) === live.id && e.IsInProgress === false && Number(e.EndTime) > 0; // Deputy answers with the ended timesheet; ask again only if it didn't
   if (!done && !(await ended())) return { ok: false, error: "Deputy didn't confirm it. Clock out in the Deputy app." };
   if (over && why === "forgot" && live.rEnd > live.start) { // finish at the rostered time
-    try { await dep("supervise/timesheet/update", { method: "POST", body: JSON.stringify({ intTimesheetId: live.id, intStartTimestamp: live.start, intEndTimestamp: live.rEnd, intMealbreakMinute: 0, intOpunitId: live.unit, strComment: "Forgot to clock out: finished at the rostered time (check-in tablet" + (boss ? ", " + boss : "") + ")" }) });
+    try { await dep("supervise/timesheet/update", { method: "POST", body: JSON.stringify({ intTimesheetId: live.id, intStartTimestamp: live.start, intEndTimestamp: live.rEnd, intMealbreakMinute: brk, intOpunitId: live.unit, strComment: "Forgot to clock out: finished at the rostered time (" + where + (boss ? ", " + boss : "") + ")" }) });
       const t2 = await dep("resource/Timesheet/" + live.id) as Record<string, unknown>;
       return { ok: true, msg: Number(t2?.EndTime) === live.rEnd ? "Clocked out at your rostered finish, " + hm(live.rEnd) + "." : "Clocked out. Deputy didn't take the " + hm(live.rEnd) + " finish, so a manager will fix it when approving." };
     } catch (e) { console.error("clock forgot", String(e)); return { ok: true, msg: "Clocked out. Deputy didn't take the " + hm(live.rEnd) + " finish, so a manager will fix it when approving." }; }
   }
+  if (brk) { // did Deputy take the break off? (within 2 minutes)
+    const t = done ? e! : await dep("resource/Timesheet/" + live.id).catch(() => null) as TS, off = t ? (Number(t.EndTime) - Number(t.StartTime)) / 60 - Number(t.TotalTime) * 60 : 0;
+    extra += t && Math.abs(off - brk) <= 2 ? " Your " + brk + " minute break is recorded." : " Deputy may not have your " + brk + " minute break, so tell your manager.";
+  }
   return { ok: true, msg: "Clocked out at " + hm(now) + "." + extra };
+}
+
+/** 2 Jan 2027 (Tate: "make it clock you out on Deputy, not open Deputy"): the signed-in person's own running Deputy timesheet, read fresh. */
+async function mineNow(me: { email?: string }) {
+  if (await clockApp() !== "deputy") return { bad: { ok: false, error: "The clock has moved to Matside. Reload this page." } };
+  const r = await sql`select email, name from ama_os.staff where email = ${s(me.email)} and active limit 1`; if (!r.length) return { bad: { ok: false, error: "AMA OS couldn't find your staff record." } };
+  const st: Staff = { key: s(r[0].email), name: s(r[0].name), phone: "" }, x = await stateOf(st, "", true); if ("error" in x) return { bad: { ok: false, deputy: true, error: s(x.error) } };
+  return { st, emp: x.emp, live: x.live ?? null };
+}
+const homeLog = (st: Staff, action: string, detail: Record<string, unknown>) => sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${st.name}, ${st.key}, 'staff', ${action}, ${sql.json(detail as never)})`.catch(() => {});
+const NO_ANSWER = { ok: false, deputy: true, error: "Deputy didn't answer. Try again, or do it in Deputy." };
+/** Clock out on the shift card: ends the timesheet, as the check-in tablet does (no PIN: they are signed in). More than 10 minutes past the
+ *  rostered finish it asks which first: forgot = finish at the rostered time; worked = finish now (the shift isn't extended, so the manager approves
+ *  the extra). With a break rostered and none recorded it asks if they took it, so an unpaid break isn't paid, or a missed one docked. */
+export async function selfOut(me: { email?: string }, why: string, took = "") {
+  let st: Staff | null = null, id = 0, res: Record<string, unknown>;
+  try {
+    const x = await mineNow(me); if (x.bad) return x.bad; st = x.st; const live = x.live;
+    if (!live) return { ok: true, already: true, msg: "You're already clocked out on Deputy." };
+    id = live.id;
+    if (live.brk.on) return { ok: false, error: "You're on a break. Finish your break first, then clock out." };
+    if (live.brk.paid) return { ok: false, deputy: true, error: "You recorded a rest break in Deputy, so clock out there to keep it." };
+    if (overOf(live) && why !== "forgot" && why !== "worked") return { ok: false, ask: true, rEnd: hm(live.rEnd), now: hm(Date.now() / 1000) };
+    if (live.rBrk && !live.brk.mins && took !== "yes" && took !== "no") return { ok: false, askBreak: live.rBrk };
+    const mins = live.brk.mins || (took === "yes" ? live.rBrk : 0);
+    res = await clockOut(x.emp, live, why === "forgot" ? "forgot" : "", null, st.name, "AMA OS home page", mins);
+    if (res.ok) res.at = new Date(why === "forgot" && overOf(live) && /rostered finish/.test(s(res.msg)) ? live.rEnd * 1000 : Date.now()).toISOString();
+  } catch (e) { console.error("self clock out", String(e)); res = { ...NO_ANSWER }; }
+  if (st) await homeLog(st, "clocked out on the home page", { timesheet: id, why, took, ok: !!res.ok });
+  return res.ok ? res : { ...res, deputy: true };
+}
+/** Go on break / finish break on the shift card, for a shift with a break rostered. Deputy's one call turns the break on or off, so their
+ *  timesheet is read first (a second tap never undoes the first) and again after, to be sure. */
+export async function selfBreak(me: { email?: string }, on: boolean) {
+  let st: Staff | null = null;
+  try {
+    const x = await mineNow(me); if (x.bad) return x.bad; st = x.st; const live = x.live, now = () => Math.floor(Date.now() / 1000);
+    if (!live) return { ok: false, error: "You aren't clocked in on Deputy." };
+    const done = (b: Brk) => ({ ok: true, on: b.on, since: b.on ? new Date((b.since || now()) * 1000).toISOString() : null, taken: b.on ? 0 : b.mins,
+      msg: b.on ? "Your break started at " + hm(b.since || now()) + (live.rBrk ? ". It's " + live.rBrk + " minutes, so be back by " + hm((b.since || now()) + live.rBrk * 60) + "." : ".") : "Your break is finished" + (b.mins ? ": " + b.mins + " minutes." : ".") });
+    if (live.brk.on === on) return done(live.brk);
+    if (on && !live.rBrk) return { ok: false, error: "This shift doesn't have a break in Deputy. Ask a manager." };
+    await dep("supervise/timesheet/pause", { method: "POST", body: JSON.stringify({ intTimesheetId: live.id, intMealbreakMinute: 0 }) });
+    await forget();
+    const t = await dep("resource/Timesheet/" + live.id) as Record<string, unknown>, b = breakOf(t ?? {}, now() + 5), ok = b.on === on;
+    await homeLog(st, on ? "went on break on the home page" : "finished a break on the home page", { timesheet: live.id, ok, ...(ok ? {} : { slots: t?.Slots ?? null, meal: t?.MealbreakSlots ?? null, running: t?.IsInProgress ?? null }) });
+    return ok ? done(b) : { ok: false, deputy: true, check: true, error: "Deputy didn't confirm your break. Check it in Deputy before you tap again." };
+  } catch (e) { console.error("self break", String(e)); await forget(); if (st) await homeLog(st, "break on the home page", { on, ok: false }); return { ...NO_ANSWER, check: true, error: "Deputy didn't answer, so the break may or may not have changed. Check it in Deputy." }; }
 }
 
 /** 9 Dec 2026 (Tate): is this person working today? Rostered today or clocked in today in Deputy (first name, as AMA OS staff are
@@ -602,18 +656,7 @@ export async function admWarm() { const h = Number(new Intl.DateTimeFormat("en-G
 /** 21 Dec 2026 (Tate: "breaks count as out"): a Deputy timesheet whose break has started and not ended. Deputy keeps breaks in the
  *  timesheet's Slots (a break slot: type "B" / named a break, with a start and no end yet, or an end still to come) and, in some accounts,
  *  in MealbreakSlots as "start-end" pairs of Unix times ("start-" while the break is running). Matside has no breaks. */
-function onBreak(t: Record<string, unknown>, now: number) {
-  const n = (v: unknown) => Number(v) || 0;
-  for (const x of (Array.isArray(t.Slots) ? t.Slots : []) as Record<string, unknown>[]) {
-    const brk = String(x.strType ?? x.type ?? "").toUpperCase() === "B" || /break/i.test(String(x.strTypeName ?? x.typeName ?? x.strType ?? ""));
-    if (!brk || x.blnEmptySlot === true) continue;
-    const st = n(x.intUnixStart ?? x.intStart), en = n(x.intUnixEnd ?? x.intEnd);
-    if (st && st <= now + 60 && st > 1e9 && (!en || en > now)) return true;
-  }
-  const mb = String(t.MealbreakSlots ?? "");
-  for (const p of mb.split(/[,;]/)) { const m = /^\s*(\d{9,11})\s*-\s*(\d{9,11})?\s*$/.exec(p); if (m && Number(m[1]) <= now + 60 && (!m[2] || Number(m[2]) > now)) return true; }
-  return false;
-}
+const onBreak = (t: Record<string, unknown>, now: number) => breakOf(t, now).on; // 2 Jan 2027: one reader of Deputy breaks (depshift.ts)
 export async function adminOn(school: string, real = false): Promise<{ school: string; people: { name: string; area: string; since: string; app: string }[]; errors: string[]; forced?: string }> {
   const rr = await sql`select name, value from ama_os.connections where name in ('ADMIN_ON_PEOPLE', 'ADMIN_ON_FORCE')`.catch(() => []);
   const force = s(rr.find((x) => x.name === "ADMIN_ON_FORCE")?.value).toLowerCase(), r = rr.filter((x) => x.name === "ADMIN_ON_PEOPLE");
