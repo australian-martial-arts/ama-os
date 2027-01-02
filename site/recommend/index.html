@@ -304,7 +304,7 @@ body{background:#eceee8 !important}
     on1('exFind', function () { look(true); }); on1('exChk', function () { look(false); });
     if (L) L.pays.forEach(function (p, i) { on1('exOpen' + i, function () { if (!p.url) try { navigator.clipboard.writeText(p.who).catch(function () {}); } catch (e) {} window.open(p.url || 'https://app.efcaquila.net', '_blank', 'noopener'); }); });
     on1('exStart', function () { var s = [L.next, L.until].filter(Boolean).sort().pop(); if (!$('amaLaterChk').checked) $('amaLaterChk').click(); setTimeout(function () { set($('amaLaterDate'), s); draw(); }, 60); });
-    [].forEach.call(b.querySelectorAll('.exW'), function (x) { x.oninput = function () { var v = x.value.replace(/[^0-9.]/g, ''); L.kids[+x.dataset.i].week = v === '' || isNaN(+v) ? '' : +v; tot(); }; });
+    [].forEach.call(b.querySelectorAll('.exW'), function (x) { x.oninput = function () { var v = x.value.replace(/[^0-9.]/g, ''); L.kids[+x.dataset.i].week = v === '' || isNaN(+v) ? '' : +v; tot(); tags(); }; });
   }
   function today() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
   // who is new, kept in step with the names typed, and the same label on each person's box
@@ -312,7 +312,7 @@ body{background:#eceee8 !important}
     var ok = on() && L && key === now(), fresh = [];
     rows().forEach(function (r, i) { var n = r.querySelector('.snm'), m = r.querySelector('.mem'), t = r.querySelector('.exTag'); if (!ok) { if (t) t.remove(); return; }
       var k = kidAt(i), nm = n ? n.value.trim() : ''; if (!t) { t = document.createElement('div'); t.className = 'exTag'; t.style.cssText = 'display:inline-block;border-radius:8px;padding:3px 10px;margin:0 0 8px;font-size:13px;font-weight:600'; r.insertBefore(t, r.firstChild); }
-      var tx = k ? 'Current member' + (k.since ? ', since ' + day(k.since).replace(/^\w+,? /, '') : '') : 'New member'; if (t.textContent !== tx) t.textContent = tx; t.style.background = k ? '#e6ebe8' : '#ffd200'; t.style.color = '#16261b';
+      var tx = k ? 'Current member' + (k.since ? ', since ' + day(k.since).replace(/^\w+,? /, '') : '') + (Number(k.week) > 0 && m && m.value ? (m.value === k.tier ? ' \u00b7 stays on ' + usd(k.week) + ' a week' : ' \u00b7 pays ' + usd(k.week) + ' a week now, changing to the normal price') + ', no uniform or joining fee' : '') : 'New member'; if (t.textContent !== tx) t.textContent = tx; t.style.background = k ? '#e6ebe8' : '#ffd200'; t.style.color = '#16261b';
       if (!k) fresh.push(esc(nm || 'Name not typed yet') + (m && m.value && typeof TIERS !== 'undefined' && TIERS[m.value] ? ' \u00b7 ' + esc(TIERS[m.value].name) : '')); });
     var o = $('exNew'); if (o) o.innerHTML = fresh.length ? fresh.map(function (x) { return '<div>' + x + '</div>'; }).join('') : '<div>Nobody new: this only changes what the family pays.</div>'; }
   document.addEventListener('input', function (e) { if (e.target && e.target.closest && e.target.closest('#students')) tags(); });
