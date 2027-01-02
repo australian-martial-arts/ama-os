@@ -8,7 +8,7 @@ const num = (v: unknown) => /^\d+(\.\d{1,2})?$/.test(s(v)) ? Number(s(v)) : NaN;
 const and = (a: string[]) => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
 
 export function planOf(raw: unknown, bill: string): { ok: false; error: string } | { ok: true; who: Who[]; was: number; week: number; students: string; current: string; next: string; price: string; billing: string } {
-  const who = (Array.isArray(raw) ? raw as Row[] : []).slice(0, 12).map((x) => { const next = s(x.next).slice(0, 60), moves = !!next; return { id: s(x.id), name: s(x.name).slice(0, 80), cur: s(x.cur).slice(0, 60), now: num(x.now), next, to: moves ? num(x.to) : num(x.now), moves }; });
+  const who = (Array.isArray(raw) ? raw as Row[] : []).slice(0, 12).map((x) => { const next = s(x.next).slice(0, 160), moves = !!next; return { id: s(x.id), name: s(x.name).slice(0, 80), cur: s(x.cur).slice(0, 160), now: num(x.now), next, to: moves ? num(x.to) : num(x.now), moves }; });
   if (!who.length) return { ok: false, error: "Find the family in EFC first." };
   const noNow = who.find((x) => !(x.now >= 0)); if (noNow) return { ok: false, error: "Put in what " + noNow.name + " pays now." };
   const mv = who.filter((x) => x.moves); if (!mv.length) return { ok: false, error: "Pick who is changing and their new membership." };

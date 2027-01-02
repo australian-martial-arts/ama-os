@@ -346,6 +346,11 @@ body{background:#eceee8 !important}
       if (old) { r.kids.forEach(function (x) { old.kids.forEach(function (y) { if (y.id === x.id) { x.week = y.week; x.guess = y.guess; x.to = y.to; } }); }); } // what staff corrected stays
       L = r; key = k; if (!first && !r.clear) err = 'EFC still shows it as on. It can take a minute after you cancel it.'; if (!$('existName').value.trim() && r.kids[0]) $('existName').value = r.kids[0].name; if (first) fill(); draw(); },
       function () { busy = false; err = 'Could not reach AMA OS. Try again.'; if (old) old.clear = false; draw(); }); }
+  // 2 Jan 2027 (Tate): "Add family member" on the family page opens this already on Yes, with the family found in EFC. Read before the page's own prefill clears it
+  var ask = null; try { ask = JSON.parse(localStorage.getItem('ama_rec_prefill') || 'null'); } catch (e) {} if (!ask || !ask.ex || !ask.phone || Date.now() - ask.ts > 18e5) ask = null;
+  var tries = 0; function start() { if (!ask || tries++ > 60) return; var go = $('exist') && $('ph') && rows().length && rows()[0].querySelector('.sdob') && typeof window.AMAOS_API === 'function' && $('ph').value.replace(/\D/g, '').slice(-9) === String(ask.phone).replace(/\D/g, '').slice(-9);
+    if (!go) return setTimeout(start, 250); set($('exist'), 'Yes'); if (!on()) return; set($('existName'), ask.ex); var c = $('exist').closest('.card'); if (c) c.scrollIntoView({ block: 'start' }); if ($('loc').value) look(true); }
+  setTimeout(start, 250);
   // nothing is sent until it's all right (registered before the page's own steps, so nothing is logged either)
   document.addEventListener('click', function (e) { var a = e.target && e.target.closest && e.target.closest('#agree'); if (!a || !on()) return; var w = why(); sentNote(); if (!w) return;
     e.stopImmediatePropagation(); e.preventDefault(); var o = $('err2'); if (o) { o.textContent = w; o.classList.remove('hide'); } }, true);

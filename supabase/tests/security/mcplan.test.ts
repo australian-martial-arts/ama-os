@@ -46,3 +46,6 @@ Deno.test("old prices: an upgrade is priced from the sheet they joined on, never
   assertEquals(at(A, "K", 36, "2022-08-01", "G"), [48, "rate"]); assertEquals(at(A, "K", 39, "2025-04-01", "W"), [25, "rate"]); assertEquals(at(A, "K", 36, "2022-05-01", "U"), [51, "rate"]); assertEquals(at(A, "K", 36, "2022-05-01", "P"), null, "not on their list: staff type it"); assertEquals(g.AMA_THEN({ tier: "K", week: 53, since: "2026-02-01" }, "G", R)!.est, true); assertEquals(g.AMA_THEN({ tier: "K", week: 48, since: "2023-02-01" }, "G", R)!.est, false);
   assertEquals(at(R, "K", 63, "2023-05-01", "G", "Kickstarter $48 + Black Belt Club $15"), null); assertEquals(at(R, "K", 48, "2023-05-01", "K"), null);
 });
+Deno.test("change: an extra on its own is a change, and long names of extras aren't cut off", () => {
+  const next = "Kickstarter + Black Belt Club + Kickboxing + Tricking + X-treme Team", p = planOf([{ ...sam, next, to: 113 }, ava], "a week"); assert(p.ok); assertEquals([p.next, p.week], [next, 161]);
+});

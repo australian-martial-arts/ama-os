@@ -1082,6 +1082,7 @@
       ck: [function () { return typeof CKA !== 'undefined' && CUR === 'ckadmin' && CKA.tab && CKA.tab !== 'home' ? CKA.tab : ''; }, function (v) { if (typeof CKA !== 'undefined') CKA.tab = v; }],
       ckqr: [function () { return (typeof CKA !== 'undefined' && CKA.qr) || ''; }, function (v) { if (typeof CKA !== 'undefined') CKA.qr = v; }], // 13 Dec 2026 (Tate): a tablet's QR (#/ckadmin?ckqr=...)
       camp: [function () { return CPV.tab; }, function (v) { CPV.tab = v; }], camphelp: [function () { return CPH.view; }, function (v) { CPH.view = v; }],
+      mcf: [function () { return CUR === 'mc2' && MCV.page ? MCV.page : ''; }, function (v) { MCV.want = /^[+\d ]{8,16}$/.test(v) ? v : ''; }], // 2 Jan 2027: one family's change form
       cx: [function () { return CXV.tab; }, function (v) { CXV.tab = v; }], efc: [function () { return EFV.tab; }, function (v) { EFV.tab = v; }],
       ih: [function () { return IHV.tab; }, function (v) { IHV.tab = v; }], pv: [function () { return PVV.tab; }, function (v) { PVV.tab = v; }],
       pay: [function () { return PY.tab; }, function (v) { PY.tab = v; }], stock: [function () { return SK.loc; }, function (v) { SK.loc = v; }],
@@ -4800,7 +4801,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
        tool filled in from the trial. Before this the button only changed its label (the hub's AMA_OPEN_REC wasn't in AMA OS). */
     window.AMA_OPEN_REC = function (p) {
       p = p || {};
-      try { localStorage.setItem('ama_rec_prefill', JSON.stringify({ ts: Date.now(), first: p.first || '', last: p.last || '', phone: p.phone || '', email: p.email || '', loc: p.loc || '', kid1: p.kid1 || '', kid2: p.kid2 || '', cls: p.cls || '', eventId: p.eventId || '', cid: p.cid || '' })); } catch (e) {}
+      try { localStorage.setItem('ama_rec_prefill', JSON.stringify({ ts: Date.now(), first: p.first || '', last: p.last || '', phone: p.phone || '', email: p.email || '', loc: p.loc || '', kid1: p.kid1 || '', kid2: p.kid2 || '', cls: p.cls || '', eventId: p.eventId || '', cid: p.cid || '', ex: p.ex || '' })); } catch (e) {}
       try { if (p.ff) { localStorage.setItem('ama_rec_ff', JSON.stringify(Object.assign({ ts: Date.now() }, p.ff))); sessionStorage.setItem('ama_rec_ref', JSON.stringify({ ts: Date.now(), ref: p.ff.ref || '' })); } } catch (e) {}
       location.href = '/recommend/'; return true;
     };
@@ -4900,8 +4901,11 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
        Hub mcStart_/mcDone_, run by AMA OS; the family's text goes once 'Membership changes' is switched to AMA OS in Automations. */
     var MCV = {};
     var mcStage = function (x) { return /^signed/i.test(x.status) ? 'signed' : /^sent/i.test(x.status) ? 'sent' : /withdrawn/i.test(x.status) ? 'wd' : 'done'; };
-    function loadMc(fresh) { var el = $('tabMc'); if (!el.innerHTML) el.innerHTML = '<h2 class="sec">Membership changes</h2><p class="note">Loading…</p>';
-      var cb = function (j) { if (CUR !== 'mc2') return; MCV.d = j; drawMc(); }; if (fresh) hubAct({ kind: 'mclist' }, true).then(cb); else hubRead({ kind: 'mclist' }, 'mc2', cb); }
+    function loadMc(fresh) { var el = $('tabMc'), want = MCV.want; MCV.want = ''; MCV.page = want && mcDdr() && window.AMAOS_MCFAM ? want : ''; if (MCV.page) return mcPage(el); if (!el.innerHTML || $('mcPageBack')) el.innerHTML = '<h2 class="sec">Membership changes</h2><p class="note">Loading…</p>';
+      var cb = function (j) { if (CUR !== 'mc2' || MCV.page) return; MCV.d = j; drawMc(); }; if (fresh) hubAct({ kind: 'mclist' }, true).then(cb); else hubRead({ kind: 'mclist' }, 'mc2', cb); }
+    // the change form for one family, on its own page: Back (here, the top bar or the phone's) goes to the family it came from
+    function mcPage(el) { var mob = MCV.page, from = MCV.from, back = function () { MCV.page = ''; if (from && OS_PLACE.depth > 0) history.back(); else if (window.AMA_FAMILY_OPEN) window.AMA_FAMILY_OPEN(mob); }; MCV.from = false;
+      el.innerHTML = '<button type="button" class="chip" id="mcPageBack">\u2190 Back to the family</button><h2 class="sec" style="margin-top:12px">Change membership</h2><div id="mcBox"></div>'; $('mcPageBack').onclick = back; mcForm({ mcMobile: mob, close: back }); }
     function drawMc() {
       var el = $('tabMc'), j = MCV.d; if (!j || !j.ok) { el.innerHTML = '<h2 class="sec">Membership changes</h2><p class="msg err">' + esc((j && j.error) || 'Could not load.') + '</p>'; return; }
       var all = (j.items || []).map(function (x) { x.stage = mcStage(x); return x; });
@@ -4930,8 +4934,8 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     function mcDdr() { return MC_DDR_FOR.indexOf(ME.first) >= 0 || MC_DDR_FOR.indexOf('*') >= 0 ? '<div class="exDdr" style="border-radius:10px;padding:12px 14px;margin:10px 0;background:#9b1c1c;color:#fff;font-weight:700;font-size:16px">MUST COMPLETE DDR IN PERSON!</div>' : ''; }
     function mcForm(pre) {
       pre = pre || {}; var box = $('mcBox'); if (!box) return;
-      if (mcDdr() && window.AMAOS_MCFAM) return window.AMAOS_MCFAM({ box: box, pre: pre, esc: esc, hubAct: hubAct, api: api, ddr: mcDdr(), done: function (r) {
-        MCV.flash = r.sent ? 'Sent as ' + r.id + '. Once they sign, set up the new payment in EFC and tap Done in EFC.' : 'Saved as ' + r.id + ', but the text did not go: ' + (r.result || ''); box.innerHTML = ''; loadMc(true); } });
+      if (mcDdr() && window.AMAOS_MCFAM) return window.AMAOS_MCFAM({ box: box, pre: pre, esc: esc, hubAct: hubAct, api: api, ddr: mcDdr(), close: pre.close, done: function (r) {
+        MCV.flash = r.sent ? 'Sent as ' + r.id + '. Once they sign, set up the new payment in EFC and tap Done in EFC.' : 'Saved as ' + r.id + ', but the text did not go: ' + (r.result || ''); box.innerHTML = ''; loadMc(true); setTimeout(osPlaceSave, 0); window.scrollTo(0, 0); } });
       var pad = function (n) { return (n < 10 ? '0' : '') + n; }, ymd = function (d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }, today = ymd(new Date()), C = { fam: null, kids: [] };
       var lab = function (t, id) { return '<label class="hf-l"' + (id ? ' for="' + id + '"' : '') + '>' + t + '</label>'; };
       var F = function (id, label, type, extra) { return lab(label, id) + '<input id="' + id + '" type="' + (type || 'text') + '" value="' + esc(pre[id] || '') + '"' + (extra || '') + '>'; };
@@ -7923,6 +7927,9 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         [['hold', 'Hold request form'], ['cx', 'Start cancellation form']].forEach(function (k) { var x = A[k[0]]; if (!x) return; var hid = x.style.display === 'none'; x.removeAttribute('style'); x.className = 'fv-act'; if (hid) x.hidden = true; ac.appendChild(x); });
         var mc = document.createElement('button'); mc.type = 'button'; mc.className = 'fv-act'; mc.textContent = 'Change membership'; mc.hidden = !S.member || !f.mobile;
         mc.onclick = function () { fvTab(fv, 'ov'); var c = b.querySelector('.fx-mc'); if (c) { c.scrollIntoView({ block: 'start', behavior: 'smooth' }); var nb = c.querySelector('[data-mcnew]'); if (nb && !nb.hidden) nb.click(); } }; ac.appendChild(mc);
+        /* 2 Jan 2027 (Tate): members don't need the Next step box ("No action needed right now"); instead, Add family member: the recommendation with this family already found in EFC. Mark and Tate first */
+        fv.__mem = S.member && mcDdr() && f.mobile; if (fv.__mem) { var af = document.createElement('button'); af.type = 'button'; af.className = 'fv-act'; af.dataset.addfam = '1'; af.textContent = 'Add family member';
+          af.onclick = function () { var nm = String(f.title || '').replace(/['\u2019]s family$/i, '').trim().split(/\s+/); window.AMA_OPEN_REC({ first: nm[0] || '', last: nm.slice(1).join(' '), phone: f.mobile, email: f.email || '', loc: f.school || (mem[0] || {}).school || '', cid: f.cid || '', ex: (mem[0] || {}).name || '' }); }; ac.appendChild(af); }
         if (!ac.querySelector('.fv-act:not([hidden])')) ac.hidden = true;
         var f3 = !!(window.AMA_FAM3 && window.AMA_FAM3.on(ME.first) && f.mobile); // 29 Dec 2026 (Tate): the new family page (fampage.js)
         head.remove(); b.insertBefore(fv, b.firstChild); if (!f3) famBelts(f, fv);
@@ -7954,7 +7961,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       var card = function (re) { return Array.prototype.filter.call(b.querySelectorAll('.fw-card'), function (c) { return re.test((c.querySelector('.fw-lab') || {}).textContent || ''); })[0]; };
       var need = b.querySelector('.fx-need'); if (need && need.parentNode !== ov) ov.insertBefore(need, ov.firstChild);
       var nx = b.querySelector('.fx-next'), acts = b.querySelector('.fx-acts');
-      if (nx && !nx.closest('.fv-next')) { var nc = document.createElement('div'); nc.className = 'fv-card fv-next'; nc.innerHTML = '<h3>Next step</h3>'; nc.appendChild(nx); if (acts) nc.appendChild(acts); ov.insertBefore(nc, fv.__kids); }
+      if (nx && !nx.closest('.fv-next')) { var nc = document.createElement('div'); nc.className = 'fv-card fv-next'; nc.innerHTML = '<h3>Next step</h3>'; nc.appendChild(nx); if (acts) nc.appendChild(acts); ov.insertBefore(nc, fv.__kids); if (fv.__mem && /^member$/i.test(((nx.querySelector('b') || {}).textContent || '').trim()) && /No action needed/.test(nx.textContent)) nc.hidden = true; }
       /* 12 Dec 2026 (Bianca: "how can I send a recommendation to enrol the younger daughter?"): every family can be sent a recommendation,
          not only after a trial (a brother or sister joining, an enquiry ready to enrol). Opens the recommendation tool with the parent filled in. */
       if (acts && !acts.querySelector('[data-sendrec], .fx-recany') && hubRoleKey() !== 'instructor') { var rb = document.createElement('button'); rb.type = 'button'; rb.className = 'mw-more fx-recany'; rb.textContent = 'Send recommendation';
@@ -8027,9 +8034,8 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         box.querySelector('[data-mcnew]').onclick = form;
       };
       var form = function () {
-        // 2 Jan 2027 (Tate: "looks ugly"): the same form as Holds & changes, with this family looked up in EFC. Mark's and Tate's logins first, as there.
-        if (mcDdr() && window.AMAOS_MCFAM) { var nb = box.querySelector('[data-mcf]'); return window.AMAOS_MCFAM({ box: nb, pre: { mcMobile: f.mobile }, esc: esc, hubAct: hubAct, api: api, ddr: mcDdr(), done: function (r) { draw();
-          box.querySelector('[data-mcf]').innerHTML = '<p class="msg ' + (r.sent ? 'ok">Sent as ' + esc(r.id) + '. Once they sign, set up the new payment in EFC and tap Done in EFC.' : 'err">Saved as ' + esc(r.id) + ', but the text did not go: ' + esc(r.result || '')) + '</p>'; } }); }
+        // 2 Jan 2027 (Tate: "have it open a new page like the rec"): the form from Holds & changes on a page of its own, this family looked up in EFC. Mark and Tate first, as there.
+        if (mcDdr() && window.AMAOS_MCFAM) { MCV.want = String(f.mobile || ''); MCV.from = true; return go('mc2'); }
         var fb = box.querySelector('[data-mcf]'), I2 = function (id, label, type, val) { return '<label style="display:block;font-weight:600;margin:8px 0 3px">' + label + '</label><input data-k="' + id + '" type="' + (type || 'text') + '" value="' + esc(val || '') + '" style="width:100%">'; };
         fb.innerHTML = '<div class="box" style="margin:8px 0"><div style="display:grid;grid-template-columns:1fr 1fr;gap:0 12px">' + I2('first', 'Parent first name', '', nm.split(' ')[0]) + I2('holder', 'Account holder', '', nm) + I2('mobile', 'Mobile', 'tel', f.mobile) + I2('email', 'Email', 'email', f.email) + '</div>' +
           I2('students', 'Students', '', kids.map(function (k) { return k.name; }).join(', ')) + I2('school', 'School', '', f.school || (kids[0] && kids[0].school) || '') +
