@@ -29,10 +29,10 @@ export function replacing(pays: Pay[]) { const on = pays.filter((p) => p.on); if
 
 const TIER: [string, RegExp][] = [["U", /unlimited|prestige/i], ["G", /gold/i], ["K", /kick ?starter|(^|[^a-z])ks([^a-z]|$)/i], ["W", /once (a|per)|1 ?(x|per|\/)? ?(week|wk|pw)|one class/i]];
 export const tierOf = (t: string) => TIER.find(([, re]) => re.test(t))?.[0] ?? "";
-export type Kid = { id: string; name: string; dob: string; tier: string; week: number; what: string; guess: boolean };
+export type Kid = { id: string; name: string; dob: string; tier: string; week: number; what: string; guess: boolean; since?: string }; // since: the day EFC says they started
 const norm = (x: string) => x.toLowerCase().replace(/\s+/g, " ").trim();
 /** What each member pays a week now, always adding up to EFC's total: the saved breakdown, else each member's own payment, else an even split to check. Pure. */
-export function ratesNow(kids: { id: string; name: string; dob: string }[], pays: Pay[], splits: Split[]): Kid[] {
+export function ratesNow(kids: { id: string; name: string; dob: string; since?: string }[], pays: Pay[], splits: Split[]): Kid[] {
   const total = r2(pays.reduce((a, p) => a + p.week, 0)), near = (n: number) => Math.abs(n - total) < 0.05, sp = splits.filter((x) => !x.changed).flatMap((x) => x.kids);
   const hit = kids.map((k) => sp.find((x) => norm(x.name) === norm(k.name)) ?? sp.find((x) => norm(x.name).split(" ")[0] === norm(k.name).split(" ")[0]));
   if (kids.length && hit.every(Boolean) && near(hit.reduce((a, x) => a + x!.week, 0))) return kids.map((k, i) => ({ ...k, tier: tierOf(hit[i]!.items.map((x) => x.name).join(" ")), week: hit[i]!.week, what: hit[i]!.items.map((x) => x.name + " $" + x.amt).join(" + "), guess: false }));
@@ -53,12 +53,12 @@ export async function lookUp(phone0: string, school: string, name = ""): Promise
     return await Promise.all(listOf(q.body).map(async (m) => { const id = s(m.id ?? m.memberId), r = await efcGetFull(sc, base + "/" + id + "/subscriptions"); if (r.code !== 200) throw new Error("EFC payments " + r.code);
       const o = (r.body ?? {}) as Row, subs = Array.isArray(r.body) || !Array.isArray(o.subscriptions) ? listOf(r.body) : o.subscriptions as Row[], who = (s(m.firstName) + " " + s(m.lastName)).trim();
       let dob = s(m.dob ?? m.dateOfBirth).slice(0, 10); if (!dob && train.has(id)) dob = s(((await efcGetFull(sc, base + "/" + id)).body as Row | null)?.dob).slice(0, 10);
-      return { id, name: who, dob, pays: paysOf(subs, id, who, today).map((p) => ({ ...p, url: profileUrl(loc, id) })) }; }));
+      return { id, name: who, dob, since: s(m.enrolledOn).slice(0, 10), pays: paysOf(subs, id, who, today).map((p) => ({ ...p, url: profileUrl(loc, id) })) }; }));
   }))).flat();
   const people = [...new Map(found.map((m) => [m.id, m])).values()];
   if (!people.length) { const o = name ? (await sql`select mobile from ama_os.efc_people where lower(student) = ${norm(name)} and left_on is null limit 1`)[0] : undefined, e = s(o?.mobile).replace(/\D/g, "").slice(-3);
     return { ok: false, error: e ? name + " is in EFC under a different mobile, ending " + e + ". Use that one, or fix it in EFC first." : "Nobody in EFC has this mobile. Check the number on the family's EFC profile." }; }
-  const all = people.flatMap((p) => p.pays), pays = replacing(all), clear = !all.some((p) => p.on), known = people.filter((p) => train.has(p.id)), kids = (known.length ? known : people).map(({ id, name, dob }) => ({ id, name, dob }));
+  const all = people.flatMap((p) => p.pays), pays = replacing(all), clear = !all.some((p) => p.on), known = people.filter((p) => train.has(p.id)), kids = (known.length ? known : people).map(({ id, name, dob, since }) => ({ id, name, dob, since }));
   // EFC can drop the next payment day once it's cancelled, so the day seen before that is kept: it's when the new payment should start
   const k = "rec_next:" + m9, seen = pays.filter((p) => p.on && p.next >= today).map((p) => p.next).sort()[0] ?? "";
   if (seen) await sql`insert into ama_os.cache (key, data, at) values (${k}, ${sql.json({ next: seen })}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
@@ -74,6 +74,20 @@ export function stopFor(existing: boolean, L: Look, start: string, names: string
   const gone = L.kids.filter((k) => !names.some((n) => first(n) === first(k.name))); if (gone.length) return gone.map((k) => k.name).join(" and ") + " trains now but isn't on this recommendation, so nobody would be paying for them";
   if (L.until && (start || syd()) < L.until) return "the old payment runs to " + L.until.split("-").reverse().join("/") + ". Start the new one on or after that day";
   return "";
+}
+/** For the office: who trains now and since when, and who is new. Pure. */
+export function whoLine(kids: Kid[], names: string[]) {
+  const first = (n: string) => norm(n).split(" ")[0], d = (x?: string) => x ? "since " + x.split("-").reverse().join("/") : "no start date in EFC", fresh = names.filter((n) => n && !kids.some((k) => first(k.name) === first(n)));
+  return "Current members: " + kids.map((k) => k.name + " (" + d(k.since) + ")").join(", ") + "\nNew members joining: " + (fresh.join(", ") || "none");
+}
+/** For the joining form: each member with whether they train now and since when. An ordinary new family is left as it is. Pure. */
+export function withSince<T extends { name: string }>(members: T[], kids: { name: string; since?: string }[]): (T & { now?: boolean; since?: string })[] {
+  const first = (n: string) => norm(n).split(" ")[0]; if (!kids.length) return members;
+  return members.map((m) => { const k = kids.find((x) => first(x.name) === first(m.name)); return k ? { ...m, now: true, since: s(k.since) } : { ...m, now: false }; });
+}
+export async function sinceFor<T extends { name: string }>(cid: string, params: string, members: T[]) {
+  if (new URLSearchParams(params).get("xr") !== "1") return members;
+  const d = (await sql`select data from ama_os.cache where key = ${"rec_exist:" + cid}`.catch(() => []))[0]?.data as { kids?: { name: string; since?: string }[] } | undefined; return withSince(members, d?.kids ?? []);
 }
 /** Families whose old payment was cancelled for a new one that isn't set up yet, so nobody is training unpaid without AMA knowing. */
 export async function waiting() {

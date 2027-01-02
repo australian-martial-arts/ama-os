@@ -1,6 +1,6 @@
 // A family that already trains: the rates they're on, and when a recommendation may be sent (_shared/recexist.ts). Invented families.
 import { assertEquals, assertMatch } from "jsr:@std/assert@1";
-import { existOn, type Look, paysOf, profileUrl, ratesNow, replacing, stopFor, tierOf } from "../../functions/_shared/recexist.ts";
+import { existOn, type Look, paysOf, profileUrl, ratesNow, replacing, stopFor, tierOf, whoLine, withSince } from "../../functions/_shared/recexist.ts";
 import { JF, memberIds, noteOf, termsOf } from "../../functions/_shared/efcjoin.ts";
 const T = "2027-01-02", sub = (x: Record<string, unknown>) => ({ description: "2x kickstarter + bbc", frequency: "twoWeeks", followingPaymentAmount: 187, nextInvoiceDate: "2027-01-14", ...x });
 const kids = [{ id: "a", name: "Sam Lee", dob: "2012-01-01" }, { id: "b", name: "Ava Lee", dob: "2014-01-01" }], sum = (k: { week: number }[]) => Math.round(k.reduce((a, x) => a + x.week, 0) * 100) / 100;
@@ -19,6 +19,11 @@ Deno.test("what each member pays now always adds up to EFC's total", () => {
   assertEquals(ratesNow(kids, pays, split(90))[0].guess, true, "a breakdown that doesn't add up isn't used"); assertEquals(ratesNow(kids, pays, split(93.5, true))[0].guess, true, "nor an old one");
   const own = ratesNow(kids, [...paysOf([sub({ description: "Gold", frequency: "week", followingPaymentAmount: 65 })], "a", "", T), ...paysOf([sub({ description: "Once per week", frequency: "week", followingPaymentAmount: 35 })], "b", "", T)], []); assertEquals(own.map((k) => [k.tier, k.week, k.guess]), [["G", 65, false], ["W", 35, false]]);
   assertEquals([ratesNow(kids, [], [])[0].week, ratesNow([], pays, []), tierOf("bjj")], [0, [], ""]);
+});
+Deno.test("who trains now and since when, and who is new", () => {
+  const k = ratesNow([{ ...kids[0], since: "2024-02-03" }, kids[1]], [], []); assertEquals(k[0].since, "2024-02-03");
+  assertEquals(whoLine(k, ["Sam Lee", "Ava", "Jo Lee"]), "Current members: Sam Lee (since 03/02/2024), Ava Lee (no start date in EFC)\nNew members joining: Jo Lee"); assertMatch(whoLine(k, ["Sam"]), /joining: none$/);
+  assertEquals(withSince([{ name: "Sam" }, { name: "Jo Lee" }], k), [{ name: "Sam", now: true, since: "2024-02-03" }, { name: "Jo Lee", now: false }]); assertEquals(withSince([{ name: "Sam" }], []), [{ name: "Sam" }], "a new family has no labels");
 });
 Deno.test("nothing is sent until EFC says the old payment is cancelled", () => {
   const L = (x: Record<string, unknown>): Look => ({ ok: true, school: "Concord", kids: ratesNow(kids, [], []), pays: paysOf([sub(x)], "a", "Sam Lee", T), week: 93.5, clear: x.cancelled === true, next: "", until: "" }), all = ["Sam Lee", "Ava", "Jo"];

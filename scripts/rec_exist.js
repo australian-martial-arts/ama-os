@@ -45,7 +45,7 @@
     if (!L || key !== now()) { b.innerHTML = '<p style="margin:0 0 6px">This recommendation will replace what the family pays now, so everyone goes on it together.</p>' + btn('exFind', busy ? 'Looking in EFC\u2026' : 'Find them in EFC', 1) + (err ? box('no', esc(err)) : '<div style="font-size:13px;color:#55645b">Uses the mobile and location above.</div>'); }
     else {
       var every = { week: 'a week', twoWeeks: 'a fortnight', fourWeeks: 'every 4 weeks', month: 'a month', year: 'a year' };
-      var h = '<b>1. What they pay now</b>' + (L.pays.length ? L.pays.map(function (p) { return '<div>' + esc(p.label) + ': ' + usd(p.amount) + ' ' + every[p.freq] + ' (' + esc(p.who) + ')</div>'; }).join('') : '<div>No payment in EFC in the last 45 days.</div>');
+      var h = '<b>Current members</b>' + L.kids.map(function (k) { return '<div>' + esc(k.name) + ' \u00b7 ' + (k.since ? (k.since > today() ? 'starts ' : 'started ') + esc(day(k.since).replace(/^\w+,? /, '')) : 'no start date in EFC') + '</div>'; }).join('') + '<div style="margin-top:10px"><b>New members joining</b></div><div id="exNew"></div><div style="margin-top:14px"></div><b>1. What they pay now</b>' + (L.pays.length ? L.pays.map(function (p) { return '<div>' + esc(p.label) + ': ' + usd(p.amount) + ' ' + every[p.freq] + ' (' + esc(p.who) + ')</div>'; }).join('') : '<div>No payment in EFC in the last 45 days.</div>');
       h += '<div style="margin:8px 0 2px;color:#55645b;font-size:13px">' + (L.kids.some(function (k) { return k.guess; }) ? 'EFC only has one total, so this split is a guess. Correct it: ' : 'Each member\u2019s share. Correct any that are wrong: ') + 'it must add up to ' + usd(L.week) + ' a week.</div>';
       h += L.kids.map(function (k, i) { return '<div style="display:flex;gap:10px;align-items:center;margin:6px 0"><label for="exW' + i + '" style="flex:1;font-weight:500;margin:0">' + esc(k.name) + (k.what ? '<span style="display:block;font-weight:400;font-size:12.5px;color:#55645b">' + esc(k.what) + '</span>' : '') + '</label><span>$</span><input id="exW' + i + '" class="exW" data-i="' + i + '" inputmode="decimal" value="' + esc(typeof k.week === 'number' ? k.week.toFixed(2) : k.week) + '" style="width:92px"><span>/wk</span></div>'; }).join('') + '<div id="exSum"></div>';
       if (L.kids.length > 4) h += box('no', 'This form takes up to 4 people and this family has ' + L.kids.length + '. Ask Tate before cancelling anything.');
@@ -54,13 +54,23 @@
         var st = [L.next, L.until].filter(Boolean).sort().pop(), ld = $('amaLaterDate'), lc = $('amaLaterChk'); if (st && lc && ld) h += lc.checked && ld.value === st ? '<div>The new payment starts ' + esc(day(st)) + ', when the old one was next due.</div>' : '<div>Their next payment was due ' + esc(day(st)) + '.</div>' + btn('exStart', 'Start the new one then', 1);
         else if (!st) h += '<div>EFC doesn\u2019t show when they were next due. Check their last payment in EFC and pick the start day yourself, so no week is charged twice.</div>'; }
       else h += box('no', 'Still on in EFC. Work out the price below and agree it with the family first, then open ' + esc(L.pays.filter(function (p) { return p.on; }).map(function (p) { return p.who; }).filter(function (x, i, a) { return a.indexOf(x) === i; }).join(' and ')) + ' in EFC and cancel the payment above. Don\u2019t cancel the membership or profile.') + L.pays.map(function (p, i) { return p.on && L.pays.findIndex(function (x) { return x.on && x.mid === p.mid; }) === i ? btn('exOpen' + i, p.url ? 'Open ' + esc(p.who) + ' in EFC' : 'Open EFC and copy \u201c' + esc(p.who) + '\u201d') : ''; }).join('') + btn('exChk', busy ? 'Asking EFC\u2026' : 'I\u2019ve cancelled it, check', 1);
-      if (err) h += box('no', esc(err)); b.innerHTML = h; tot(); }
+      if (err) h += box('no', esc(err)); b.innerHTML = h; tot(); } tags();
     var on1 = function (id, f) { if ($(id)) $(id).onclick = f; };
     on1('exFind', function () { look(true); }); on1('exChk', function () { look(false); });
     if (L) L.pays.forEach(function (p, i) { on1('exOpen' + i, function () { if (!p.url) try { navigator.clipboard.writeText(p.who).catch(function () {}); } catch (e) {} window.open(p.url || 'https://app.efcaquila.net', '_blank', 'noopener'); }); });
     on1('exStart', function () { var s = [L.next, L.until].filter(Boolean).sort().pop(); if (!$('amaLaterChk').checked) $('amaLaterChk').click(); setTimeout(function () { set($('amaLaterDate'), s); draw(); }, 60); });
     [].forEach.call(b.querySelectorAll('.exW'), function (x) { x.oninput = function () { var v = x.value.replace(/[^0-9.]/g, ''); L.kids[+x.dataset.i].week = v === '' || isNaN(+v) ? '' : +v; tot(); }; });
   }
+  function today() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  // who is new, kept in step with the names typed, and the same label on each person's box
+  function tags() {
+    var ok = on() && L && key === now(), fresh = [];
+    rows().forEach(function (r, i) { var n = r.querySelector('.snm'), m = r.querySelector('.mem'), t = r.querySelector('.exTag'); if (!ok) { if (t) t.remove(); return; }
+      var k = kidAt(i), nm = n ? n.value.trim() : ''; if (!t) { t = document.createElement('div'); t.className = 'exTag'; t.style.cssText = 'display:inline-block;border-radius:8px;padding:3px 10px;margin:0 0 8px;font-size:13px;font-weight:600'; r.insertBefore(t, r.firstChild); }
+      var tx = k ? 'Current member' + (k.since ? ', since ' + day(k.since).replace(/^\w+,? /, '') : '') : 'New member'; if (t.textContent !== tx) t.textContent = tx; t.style.background = k ? '#e6ebe8' : '#ffd200'; t.style.color = '#16261b';
+      if (!k) fresh.push(esc(nm || 'Name not typed yet') + (m && m.value && typeof TIERS !== 'undefined' && TIERS[m.value] ? ' \u00b7 ' + esc(TIERS[m.value].name) : '')); });
+    var o = $('exNew'); if (o) o.innerHTML = fresh.length ? fresh.map(function (x) { return '<div>' + x + '</div>'; }).join('') : '<div>Nobody new: this only changes what the family pays.</div>'; }
+  document.addEventListener('input', function (e) { if (e.target && e.target.closest && e.target.closest('#students')) tags(); });
   function tot() { var o = $('exSum'); if (!o) return; var d = sum() - L.week; o.style.cssText = 'font-size:13px;font-weight:600;color:' + (adds() ? '#14532d' : '#9b1c1c'); o.textContent = adds() ? 'Adds up to ' + usd(L.week) + ' a week.' : 'Adds up to ' + usd(sum()) + ', ' + usd(Math.abs(d)) + (d > 0 ? ' too much.' : ' short.'); }
   function look(first) {
     if (busy) return; busy = true; err = ''; draw(); var k = now(), old = L && key === k ? L : null;
@@ -74,5 +84,5 @@
     e.stopImmediatePropagation(); e.preventDefault(); var o = $('err2'); if (o) { o.textContent = w; o.classList.remove('hide'); } }, true);
   document.addEventListener('click', function (e) { if (e.target && e.target.id === 'calc' && on()) [90, 950].forEach(function (n) { setTimeout(function () { var m = $('manual'); if (!on() || !m) return; m.classList.remove('hide');
     m.innerHTML = '<strong>Existing family.</strong> This replaces what they pay now' + (L ? ' (' + usd(L.week) + ' a week)' : '') + '. They get the joining form, then their own payment link for the new amount.'; }, n); }); });
-  document.addEventListener('change', function (e) { var id = e.target && e.target.id; if (['exist', 'ph', 'loc', 'amaLaterChk', 'amaLaterDate'].indexOf(id) >= 0) { if (id !== 'amaLaterChk' && id !== 'amaLaterDate') err = ''; setTimeout(draw, 0); } });
+  document.addEventListener('change', function (e) { var id = e.target && e.target.id; if (['exist', 'ph', 'loc', 'amaLaterChk', 'amaLaterDate'].indexOf(id) >= 0) { if (id !== 'amaLaterChk' && id !== 'amaLaterDate') err = ''; setTimeout(draw, 0); } else if (e.target && e.target.closest && e.target.closest('#students')) setTimeout(tags, 0); });
 })();

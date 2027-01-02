@@ -159,9 +159,16 @@ pre{white-space:pre-wrap;font-size:12.5px;background:#f2f5f3;border-radius:10px;
     if (S.photo_ok == null) S.photo_ok = S.photo_no ? 'no' : ''; }
   const whoLabel = () => S.heard === 'Friend or family' ? 'Who told you about us? (optional)' : 'Where did you hear about us? (optional)';
 
+  // 2 Jan 2027 (Tate): adding to a family that already trains: who is a member now, since when, and who is joining
+  const sinceOf = (m) => m.since && m.since <= sydToday() ? 'Member since ' + dOf(m.since).toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' }) : 'Already a member';
+  const mix = (ms) => ms.some((m) => m.now), tagOf = (m) => m.now === true ? sinceOf(m) : m.now === false ? 'New member' : '';
+  const plRow = (m) => '<div class="pl"><div><b>' + esc(m.name || 'Member') + '</b><small>' + esc(m.tier) + (CLASSES(m.tier) ? ' \u00b7 ' + CLASSES(m.tier) : '') + '</small>' + (m.now ? '<small>' + esc(sinceOf(m)) + '</small>' : '') + '</div></div>';
+  const plCard = (ms) => '<div class="card" style="padding:8px 18px">' + ms.map(plRow).join('') + '</div>', plHead = (t) => '<h2 style="font-size:16px;margin:4px 2px 8px">' + t + '</h2>';
+  const plan$ = (ms) => { if (!mix(ms)) return plCard(ms); const now = ms.filter((m) => m.now), fresh = ms.filter((m) => !m.now); return plHead('Current members') + plCard(now) + (fresh.length ? plHead(fresh.length > 1 ? 'New members joining' : 'New member joining') + plCard(fresh) : ''); };
+
   function recCard() {
     const r = D.rec || {}; if (!r.members || !r.members.length) return '';
-    return '<div class="rec"><b>Your membership</b><br>' + r.members.map((m) => esc(m.name) + (m.tier ? ' - ' + esc(m.tier) : '')).join('<br>') +
+    return '<div class="rec"><b>Your membership</b><br>' + r.members.map((m) => esc(m.name) + (m.tier ? ' - ' + esc(m.tier) : '') + (tagOf(m) ? ' (' + esc(tagOf(m).replace(/^[MAN]/, (c) => c.toLowerCase())) + ')' : '')).join('<br>') +
       (r.location ? '<br>School: ' + esc(r.location) : '') + payRows().map((x) => '<br>' + esc(x[0]) + ': ' + money(x[1])).join('') + '</div>';
   }
   function body() {
@@ -174,7 +181,7 @@ pre{white-space:pre-wrap;font-size:12.5px;background:#f2f5f3;border-radius:10px;
       let h = '<label class="f" for="i_count">How many students are you enrolling? <i>*</i></label><select class="t" id="i_count" data-k="count">' +
         [1, 2, 3, 4].map((n) => '<option value="' + n + '"' + (Number(S.count) === n ? ' selected' : '') + '>' + n + (n === 1 ? ' student' : ' students') + '</option>').join('') + '</select>' +
         '<p class="hint">Enrolling more than one? The 3rd family member onwards receives 25% off standard programs.</p>';
-      for (let i = 0; i < S.count; i++) h += '<div class="stu">' + ((NEW && D.rec && D.rec.members && D.rec.members[i] && D.rec.members[i].tier) ? '<div style="margin-top:10px"><span class="tag">' + esc(D.rec.members[i].tier) + (CLASSES(D.rec.members[i].tier) ? ' \u00b7 ' + CLASSES(D.rec.members[i].tier) : '') + '</span></div>' : '') + '<label class="f" for="i_n' + i + '">Student ' + (i + 1) + ' full name <i>*</i></label><input class="t" id="i_n' + i + '" data-k="names.' + i + '" value="' + esc(S.names[i]) + '">' +
+      for (let i = 0; i < S.count; i++) h += '<div class="stu">' + ((NEW && D.rec && D.rec.members && D.rec.members[i] && D.rec.members[i].tier) ? '<div style="margin-top:10px"><span class="tag">' + esc(D.rec.members[i].tier) + (CLASSES(D.rec.members[i].tier) ? ' \u00b7 ' + CLASSES(D.rec.members[i].tier) : '') + '</span>' + (tagOf(D.rec.members[i]) ? ' <span class="tag">' + esc(tagOf(D.rec.members[i])) + '</span>' : '') + '</div>' : '') + '<label class="f" for="i_n' + i + '">Student ' + (i + 1) + ' full name <i>*</i></label><input class="t" id="i_n' + i + '" data-k="names.' + i + '" value="' + esc(S.names[i]) + '">' +
         '<label class="f" for="i_d' + i + '">Student ' + (i + 1) + ' date of birth <i>*</i></label><input class="t" type="date" id="i_d' + i + '" data-k="dobs.' + i + '" value="' + esc(S.dobs[i]) + '" max="' + new Date().toISOString().slice(0, 10) + '"></div>';
       return h;
     }
@@ -214,7 +221,7 @@ pre{white-space:pre-wrap;font-size:12.5px;background:#f2f5f3;border-radius:10px;
     const r = D.rec || {}, ms = r.members || [], first = (S.first_name || '').trim();
     app.innerHTML = (PREVIEW ? '<div class="pv">Preview: nothing you enter here is saved or sent.</div>' : '') +
       '<div class="hero"><h1>Welcome' + (first ? ', ' + esc(first) : '') + '</h1><p>' + (ms.length ? 'Here\u2019s the plan we talked about' + (r.location ? ' at ' + esc(r.location) : '') + '.' : 'Your joining form takes about 2 minutes.') + '</p></div>' +
-      (ms.length ? '<div class="card" style="padding:8px 18px">' + ms.map((m) => '<div class="pl"><div><b>' + esc(m.name || 'Member') + '</b><small>' + esc(m.tier) + (CLASSES(m.tier) ? ' \u00b7 ' + CLASSES(m.tier) : '') + '</small></div></div>').join('') + '</div>' : '') +
+      (ms.length ? plan$(ms) : '') +
       payBoxes() +
       (r.weekly ? '<p class="muted" style="margin:-4px 0 14px">Your weekly rate increases by 3% every 52 weeks from the start of your membership.</p>' : '') +
       '<div class="card"><b>Three quick steps</b><div class="stp"><i class="y">1</i><span><b>Joining form</b> \u00b7 about 2 minutes, saves as you go</span></div><div class="stp"><i>2</i><span>' + (D.payer ? '<b>Payments</b> \u00b7 nothing to set up, we\u2019ll update the direct debit you already have' : '<b>Payment setup</b> \u00b7 a secure link from our billing partner') + '</span></div><div class="stp"><i>3</i><span><b>First class</b> \u00b7 see you on the mats</span></div>' +
