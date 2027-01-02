@@ -169,7 +169,7 @@ pre{white-space:pre-wrap;font-size:12.5px;background:#f2f5f3;border-radius:10px;
   // what each person pays, closed until they press it, so a family adding someone can see current members stay on their rate
   const feeBox = () => { const f = (D.rec || {}).fees; if (!f || !f.rows) return ''; const two = (D.plan || {}).per === 2;
     return '<details class="card fees" style="padding:0 18px"><summary style="cursor:pointer;padding:16px 0;font-weight:600;color:var(--g);text-decoration:underline">Click here to see your fee breakdown</summary>' +
-      f.rows.map((x) => '<div class="pl"><div><b>' + esc(x.name) + '</b><small>' + esc(x.tier) + '</small><small>' + (x.kept ? 'Staying on your current rate' : x.now ? 'New membership' : 'New member') + '</small></div><b style="white-space:nowrap">' + money(x.week) + ' a week</b></div>').join('') +
+      f.rows.map((x) => '<div class="pl"><div><b>' + esc(x.name) + '</b><small>' + esc(x.tier) + '</small><small>' + (x.kept ? 'Current member, staying on your current rate' : x.now ? 'Current member, changing to ' + esc(x.tier) : 'New member') + '</small></div><b style="white-space:nowrap">' + money(x.week) + ' a week</b></div>').join('') +
       '<div class="pl"><b>Family total</b><b style="white-space:nowrap">' + money(f.total) + ' a week</b></div>' + (two ? '<p class="muted" style="margin:0 0 14px">Taken as ' + money(f.total * 2) + ' each fortnight.</p>' : '') + '</details>'; };
 
   function recCard() {
