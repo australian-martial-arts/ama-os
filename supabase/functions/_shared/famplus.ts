@@ -6,6 +6,7 @@
 import { sql } from "./amaos.ts";
 import { efcGet, efcLoc, SCHOOLS } from "./efc.ts";
 import { splitsFor } from "./efcnotes.ts";
+import { whose } from "./famsubs.ts";
 import { ldBeltsOpen, ldFamily } from "./ldbelts.ts";
 import { beltEdits, decide, newBelts } from "./newbelts.ts";
 import { makeupFor } from "./makeup.ts";
@@ -26,7 +27,7 @@ const listOf = (b: unknown): Row[] => { if (Array.isArray(b)) return b as Row[];
 
 // ---------- the parts that only work things out (tested in supabase/tests/security/famplus.test.ts) ----------
 export type Pay = { id: string; d: string; amt: number; st: "paid" | "failed" | "refunded" | "due"; mid?: string; who?: string };
-export type Sub = { id: string; name: string; amt: number; freq: string; start: string; end: string; next: string; nextAmt: number; live: boolean; by?: string; n?: number };
+export type Sub = { id: string; name: string; amt: number; freq: string; start: string; end: string; next: string; nextAmt: number; live: boolean; by?: string; n?: number; full?: string };
 /** EFC's payment status in our four words; null for one that never counted (cancelled or voided). */
 export function payState(v: unknown): Pay["st"] | null {
   const t = s(v).toLowerCase();
@@ -47,16 +48,6 @@ export function tidySubs(body: unknown, today: string): Sub[] {
     return { id: s(x.id), name: s(x.description), amt: r2(Number(x.followingPaymentAmount) || 0), freq: s(x.frequency), start: dayOf(x.startDate), end, next: dayOf(x.nextInvoiceDate), nextAmt: r2(Number(x.nextInvoiceAmount) || 0),
       live: x.cancelled !== true && (!end || end >= today) }; })
     .sort((a, b) => Number(b.live) - Number(a.live) || b.start.localeCompare(a.start));
-}
-/** Often the membership sits on another EFC account (a parent who doesn't train), not on the student (Tate, 29 Dec 2026). Which students each
- *  of those active memberships covers: the ones its name mentions ("Jarvis and Tate"); else, if the payer isn't a student, the students the
- *  account was found from who have no active membership of their own. */
-export function covered(kids: { mid: string; name: string; subs: Sub[] }[], accts: { name: string; enrolled: boolean; from: string[]; subs: Sub[] }[]) {
-  const out = new Map<string, Sub[]>(), word = (t: string) => t.toLowerCase().split(/[^\p{L}\p{N}'-]+/u);
-  for (const a of accts) for (const x of a.subs) { if (!x.live) continue;
-    const named = kids.filter((k) => word(x.name).includes(word(k.name)[0])), who = named.length ? named : a.enrolled ? [] : kids.filter((k) => a.from.includes(k.mid) && !k.subs.some((y) => y.live));
-    for (const k of who) out.set(k.mid, [...(out.get(k.mid) ?? []), { ...x, by: a.name, n: who.length }]); }
-  return out;
 }
 /** What one membership costs a week (EFC's frequencies, as in efcuse.ts); null when EFC's frequency isn't one we know. */
 export const aWeek = (x: { amt: number; freq: string }) => { const f = ({ week: 1, twoWeeks: 1 / 2, fourWeeks: 1 / 4, month: 12 / 52, year: 1 / 52 } as Record<string, number>)[x.freq]; return f === undefined ? null : x.amt * f; };
@@ -216,7 +207,7 @@ export async function famPlus(b: Row, me: { name: string; money: boolean; makeup
       return (await Promise.all(L.map(async (a) => { const E = await efcOne(a.id, a.school, today, b.fresh === true, true).catch(() => ({ subs: [], pays: [], books: [], bad: ["memberships", "payments"], at: "" } as Efc));
         return { mid: a.id, name: a.name, overdue: a.overdue, from: a.from, enrolled: enr.has(a.id), subs: tidySubs(E.subs, today), pays: tidyPays(E.pays), bad: E.bad }; }))).filter((a) => a.subs.length || a.pays.length || a.overdue || a.bad.length); }, []),
     past || !me.makeup ? Promise.resolve(null) : soft("make-up classes", () => makeupFor(m9s), null), // 30 Dec 2026
-    me.money ? soft("what they pay for", () => splitsFor(mem.map((m) => s(m["Member ID"]))), []) : Promise.resolve([]), // 30 Dec 2026 (Tate): who pays for what, a week
+    soft("what they pay for", () => splitsFor(mem.map((m) => s(m["Member ID"]))), []), // 30 Dec 2026 (Tate): who pays for what, a week
   ]);
   const edits = await beltEdits(), rule = decide(passes, edits); // 2 Jan 2027: a belt changed by hand beats the gradings before it
   const full = mem.map((m, i) => { const id = s(m["Member ID"]), g = grading.find((r) => s(r["Member ID"]) === id), k = ld.find((x) => x.id === id), E = efc[i], name = s(m["Student"]);
@@ -224,11 +215,11 @@ export async function famPlus(b: Row, me: { name: string; money: boolean; makeup
     const belts = beltsOf(k ?? null, g ?? null, grades.filter((r) => s(r.efc_id) === id), rule.filter((p) => p.mid === id)), belt = belts[0] ?? null;
     return { mid: id, ref: s(m["Reference"]), name, age: s(m["Age"]), school: s(m["School"]), groups: s(m["Groups"]), joined: dayOf(m["Enrolled on"]), last: dayOf(m["Last attended"]), month: Number(m["Classes this month"]) || 0, total: Number(m["Total classes"]) || 0,
       overdue: Number(m["Overdue"]) || 0, belt, belts, history: hist, subs: tidySubs(E.subs, today), pays: tidyPays(E.pays), subsOk: !E.bad.includes("memberships"), training: E.bad.includes("classes") ? null : trainingOf(E.books, today), bad: E.bad }; });
-  const cov = covered(full, accts), all = [...full, ...accts];
+  const cov = whose(full, accts, splits), all = [...full, ...accts];
   for (const k of all) for (const x of k.bad) { if (!me.money && x.endsWith("payments")) continue; const t = k.name.split(" ")[0] + "\u2019s " + x; if (!bad.includes(t)) bad.push(t); }
   const money = me.money ? { ...moneyOf(all, today), cut: all.some((k) => k.bad.includes("newer payments")) } : null;
-  const seen1 = (x: Sub) => me.money ? x : { id: x.id, name: x.name, start: x.start, end: x.end, live: x.live, by: x.by, n: x.n };
-  const kids = full.map(({ pays: _p, overdue, bad: _b, subs, ...k }) => ({ ...k, ...(me.money ? { overdue } : {}), subs: [...cov.get(k.mid) ?? [], ...subs].sort((a, b) => Number(b.live) - Number(a.live)).slice(0, 8).map(seen1) }));
+  const seen1 = (x: Sub) => me.money ? x : { id: x.id, name: x.name, start: x.start, end: x.end, live: x.live, by: x.by, n: x.n, full: x.full };
+  const kids = full.map(({ pays: _p, overdue, bad: _b, subs: _s, ...k }) => ({ ...k, ...(me.money ? { overdue } : {}), subs: cov.get(k.mid)!.subs.slice(0, 8).map(seen1), paysFor: cov.get(k.mid)!.pays, maybe: cov.get(k.mid)!.ask }));
   const payOk = !(past && bad.some((x) => x.startsWith("EFC at "))) && !bad.includes("the account that pays") && !all.some((k) => k.bad.includes("payments"));
-  return { ok: true, money: me.money, today, past: past && kids.length > 0, payOk, at: efc.map((e) => e.at).filter(Boolean).sort()[0] ?? "", kids, accts: accts.map((a) => ({ name: a.name, subs: a.subs.slice(0, 8).map(seen1) })), pay: money, splits, extras: ext, stars, makeup, bad };
+  return { ok: true, money: me.money, today, past: past && kids.length > 0, payOk, at: efc.map((e) => e.at).filter(Boolean).sort()[0] ?? "", kids, accts: accts.map((a) => ({ name: a.name, subs: a.subs.slice(0, 8).map(seen1) })), pay: money, splits: me.money ? splits : [], extras: ext, stars, makeup, bad };
 }
