@@ -268,6 +268,7 @@ body{background:#eceee8 !important}
     if (!adds()) return 'What each member pays now must add up to ' + usd(L.week) + ' a week (under Existing family).';
     var out = L.kids.filter(function (k) { return !rows().some(function (r) { return same(r.querySelector('.snm').value, k.name); }); });
     if (out.length) return out.map(function (k) { return k.name; }).join(' and ') + ' trains now, so they need to be on this recommendation too.';
+    if (!L.pays.length) return 'EFC shows no payment for this family, on or just cancelled. Find who pays first (under Existing family).';
     return L.clear ? '' : 'Cancel the old payment in EFC, then press "I\u2019ve cancelled it, check".'; }
   window.amaExistWhy = why;
   // 2 Jan 2027 (Tate): staff only, never on anything the family gets: in the existing family step and on the sent screen
@@ -298,7 +299,8 @@ body{background:#eceee8 !important}
       h += L.kids.map(function (k, i) { return '<div style="display:flex;gap:10px;align-items:center;margin:6px 0"><label for="exW' + i + '" style="flex:1;font-weight:500;margin:0">' + esc(k.name) + (k.what ? '<span style="display:block;font-weight:400;font-size:12.5px;color:#55645b">' + esc(k.what) + '</span>' : '') + '</label><span>$</span><input id="exW' + i + '" class="exW" data-i="' + i + '" inputmode="decimal" value="' + esc(typeof k.week === 'number' ? k.week.toFixed(2) : k.week) + '" style="width:92px"><span>/wk</span></div>'; }).join('') + '<div id="exSum"></div>';
       if (L.kids.length > 4) h += box('no', 'This form takes up to 4 people and this family has ' + L.kids.length + '. Ask Tate before cancelling anything.');
       h += '<div style="margin-top:12px"><b>2. Cancel it in EFC</b></div>';
-      if (L.clear) { h += box('ok', 'EFC says the old payment is cancelled.' + (L.until ? ' It runs to ' + esc(day(L.until)) + '.' : ''));
+      if (!L.pays.length) h += box('no', 'EFC shows no payment for this family, on or just cancelled, so this can\u2019t be sent. The payment may be on another profile: type a current member\u2019s full name in the box above and find them again.');
+      else if (L.clear) { h += box('ok', 'EFC says the old payment is cancelled.' + (L.until ? ' It runs to ' + esc(day(L.until)) + '.' : ''));
         var st = [L.next, L.until].filter(Boolean).sort().pop(), ld = $('amaLaterDate'), lc = $('amaLaterChk'); if (st && lc && ld) h += lc.checked && ld.value === st ? '<div>The new payment starts ' + esc(day(st)) + ', when the old one was next due.</div>' : '<div>Their next payment was due ' + esc(day(st)) + '.</div>' + btn('exStart', 'Start the new one then', 1);
         else if (!st) h += '<div>EFC doesn\u2019t show when they were next due. Check their last payment in EFC and pick the start day yourself, so no week is charged twice.</div>'; }
       else h += box('no', 'Still on in EFC. Work out the price below and agree it with the family first, then open ' + esc(L.pays.filter(function (p) { return p.on; }).map(function (p) { return p.who; }).filter(function (x, i, a) { return a.indexOf(x) === i; }).join(' and ')) + ' in EFC and cancel the payment above. Don\u2019t cancel the membership or profile.') + L.pays.map(function (p, i) { return p.on && L.pays.findIndex(function (x) { return x.on && x.mid === p.mid; }) === i ? btn('exOpen' + i, p.url ? 'Open ' + esc(p.who) + ' in EFC' : 'Open EFC and copy \u201c' + esc(p.who) + '\u201d') : ''; }).join('') + btn('exChk', busy ? 'Asking EFC\u2026' : 'I\u2019ve cancelled it, check', 1);

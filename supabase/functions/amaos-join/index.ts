@@ -11,6 +11,7 @@ import { cors, sql } from "../_shared/amaos.ts";
 import { key as secretKey } from "../_shared/keys.ts";
 import { agreementPdf } from "../_shared/signpdf.ts";
 import { joiningTerms } from "../_shared/terms.ts";
+import { fillStudents, namesWrong } from "../_shared/joinnames.ts";
 import { breakdownOf, joinLink, payerNow, planFor, planSent } from "../_shared/efcjoin.ts";
 import { photoOn, readPhotos, savePhotos } from "../_shared/joinphoto.ts";
 
@@ -76,8 +77,7 @@ async function load(cid: string) {
   const { c, cf } = await contact(cid);
   const params = s(cf[F.params]); if (!params) return { ok: false, error: "This joining link has expired. Reply to our text and we will send you a new one." };
   const r = rec(params), list = (v: unknown) => Array.isArray(v) ? v.map(s).filter(Boolean) : s(v) ? s(v).split(/\s*,\s*/) : [];
-  const names = [F.name1, F.name2, F.name3, F.name4].map((id, i) => s(cf[id]) || s(r.members[i]?.name).replace(/^Member \d+$/, ""));
-  const dobs = [F.dob1, F.dob2, F.dob3, F.dob4].map((id) => ymd(cf[id]));
+  const D4 = [F.dob1, F.dob2, F.dob3, F.dob4], studs = fillStudents(r.members.map((m) => m.name), [F.name1, F.name2, F.name3, F.name4].map((id, i) => ({ name: s(cf[id]), dob: ymd(cf[D4[i]]) }))), names = studs.map((x) => x.name), dobs = studs.map((x) => x.dob);
   let programs = list(cf[F.programs]).filter((p) => PROGRAMS.includes(p));
   if (!programs.length) programs = PROGRAMS.filter((p) => r.members.some((m) => m.tier.toLowerCase().includes(p.toLowerCase())) && !(p === "Dragons" && r.members.every((m) => /little dragons|mini dragons/i.test(m.tier))));
   const loc = [s(cf[F.location]), r.loc, s(cf[F.recLocation])].find((x) => LOCATIONS.includes(x)) ?? "";
@@ -92,6 +92,7 @@ async function load(cid: string) {
   const done = await sql`select j.at from ama_os.joins j where j.cid = ${cid} and j.result like 'ok%'
     and not exists (select 1 from ama_os.audit a where a.action = 'recsend' and a.detail->>'cid' = ${cid} and a.at > j.at) order by j.at desc limit 1`;
   const members = await (await import("../_shared/recexist.ts")).sinceFor(cid, params, r.members) as { name: string; tier: string; now?: boolean }[]; // who already trains, and since when
+  if (d.length && Array.isArray((d[0].data as Row)?.names)) members.forEach((m, i) => { if (m.now) ((d[0].data as Row).names as string[])[i] = names[i]; }); // typed before this recommendation
   const payer = await payerNow(s(c.phone)).catch(() => null); // already pays by direct debit: that payment is changed, so no first payment or link
   return { ok: true, known, payer: payer ? { every: payer.every } : null, plan: payer ? null : await planFor(cid, cf, loc), firstPay: done.length ? await planSent(cid) : null, photos: await photoOn(/test/i.test(s(c.firstName) + " " + s(c.lastName))), draft: d.length ? d[0].data : null, draftAt: d.length ? d[0].at : null, submittedAt: done.length ? done[0].at : null, pay: done.length ? payOf(cf) : "",
     rec: { location: r.loc, weekly: r.weekly, upfront: r.upfront, members, fees: breakdownOf(cf, members),
@@ -171,6 +172,8 @@ Deno.serve(async (req) => {
     if (act !== "submit") return json({ ok: false, error: "Unknown request" });
     const { v, missing } = check((b.data ?? {}) as Row), sig = s(b.sig), preview = !!b.preview;
     if (missing.length) return json({ ok: false, error: "Please add " + missing.join(", ") + "." });
+    { const ps = s((await contact(cid)).cf[F.params]); if (new URLSearchParams(ps).get("xr") === "1") { // adding to a family: the members who train now stay on it, under their own names
+      const now = (await (await import("../_shared/recexist.ts")).sinceFor(cid, ps, rec(ps).members) as { name: string; now?: boolean }[]).filter((m) => m.now).map((m) => m.name), no = namesWrong(v.names.slice(0, v.count), now); if (no) return json({ ok: false, error: no.charAt(0).toUpperCase() + no.slice(1) + "." }); } }
     if (!sig.startsWith("data:image/png;base64,") || sig.length < 1500 || sig.length > 400000) return json({ ok: false, error: "Please sign in the box." });
     const summary = summaryOf(v);
     const customFields: { id: string; field_value: unknown }[] = [

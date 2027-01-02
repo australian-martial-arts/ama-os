@@ -65,3 +65,15 @@ Deno.test("a number or email on many profiles isn't a family, and EFC failing is
   assertEquals((await familyIn(efc({ ...many, d: { ...dad, email: "none@example.com" } }).get, "400000711", "", [], T)).map((p) => p.name), ["Max Lee"]);
   let threw = false; try { await familyIn((p) => Promise.resolve({ code: p.startsWith("/query") ? 200 : 500, body: [{ id: "d" }] }), "400000711", "", [], T); } catch { threw = true; } assertEquals(threw, true);
 });
+Deno.test("it can't be sent unless EFC shows the old payment and that it's cancelled", () => {
+  const L = (pays: ReturnType<typeof paysOf>): Look => ({ ok: true, school: "Concord", kids: ratesNow(kids, pays, []), pays, week: 0, clear: !pays.some((p) => p.on), next: "", until: "" }), N = ["Sam", "Ava", "Jo"];
+  assertMatch(stopFor(true, L(paysOf([sub({})], "a", "Sam", T)), "", N), /still on/); assertMatch(stopFor(true, L([]), "", N), /shows no payment/); assertEquals(stopFor(true, L(paysOf([sub({ cancelled: true, cancelledOn: T })], "a", "Sam", T)), "", N), "");
+  const odd = paysOf([sub({ frequency: "everyTenDays" })], "a", "Sam", T); assertEquals([odd.length, odd[0].on], [1, true], "a repeat we don't know is still a payment"); assertMatch(stopFor(true, L(odd), "", N), /still on/); assertEquals(paysOf([sub({ frequency: "once" })], "a", "S", T), []);
+});
+import { fillStudents, namesWrong } from "../../functions/_shared/joinnames.ts";
+Deno.test("the form starts with the recommendation's students, not an older record's", () => {
+  const old = [{ name: "Jo", dob: "2023-12-01" }, { name: "", dob: "" }, { name: "", dob: "" }, { name: "", dob: "" }];
+  assertEquals(fillStudents(["Sam Lee", "Jo Lee"], old).slice(0, 3), [{ name: "Sam Lee", dob: "" }, { name: "Jo Lee", dob: "2023-12-01" }, { name: "", dob: "" }], "the older name never lands on the current member");
+  assertEquals(fillStudents(["Sam"], [{ name: "Sam Lee", dob: "2012-01-01" }])[0], { name: "Sam Lee", dob: "2012-01-01" }); assertEquals(fillStudents(["Member 1"], [{ name: "Jo", dob: "" }])[0].name, "Jo"); assertEquals(fillStudents([], old)[0].name, "Jo");
+  assertMatch(namesWrong(["Jo Lee", "Jo Lee"], ["Sam Lee"]), /Sam Lee already trains/); assertMatch(namesWrong(["Sam Lee", "Jo Lee", "jo  lee"], ["Sam Lee"]), /same name/); assertEquals(namesWrong(["Samuel Lee", "Jo Lee"], ["Samuel Lee"]), "");
+});

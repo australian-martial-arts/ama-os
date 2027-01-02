@@ -20,7 +20,7 @@ export const profileUrl = (loc: string, id: string, t = EFC_PROFILE) => t ? t.re
 export type Pay = { url?: string; mid: string; who: string; label: string; amount: number; freq: string; week: number; next: string; end: string; on: boolean };
 /** One member's repeating payments: still on, or cancelled or ending in the last or next 45 days (the one being replaced). Pure. */
 export function paysOf(subs: Row[], mid: string, who: string, today: string): Pay[] {
-  return subs.flatMap((x) => { const amount = Number(x.followingPaymentAmount) || 0, freq = s(x.frequency), week = aWeek({ amt: amount, freq }); if (week === null || amount <= 0) return [];
+  return subs.flatMap((x) => { const amount = Number(x.followingPaymentAmount) || 0, freq = s(x.frequency), wk = aWeek({ amt: amount, freq }); if (amount <= 0 || (wk === null && /^(once|one ?off|single|none|)$/i.test(freq))) return []; const week = wk ?? 0; // a repeat we don't know still counts as a payment that's on
     const end = s(x.endDate).slice(0, 10) || s(x.cancelledOn).slice(0, 10), off = x.cancelled === true || !!s(x.cancelledOn) || (!!end && end <= shift(today, 45));
     return off && (!end || end < shift(today, -45)) ? [] : [{ mid, who, label: s(x.description), amount, freq, week: r2(week), next: s(x.nextInvoiceDate).slice(0, 10), end, on: !off }]; });
 }
@@ -104,6 +104,7 @@ export function stopFor(existing: boolean, L: Look, start: string, names: string
   if (!existing && !L.ok && L.paying) return L.error;
   if (!existing) return L.ok && !L.clear ? "they already pay in EFC (" + L.pays.filter((p) => p.on).map((p) => p.label + " $" + p.amount).join(", ") + "). Choose Yes under Existing family" : "";
   if (!L.ok) return L.error.replace(/\.$/, "");
+  if (!L.pays.length) return "EFC shows no payment for this family, on or just cancelled, so we can't tell what this replaces. Find who pays in EFC: type a current member's full name in the existing member box and find them again";
   if (!L.clear) return "EFC says " + L.pays.filter((p) => p.on).map((p) => p.label + " $" + p.amount + " (" + p.who + ")").join(", ") + " is still on. Cancel it in EFC first";
   const gone = L.kids.filter((k) => !names.some((n) => first(n) === first(k.name))); if (gone.length) return gone.map((k) => k.name).join(" and ") + " trains now but isn't on this recommendation, so nobody would be paying for them";
   if (L.until && (start || syd()) < L.until) return "the old payment runs to " + L.until.split("-").reverse().join("/") + ". Start the new one on or after that day";

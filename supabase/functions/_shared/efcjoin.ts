@@ -12,6 +12,7 @@ import { sql } from "./amaos.ts";
 import { efcGetFull, efcLoc, efcWrite, SCHOOLS } from "./efc.ts";
 import { codeOf, emergencyFor, queueEnrol } from "./efcenrol.ts";
 import { listOf, pageIds } from "./efcpkg.ts";
+import { namesWrong } from "./joinnames.ts";
 import { PAY_URL, payLinkOn } from "./efcpay.ts";
 
 type Row = Record<string, unknown>;
@@ -228,6 +229,9 @@ export async function joinLink(cid: string, cf: Row, fam: { first: string; last:
     const live = await payerLive(fam.phone, (p) => efcGetFull(school, "/version/1/locations/" + loc + p), sydDate(new Date())); if (live) { await log("skipped", { error: "already pays EFC" }); return pays(live); }
     // an existing family's link goes on the member who paid before (their details are in EFC already)
     const was = xr ? (await sql`select data from ama_os.cache where key = ${"rec_exist:" + cid}`)[0]?.data as { kids?: { id: string; name: string }[]; payer?: string; was?: string[]; school?: string } | undefined : undefined;
+    if (xr) { // adding to a family that trains: everyone who trains now is on the form, and EFC still says the old payment is cancelled (the whole family, not one mobile)
+      if (!was?.kids?.length) throw new Error("no record of who already trains: send the recommendation again"); const no = namesWrong(fam.names ?? [fam.student], was.kids.map((k) => k.name)); if (no) throw new Error(no);
+      const L = await (await import("./recexist.ts")).lookUp(fam.phone, was.school || school, was.kids[0].name); if (!L.ok) throw new Error(L.error); if (!L.clear) throw new Error("the old payment is on again in EFC: " + L.pays.filter((p) => p.on).map((p) => p.label + " $" + p.amount).join(", ")); }
     const head = was && was.school === school ? was.payer || was.kids?.[0]?.id || "" : "", m = head ? { id: head, created: false } : await memberFor(school, loc, { ...fam });
     const ask = (b: Row) => askSignUp((x) => efcWrite(school, "POST", "/version/1/locations/" + loc + "/members/" + m.id + "/sign-up", x, { "Idempotency-Key": crypto.randomUUID() }), b);
     let { r, sent } = await ask(t.body);

@@ -111,8 +111,8 @@ export async function enrolFamily(job: Row, force = false) {
   const { P, G } = await catalog(school, loc);
   const q = await efcGetFull(school, "/version/1/locations/" + loc + "/members/query?telephone=" + encodeURIComponent(fam.phone) + "&pageSize=50");
   const known = q.code === 200 ? list(q.body) : [];
-  const out: Row[] = [], old = students.some((x) => x.member); let famHead = head;
-  if (old) { const h = await efcGetFull(school, "/version/1/locations/" + loc + "/members/" + head); if (h.code !== 200) throw new Error("read member " + h.code); famHead = s((h.body as Row).familyHeadId) || head; }
+  const out: Row[] = [], old = students.some((x) => x.member); let famHead = head, headName = "";
+  { const h = await efcGetFull(school, "/version/1/locations/" + loc + "/members/" + head); if (h.code !== 200) throw new Error("read member " + h.code); famHead = s((h.body as Row).familyHeadId) || head; headName = norm(s((h.body as Row).firstName)); }
   for (const [i, st] of students.entries()) {
     const [first, ...rest] = s(st.name).split(/\s+/), last = rest.join(" ") || fam.last;
     const plan = planOf(st.art, ageOn(st.dob, start)), pid = P[norm(plan.programme)] ?? "", gid = plan.group ? G[norm(plan.group)] ?? "" : "";
@@ -120,7 +120,8 @@ export async function enrolFamily(job: Row, force = false) {
     if (st.member) { out.push({ name: st.name, member: st.member, already: true }); continue; }
     const row: Row = { name: st.name, programme: plan.programme, group: plan.group, sessionsPerWeek: sessions };
     try {
-      let id = i === 0 && !old ? head : s((known.find((m) => norm(s(m.firstName)) === norm(first) && norm(s(m.lastName)) === norm(last)) ?? {}).id);
+      let id = i === 0 && !old && headName === norm(first) ? head : // never someone else's profile because the payment is on it (2 Jan 2027)
+        s((known.find((m) => norm(s(m.firstName)) === norm(first) && norm(s(m.lastName)) === norm(last)) ?? {}).id);
       if (!id) { // a brother or sister: created in the head's family, so the parent contact is shared
         const r = await efcWrite(school, "POST", "/version/1/locations/" + loc + "/members", {
           firstName: first, lastName: last, gender: "unspecified", ...(st.dob ? { dob: st.dob } : {}), familyHeadId: famHead,
@@ -128,7 +129,11 @@ export async function enrolFamily(job: Row, force = false) {
         id = s((r.body ?? {}).id ?? (r.body ?? {}).memberId);
         if (!ok(r) || !id) throw new Error("create member " + r.code + " " + s(r.text).slice(0, 120));
         row.created = true;
-      } else await addGroup(school, loc, id, gid, st.dob);
+      } else {
+        // already training: enrolling again would replace their classes and start date, so they're left as they are
+        if (!force) { const e0 = await efcGetFull(school, "/version/1/locations/" + loc + "/members/" + id + "/enrolment"); if (e0.code !== 200 && e0.code !== 404) throw new Error("read enrolment " + e0.code); if (s((e0.body as Row | null)?.status).toLowerCase() === "enrolled") { out.push({ name: st.name, member: id, already: true }); continue; } }
+        await addGroup(school, loc, id, gid, st.dob);
+      }
       row.member = id;
       if (!pid) throw new Error("no EFC program called " + plan.programme);
       const e = await efcWrite(school, "PUT", "/version/1/locations/" + loc + "/members/" + id + "/enrolment/enrol", { enrolledOn: start, programmes: [{ programmeId: pid, sessionsPerWeek: sessions }] }, key());
