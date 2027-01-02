@@ -296,7 +296,9 @@ Kate said "Hi, Luna" to Luna's dad (the GHL contact was under the child's name).
 
 ## Marrickville desk phones (Yealink T54W, 2 Jan 2027, Tate)
 - 192.168.15.60 = extension 301 (Front Desk), 192.168.15.61 = 302 (Round Table). Both on Wi-Fi, SIP on `australianmartialarts.sip.ashburn.twilio.com`. Sydenham is `syd`.
-- Line keys: 1 Line (GHL), 2 Transfer to the other desk (302 / 301), 3 Redial, 4 **Sydenham** (Transfer to `syd`). DSS key transfers are blind (Features > Transfer).
+- Line keys (2 Jan 2027, Tate): 1 the line, labelled "Front Desk 301" / "Round Table 302"; 2 Transfer to the other desk; 3 **Sydenham** (Transfer to `syd`); 4 **Kate (AI)** (Transfer to 02 8105 6563, the AMA Reception agent); 5 Redial. 301 also has a "Dont Touch" transfer to Tate on page 2 (left alone). DSS key transfers are blind (Features > Transfer) and only work once the call is answered. Forwarding a ringing call (Forward key) was tried: GHL treats it as that phone declining and keeps ringing the other desk, nothing reaches Sydenham, so it was taken off. GHL has no call park for desk phones.
+- Missed call log is off on both (Account > Basic), so the desk that didn't answer doesn't show a missed call.
+- Wallpaper: AMA green with a faded logo (`ama-wallpaper-t54w.png`, 480x272, made from `site/img/v1/ama-logo.webp`); the screensaver (system clock) starts after 1 hour idle.
 - Clock: Time zone +10 with DST location "Australia (Sydney, Melbourne, Canberra)" (it was None, so the phones were an hour behind in summer), 12-hour time.
 - Directory > Remote Phone Book 1 "AMA contacts": amaos-sync `/pb/<PHONEBOOK_KEY>/yealink.xml` (the same list as the Sydenham phonebook, Yealink format), refreshed every 6 hours, with incoming and outgoing call lookup on.
 - Both phones still have the default password for the "user" login: change it on the phone's Security page.
