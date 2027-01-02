@@ -7,7 +7,7 @@ import { sql } from "./amaos.ts";
 import { coursePages, timetable, weekOf } from "./currmine.ts";
 import { SCHOOLS } from "./efc.ts";
 import { clockApp, depDay } from "./clockin.ts";
-import { breakOf, clockOf, liveOf, othersHere, rosterBreak, rosterOf } from "./depshift.ts";
+import { breakOf, clockOf, liveOf, othersHere, rosterBreak, rosterOf, teamClock } from "./depshift.ts";
 
 type Row = Record<string, unknown>;
 const TZ = "Australia/Sydney", s = (v: unknown) => String(v ?? "");
@@ -34,11 +34,12 @@ export async function shiftHome(me: { email?: string; name?: string }, uid: stri
   if (D && mine) for (const x of j.shifts) if (isToday(x.start_at)) { const c = clockOf(D, mine, x.start_at, x.end_at, nowS); x.clock_in = c.clock_in; x.clock_out = c.clock_out; if (c.id) used.add(c.id); const lt = liveOf(D, mine); x.brk = lt && Number(lt.Id) === c.id ? brkFor(lt) : null; }
     else if (!x.clock_out) x.clock_in = null; // an old shift Matside never saw finish
   if (D) for (const x of j.shifts) if (isToday(x.start_at)) { const skip = mine ? [mine] : [], lost = mine ? [] : [shortName(s(me.name))]; // lost: on the team but not found in Deputy by name
+    const sc = schoolOf(s(x.location)), here = (u: unknown) => { const k = s(D.unit(u)?.school); return !!k && schoolOf(k) === sc; };
     const team = await Promise.all(((x.team ?? []) as Row[]).map(async (p) => { const e = await D.emp(s(p.name)).catch(() => 0); if (!e) { lost.push(s(p.name)); return p; } skip.push(e);
-    const c = clockOf(D, e, p.start_at, p.end_at, nowS); return { ...p, in: !!liveOf(D, e), dep: true, ...(mgr && c.arrived ? { arrived: c.arrived } : {}) }; }));
+    const c = teamClock(D, e, p.start_at, p.end_at, here, nowS); return { ...p, in: c.in, dep: true, ...(mgr && c.arrived ? { arrived: c.arrived } : {}) }; }));
     // 3 Jan 2027 (Tate): anyone else clocked in at this school now, rostered or not (from an hour before the shift). Times to managers only, as above.
-    const sc = schoolOf(s(x.location)), a0 = new Date(s(x.start_at)).getTime() / 1000, b0 = new Date(s(x.end_at)).getTime() / 1000;
-    if (nowS > a0 - 3600 && nowS < b0) for (const o of othersHere(D, skip, (u) => { const k = s(D.unit(u)?.school); return !!k && schoolOf(k) === sc; }, nowS)) { const nm = shortName(D.name(o.emp)); if (!nm || lost.includes(nm)) continue;
+    const a0 = new Date(s(x.start_at)).getTime() / 1000, b0 = new Date(s(x.end_at)).getTime() / 1000;
+    if (nowS > a0 - 3600 && nowS < b0) for (const o of othersHere(D, skip, here, nowS)) { const nm = shortName(D.name(o.emp)); if (!nm || lost.includes(nm)) continue;
       team.push({ name: nm, area: s(D.unit(o.unit)?.name), in: true, dep: true, ...(o.rostered ? { start_at: o.start, end_at: o.end } : { extra: true }), ...(mgr ? { arrived: o.arrived } : {}) }); }
     x.team = team; }
   // 12 Dec 2026: a shift they're still clocked in on stays (so they can clock out), even after it ends

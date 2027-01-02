@@ -44,6 +44,12 @@ export const rosterBreak = (r: Row | null | undefined) => r && n(r.TotalTime) > 
 /** The rostered shift a timesheet is for. */
 export const rosterOf = (d: DepDay, t: Row) => d.ro.find((x) => n(x.MatchedByTimesheet) === n(t.Id) || (n(t.Roster) > 0 && n(x.Id) === n(t.Roster)))
   ?? d.ro.find((x) => n(x.Employee) === n(t.Employee) && n(x.StartTime) <= n(t.StartTime) + 3 * 3600 && n(x.EndTime) >= n(t.StartTime));
+/** 3 Jan 2027 (Tate: "shouldn't show clocked in for their Sydenham shift if they're clocked in for Marrickville"): someone on the card's team, counting only
+ *  timesheets at the card's school and for that shift. */
+export function teamClock(d: DepDay, emp: number, start_at: unknown, end_at: unknown, here: (unit: unknown) => boolean, now: number) {
+  const c = clockOf({ ro: d.ro, ts: d.ts.filter((t) => here(t.OperationalUnit)) }, emp, start_at, end_at, now);
+  return { in: !!c.clock_in && !c.clock_out, arrived: c.arrived };
+}
 // 3 Jan 2027 (Tate: "people on unrostered clock in, it should show"): everyone clocked in at a school now who isn't already on the card's team. With a
 // Deputy shift at this school (added on the day, or not overlapping mine) they come with its times; with none, or one at another school, rostered is false.
 export type Here = { emp: number; unit: unknown; start: string; end: string | null; arrived: string; rostered: boolean };

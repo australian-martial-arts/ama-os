@@ -1,6 +1,6 @@
 // 2 Jan 2027 (Tate): the shift card's clocked in or not, from Deputy.
 import { assertEquals } from "jsr:@std/assert@1";
-import { breakOf, clockOf, liveOf, othersHere, rosterBreak } from "../../functions/_shared/depshift.ts";
+import { breakOf, clockOf, liveOf, othersHere, rosterBreak, teamClock } from "../../functions/_shared/depshift.ts";
 const T = (h: number, m = 0) => Date.UTC(2027, 0, 1, h, m) / 1000, I = (h: number, m = 0) => new Date(T(h, m) * 1000).toISOString();
 const ro = [{ Id: 1, Employee: 34, StartTime: T(21), EndTime: T(25, 40), MatchedByTimesheet: 9 }, { Id: 2, Employee: 32, StartTime: T(21, 30), EndTime: T(24, 45) }, { Id: 3, Employee: 32, StartTime: T(25, 15), EndTime: T(29, 45) }];
 Deno.test("clocked in early on the tablet shows as clocked in, and only for that person", () => {
@@ -33,4 +33,13 @@ Deno.test("clocked in without a shift: shown once, only at this school, only whi
   const L = othersHere(d, [34], (u) => Number(u) === 1, now);
   assertEquals(L.map((o) => [o.emp, o.rostered, o.start, o.end]), [[60, false, I(21, 5), null], [70, true, I(21), I(25)], [71, false, I(21, 5), null]], "a shift at another school isn't a shift here");
   assertEquals(othersHere({ ro: [], ts: [] }, [], () => true, now), []);
+});
+
+Deno.test("two schools in a day: clocked in at the first doesn't show on the second school's card", () => {
+  const R = [{ Id: 1, Employee: 7, OperationalUnit: 1, StartTime: T(21), EndTime: T(25) }, { Id: 2, Employee: 7, OperationalUnit: 2, StartTime: T(25, 15), EndTime: T(29) }];
+  const a = { Id: 1, Employee: 7, OperationalUnit: 1, StartTime: T(20, 55), EndTime: 0, IsInProgress: true }, at = (u: number) => (x: unknown) => Number(x) === u;
+  for (const t of [{ ...a, Roster: 1 }, a]) for (const now of [T(22), T(25, 5)]) { const d = { ro: R, ts: [t] };
+    assertEquals(teamClock(d, 7, I(21), I(25), at(1), now), { in: true, arrived: I(20, 55) }); assertEquals(teamClock(d, 7, I(25, 15), I(29), at(2), now), { in: false, arrived: null }); }
+  const d = { ro: R, ts: [{ ...a, Roster: 1, IsInProgress: false, EndTime: T(25) }, { ...a, Id: 2, Roster: 2, OperationalUnit: 2, StartTime: T(25, 10) }] };
+  assertEquals([teamClock(d, 7, I(21), I(25), at(1), T(26)).in, teamClock(d, 7, I(25, 15), I(29), at(2), T(26))], [false, { in: true, arrived: I(25, 10) }]);
 });
