@@ -42,23 +42,31 @@ export function ratesNow(kids: { id: string; name: string; dob: string; since?: 
   return kids.map((k, i) => ({ ...k, tier: all, week: i ? each : r2(total - each * (n - 1)), what: "", guess: n > 1 }));
 }
 
-export type Look = { ok: true; school: string; kids: Kid[]; pays: Pay[]; week: number; clear: boolean; next: string; until: string } | { ok: false; error: string };
+export type Look = { ok: true; school: string; kids: Kid[]; pays: Pay[]; week: number; clear: boolean; next: string; until: string } | { ok: false; error: string; paying?: string };
+/** Nobody on this mobile trains now: say who was found, and whether an old payment is still being taken. Pure. */
+export function nobodyNow(names: string[], pays: Pay[]): Look {
+  const on = pays.filter((p) => p.on).map((p) => p.label + " $" + p.amount + " (" + p.who + ")").join(", "), many = names.length > 1, who = names.join(" and ") + (many ? " are" : " is") + " in EFC but " + (many ? "aren't current members" : "isn't a current member") + ", and nobody else on this mobile is. ";
+  return on ? { ok: false, error: who + "EFC is still taking " + on + ": sort that out in EFC first", paying: on } : { ok: false, error: who + "Choose No under Existing family, or check the current member's mobile in EFC" };
+}
 /** This family in EFC right now, at the school picked and any other AMA OS knows them at. Throws when EFC doesn't answer. */
 export async function lookUp(phone0: string, school: string, name = ""): Promise<Look> {
   const phone = s(phone0).replace(/[^\d+]/g, ""), m9 = phone.replace(/\D/g, "").slice(-9), today = syd();
   if (m9.length < 9) return { ok: false, error: "Put the parent's mobile in first." }; if (!SCHOOLS.includes(school)) return { ok: false, error: "Pick the location first." };
-  const own = await sql`select member_id, school from ama_os.efc_people where m9 = ${m9} and left_on is null`, train = new Set(own.map((r) => s(r.member_id)));
+  const own = await sql`select member_id, school from ama_os.efc_people where m9 = ${m9} and left_on is null`;
   const found = (await Promise.all([...new Set([school, ...own.map((r) => s(r.school))])].filter((x) => SCHOOLS.includes(x)).map(async (sc) => {
     const loc = await efcLoc(sc), base = "/version/1/locations/" + loc + "/members", q = await efcGetFull(sc, base + "/query?telephone=" + encodeURIComponent("0" + m9) + "&pageSize=20"); if (q.code !== 200) throw new Error("EFC member search " + q.code);
     return await Promise.all(listOf(q.body).map(async (m) => { const id = s(m.id ?? m.memberId), r = await efcGetFull(sc, base + "/" + id + "/subscriptions"); if (r.code !== 200) throw new Error("EFC payments " + r.code);
       const o = (r.body ?? {}) as Row, subs = Array.isArray(r.body) || !Array.isArray(o.subscriptions) ? listOf(r.body) : o.subscriptions as Row[], who = (s(m.firstName) + " " + s(m.lastName)).trim();
-      let dob = s(m.dob ?? m.dateOfBirth).slice(0, 10); if (!dob && train.has(id)) dob = s(((await efcGetFull(sc, base + "/" + id)).body as Row | null)?.dob).slice(0, 10);
-      return { id, name: who, dob, since: s(m.enrolledOn).slice(0, 10), pays: paysOf(subs, id, who, today).map((p) => ({ ...p, url: profileUrl(loc, id) })) }; }));
+      // only EFC's own "enrolled" counts as a current member: a mobile also finds people who left or never joined
+      const en = await efcGetFull(sc, base + "/" + id + "/enrolment"); if (en.code !== 200 && en.code !== 404) throw new Error("EFC enrolment " + en.code); const now = s((en.body as Row | null)?.status).toLowerCase() === "enrolled";
+      let dob = s(m.dob ?? m.dateOfBirth).slice(0, 10); if (!dob && now) dob = s(((await efcGetFull(sc, base + "/" + id)).body as Row | null)?.dob).slice(0, 10);
+      return { id, name: who, dob, now, since: s(m.enrolledOn).slice(0, 10), pays: paysOf(subs, id, who, today).map((p) => ({ ...p, url: profileUrl(loc, id) })) }; }));
   }))).flat();
   const people = [...new Map(found.map((m) => [m.id, m])).values()];
   if (!people.length) { const o = name ? (await sql`select mobile from ama_os.efc_people where lower(student) = ${norm(name)} and left_on is null limit 1`)[0] : undefined, e = s(o?.mobile).replace(/\D/g, "").slice(-3);
     return { ok: false, error: e ? name + " is in EFC under a different mobile, ending " + e + ". Use that one, or fix it in EFC first." : "Nobody in EFC has this mobile. Check the number on the family's EFC profile." }; }
-  const all = people.flatMap((p) => p.pays), pays = replacing(all), clear = !all.some((p) => p.on), known = people.filter((p) => train.has(p.id)), kids = (known.length ? known : people).map(({ id, name, dob, since }) => ({ id, name, dob, since }));
+  const all = people.flatMap((p) => p.pays), pays = replacing(all), clear = !all.some((p) => p.on), kids = people.filter((p) => p.now).map(({ id, name, dob, since }) => ({ id, name, dob, since }));
+  if (!kids.length) return nobodyNow(people.map((p) => p.name), all);
   // EFC can drop the next payment day once it's cancelled, so the day seen before that is kept: it's when the new payment should start
   const k = "rec_next:" + m9, seen = pays.filter((p) => p.on && p.next >= today).map((p) => p.next).sort()[0] ?? "";
   if (seen) await sql`insert into ama_os.cache (key, data, at) values (${k}, ${sql.json({ next: seen })}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
@@ -68,6 +76,7 @@ export async function lookUp(phone0: string, school: string, name = ""): Promise
 /** Before a recommendation goes: "" when it may, else why not. start = the new payment's first day ("" = today). Pure. */
 export function stopFor(existing: boolean, L: Look, start: string, names: string[]) {
   const first = (n: string) => norm(n).split(" ")[0];
+  if (!existing && !L.ok && L.paying) return L.error;
   if (!existing) return L.ok && !L.clear ? "they already pay in EFC (" + L.pays.filter((p) => p.on).map((p) => p.label + " $" + p.amount).join(", ") + "). Choose Yes under Existing family" : "";
   if (!L.ok) return L.error.replace(/\.$/, "");
   if (!L.clear) return "EFC says " + L.pays.filter((p) => p.on).map((p) => p.label + " $" + p.amount + " (" + p.who + ")").join(", ") + " is still on. Cancel it in EFC first";

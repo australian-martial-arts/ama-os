@@ -1,6 +1,6 @@
 // A family that already trains: the rates they're on, and when a recommendation may be sent (_shared/recexist.ts). Invented families.
 import { assertEquals, assertMatch } from "jsr:@std/assert@1";
-import { existOn, type Look, paysOf, profileUrl, ratesNow, replacing, stopFor, tierOf, whoLine, withSince } from "../../functions/_shared/recexist.ts";
+import { existOn, lookUp, nobodyNow, type Look, paysOf, profileUrl, ratesNow, replacing, stopFor, tierOf, whoLine, withSince } from "../../functions/_shared/recexist.ts";
 import { breakdownOf, JF, memberIds, noteOf, termsOf } from "../../functions/_shared/efcjoin.ts";
 const T = "2027-01-02", sub = (x: Record<string, unknown>) => ({ description: "2x kickstarter + bbc", frequency: "twoWeeks", followingPaymentAmount: 187, nextInvoiceDate: "2027-01-14", ...x });
 const kids = [{ id: "a", name: "Sam Lee", dob: "2012-01-01" }, { id: "b", name: "Ava Lee", dob: "2014-01-01" }], sum = (k: { week: number }[]) => Math.round(k.reduce((a, x) => a + x.week, 0) * 100) / 100;
@@ -41,4 +41,12 @@ Deno.test("the new link: only when the old payment was replaced (xr=1); members 
   assertEquals(breakdownOf(x, M), { rows: [{ name: "Sam Lee", tier: "Kickstarter", week: 51, kept: true, now: true }, { name: "Jo Lee", tier: "Kickstarter", week: 59, kept: false, now: false }], total: 110 });
   assertEquals([breakdownOf(cf, M), breakdownOf({ ...x, [JF.weekly]: "128" }, M), breakdownOf({ ...x, [JF.rate[1]]: "" }, M)], [null, null, null], "only an existing family, and only when it adds up"); assertEquals(breakdownOf({ ...x, [JF.pkg[0]]: "Gold" }, M)?.rows[0].kept, false, "a changed membership isn't the old rate");
   assertEquals(memberIds([{ name: "sam lee" }, { name: "Jo Lee" }], [{ id: "a", name: "Sam Lee" }]), [{ name: "sam lee", member: "a" }, { name: "Jo Lee" }]);
+});
+Deno.test("someone inactive in EFC is never a current member", () => {
+  const off = nobodyNow(["Max Lee"], []), on = nobodyNow(["Max Lee", "Kim Lee"], paysOf([sub({})], "a", "Max Lee", T));
+  assertMatch(stopFor(true, off, "", ["Max"]), /Max Lee is in EFC but isn't a current member.*Choose No/); assertEquals(stopFor(false, off, "", ["Max"]), "", "they can come back as a new family");
+  assertMatch(stopFor(true, on, "", []), /aren't current members.*still taking 2x kickstarter/); assertMatch(stopFor(false, on, "", []), /still taking/, "never a second payment on top");
+});
+Deno.test("the family look-up asks EFC whether each person is enrolled", () => { // the daily list and the mobile search both still know people who left
+  const src = lookUp.toString(); assertMatch(src, /"\/enrolment"/); assertMatch(src, /=== "enrolled"/); assertMatch(src, /people\.filter\(\(p\)\s*=>\s*p\.now\)/); assertEquals(/train\.has/.test(src), false);
 });
