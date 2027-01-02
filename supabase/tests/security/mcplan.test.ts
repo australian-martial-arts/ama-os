@@ -31,7 +31,7 @@ Deno.test("change: not sent until EFC shows the old payment cancelled", () => {
 });
 
 // the browser's price finder, the same file both forms load
-const g = globalThis as unknown as { window: unknown; AMA_THEN: (k: unknown, to: string, r: unknown) => { week: number; by: string } | null }; g.window = g;
+const g = globalThis as unknown as { window: unknown; AMA_THEN: (k: unknown, to: string, r: unknown) => { week: number; by: string; est?: boolean } | null }; g.window = g;
 (0, eval)(await Deno.readTextFile(new URL("../../../site/oldrates.js", import.meta.url)));
 Deno.test("old prices: an upgrade is priced from the sheet they joined on, never today's", () => {
   const R = rungsFor("Marrickville"), A = rungsFor("Auburn"), at = (school: unknown, tier: string, week: number, since: string, to: string, what = "") => { const r = g.AMA_THEN({ tier, week, since, what }, to, school); return r && [r.week, r.by]; };
@@ -39,8 +39,10 @@ Deno.test("old prices: an upgrade is priced from the sheet they joined on, never
   assertEquals(at(R, "K", 36, "2022-10-14", "G"), [41.25, "rate"], "third family member, 25% off"); assertEquals(at(R, "K", 36, "2021-05-01", "G"), [43, "rate"], "third on the 2021 sheet");
   assertEquals(at(R, "K", 44, "2021-05-01", "G"), [50, "rate"]); assertEquals(at(A, "K", 39, "2024-03-01", "G"), [45, "rate"]); assertEquals(at(A, "K", 39, "2024-03-01", "U"), [51, "rate"]);
   assertEquals(at(R, "G", 55, "2023-05-01", "K"), [48, "rate"], "down as well as up"); assertEquals(at(R, "K", 53, "2026-02-01", "G"), [59, "rate"]);
-  assertEquals(at(R, "K", 48, "2017-02-01", "G"), [55, "rate"], "the sheet they're on, whenever they started"); assertEquals(at(R, "K", 47.5, "2023-05-01", "G"), [55, "date"]);
-  assertEquals(at(R, "K", 53, "2026-02-01", "U"), null, "not known: staff type it"); assertEquals(at(R, "K", 48, "2023-05-01", "W"), null); assertEquals(at(R, "W", 35, "2026-10-01", "K"), [59, "rate"]); assertEquals(at(A, "K", 49, "2026-10-01", "P"), [69, "rate"]); assertEquals(at(A, "K", 49, "2026-10-01", "U"), [109, "rate"], "Auburn has its own list");
+  assertEquals(at(R, "K", 48, "2017-02-01", "G"), [55, "rate"], "the sheet they're on, whenever they started"); assertEquals(at(R, "K", 44, "2016-02-01", "G"), [50, "rate"]);
+  assertEquals(at(R, "W", 25, "2016-02-01", "K"), [42.5, "rate"]); assertEquals(at(R, "K", 42.5, "2016-02-01", "G"), null, "Gold before 2018 isn't known"); assertEquals(at(R, "K", 46, "2018-05-01", "G"), [50, "date"]); assertEquals(at(R, "K", 47.5, "2023-05-01", "G"), [55, "date"]);
+  assertEquals(at(R, "K", 53, "2026-02-01", "U"), [80, "rate"]); assertEquals(at(R, "K", 48, "2023-05-01", "W"), [25, "rate"]); assertEquals(at(R, "K", 44, "2021-05-01", "W"), [25, "rate"]);
+  assertEquals(at(R, "W", 25, "2023-05-01", "K"), [48, "rate"]); assertEquals(at(R, "W", 25, "2020-05-01", "K"), [44, "rate"], "$25 on both lists: the day they joined decides"); assertEquals(at(A, "K", 43, "2026-02-01", "U"), null, "not known: staff type it"); assertEquals(at(R, "W", 35, "2026-10-01", "K"), [59, "rate"]); assertEquals(at(A, "K", 49, "2026-10-01", "P"), [69, "rate"]); assertEquals(at(A, "K", 49, "2026-10-01", "U"), [109, "rate"], "Auburn has its own list");
   assertEquals(at(A, "K", 36, "2022-05-01", "G"), null, "Auburn's Gold then isn't known"); assertEquals(g.AMA_THEN({ tier: "K", week: 53, since: "2026-02-01" }, "G", R)!.est, true); assertEquals(g.AMA_THEN({ tier: "K", week: 48, since: "2023-02-01" }, "G", R)!.est, false);
   assertEquals(at(R, "K", 63, "2023-05-01", "G", "Kickstarter $48 + Black Belt Club $15"), null); assertEquals(at(R, "K", 48, "2023-05-01", "K"), null);
 });
