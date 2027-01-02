@@ -171,14 +171,17 @@ export function breakdownOf(cf: Row, members: { name: string; tier: string; now?
 }
 /** 3 Jan 2027 (Tate: "the joining form should also have attached a pdf of what they agreed to"): the memberships and amounts for the signed PDF, in
  *  the same words and sums as the form's own screen (site/join payRows; tabjoinflow.test.ts holds the two together). Pure. */
-export function agreedRows(cf: Row, members: { name: string; tier: string; now?: boolean }[], plan: Plan | null, payer: { every: string } | null, today: string): [string, string][] {
-  const q = new URLSearchParams(s(cf[JF.params])), W = money(q.get("w")), up = money(q.get("u")), out: [string, string][] = [], m = (n: number) => "$" + n.toFixed(2);
+export type Agreed = { members: { name: string; tier: string; price: string; now: boolean }[]; total: string; pays: [string, string, string][]; free: boolean };
+export function agreedOf(cf: Row, members: { name: string; tier: string; now?: boolean }[], plan: Plan | null, payer: { every: string } | null, today: string): Agreed {
+  const q = new URLSearchParams(s(cf[JF.params])), W = money(q.get("w")), up = money(q.get("u")), m = (n: number) => "$" + n.toFixed(2);
   const rates = members.map((_, i) => money(cf[JF.rate[i]])), total = money(cf[JF.weekly]), known = members.length > 0 && rates.every((r) => Number.isFinite(r) && r >= 0) && Math.abs(rates.reduce((a, r) => a + r, 0) - total) < 0.03;
-  members.forEach((x, i) => out.push([i ? "" : members.length > 1 ? "Memberships" : "Membership", (x.name || "Member") + ": " + x.tier + (known ? ", " + m(rates[i]) + " a week" : "") + (x.now ? " (current member)" : "")]));
-  if (known && members.length > 1) out.push(["Family total", m(total) + " a week"]);
-  for (const [k, n, what] of payLines(plan, payer, W, up, today)) out.push([k, m(n) + (what ? " (" + what + ")" : "")]);
-  if (plan?.freeWeek && !payer) out.push(["Included", "Your first week is free"]);
-  return out;
+  return { members: members.map((x, i) => ({ name: x.name || "Member", tier: x.tier, price: known ? m(rates[i]) + " a week" : "", now: !!x.now })), total: known && members.length > 1 ? m(total) + " a week" : "",
+    pays: payLines(plan, payer, W, up, today).map(([k, n, what]) => [k, m(n), what]), free: !!plan?.freeWeek && !payer };
+}
+/** The same, as plain lines (kept with the form, and for the plain PDF). */
+export function agreedRows(a: Agreed): [string, string][] {
+  return [...a.members.map((x, i): [string, string] => [i ? "" : a.members.length > 1 ? "Memberships" : "Membership", x.name + ": " + x.tier + (x.price ? ", " + x.price : "") + (x.now ? " (current member)" : "")]),
+    ...(a.total ? [["Family total", a.total] as [string, string]] : []), ...a.pays.map(([k, n, what]): [string, string] => [k, n + (what ? " (" + what + ")" : "")]), ...(a.free ? [["Included", "Your first week is free"] as [string, string]] : [])];
 }
 export function payLines(p: Plan | null, payer: { every: string } | null, W: number, up: number, today: string): [string, number, string][] {
   const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1), m = (n: number) => "$" + n.toFixed(2);

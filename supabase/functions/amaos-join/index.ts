@@ -11,9 +11,10 @@
 import { cors, sql } from "../_shared/amaos.ts";
 import { key as secretKey } from "../_shared/keys.ts";
 import { agreementPdf } from "../_shared/signpdf.ts";
+import { joinPdf } from "../_shared/joinpdf.ts";
 import { joiningTerms } from "../_shared/terms.ts";
 import { fillStudents, namesWrong } from "../_shared/joinnames.ts";
-import { agreedRows, breakdownOf, joinLink, payerNow, planFor, planSent } from "../_shared/efcjoin.ts";
+import { type Agreed, agreedOf, agreedRows, breakdownOf, joinLink, payerNow, planFor, planSent } from "../_shared/efcjoin.ts";
 import { flowOurs, joinFlowRun } from "../_shared/joinflow.ts";
 import { photoOn, readPhotos, savePhotos } from "../_shared/joinphoto.ts";
 
@@ -199,11 +200,14 @@ Deno.serve(async (req) => {
     const sigUrl = sigOk ? await longLink(sigPath) : "";
     if (sigUrl) customFields.push({ id: F.signature, field_value: sigUrl });
     // 3 Jan 2027 (Tate): what they agreed to pay goes in the signed PDF, worked out as the form showed it. Never stops the form.
-    const agreed = await (async () => { const { c: cc, cf } = await contact(cid), payer = await payerNow(s(cc.phone)).catch(() => null), ms = await (await import("../_shared/recexist.ts")).sinceFor(cid, s(cf[F.params]), rec(s(cf[F.params])).members) as { name: string; tier: string; now?: boolean }[];
-      return agreedRows(cf, ms.map((m, i) => ({ ...m, name: v.names[i] || m.name })), payer ? null : await planFor(cid, cf, v.location), payer, new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(now)); })().catch((e) => { console.log("join agreed " + cid + " " + e); return [] as [string, string][]; });
+    const deal = await (async () => { const { c: cc, cf } = await contact(cid), payer = await payerNow(s(cc.phone)).catch(() => null), ms = await (await import("../_shared/recexist.ts")).sinceFor(cid, s(cf[F.params]), rec(s(cf[F.params])).members) as { name: string; tier: string; now?: boolean }[];
+      return agreedOf(cf, ms.map((m, i) => ({ ...m, name: v.names[i] || m.name })), payer ? null : await planFor(cid, cf, v.location), payer, new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(now)); })().catch((e) => { console.log("join agreed " + cid + " " + e); return null as Agreed | null; }), agreed = deal ? agreedRows(deal) : [];
     let pdfPath = "";
     try {
-      const bytes = await agreementPdf({ title: "Membership joining form", sub: "Australian Martial Arts Academy - Signed joining form - Terms version " + T.version,
+      const bytes = await joinPdf({ version: T.version, school: v.location, agreed: deal, terms: T.lines, agree: AGREE, sig, name: v.sig_name || (v.first_name + " " + v.last_name), signed: stampTxt,
+        details: [["Parent or guardian", v.first_name + " " + v.last_name], ["Students", summary], ["Mobile", v.phone], ["Email", v.email], ["Address", [v.address, v.city, v.state, v.postal_code].filter(Boolean).join(", ")], ["Emergency contact", v.emergency]],
+        training: [["School", v.location], ["Programs", v.programs.join(", ")], ["Intended training times", v.days], ["Medical, injuries or allergies", v.medical || "None"], ["How you heard about AMA", v.heard + (v.heard_who ? " (" + v.heard_who + ")" : "")], ["Photos and video", v.photo_no ? "Do NOT use photos or video" : "OK to use"]],
+      }).catch((e) => { console.log("join pdf design " + e); return null; }) ?? await agreementPdf({ title: "Membership joining form", sub: "Australian Martial Arts Academy - Signed joining form - Terms version " + T.version,
         rows: [["Name", v.first_name + " " + v.last_name], ["Mobile", v.phone], ["Email", v.email], ["Address", [v.address, v.city, v.state, v.postal_code].filter(Boolean).join(", ")],
           ["Students", summary], ["School", v.location], ...agreed, ["Programs", v.programs.join(", ")], ["Intended training times", v.days], ["Medical / injuries / allergies", v.medical || "None"],
           ["Emergency contact", v.emergency], ["How you heard about AMA", v.heard + (v.heard_who ? " (" + v.heard_who + ")" : "")], ["Photos and video", v.photo_no ? "Do NOT use photos or video" : "OK to use"]],

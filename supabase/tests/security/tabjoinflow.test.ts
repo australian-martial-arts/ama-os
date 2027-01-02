@@ -62,7 +62,7 @@ Deno.test({ name: "after the joining form: off unless switched on, test only tak
   } finally { await db.end(); }
 } });
 Deno.test("signed PDF: the amounts are the ones the form showed, for every kind of start", async () => {
-  const { agreedRows, JF, payLines } = await import("../../functions/_shared/efcjoin.ts"), page = Deno.readTextFileSync(new URL("../../../site/join/index.html", import.meta.url));
+  const { agreedOf, agreedRows, JF, payLines } = await import("../../functions/_shared/efcjoin.ts"), page = Deno.readTextFileSync(new URL("../../../site/join/index.html", import.meta.url));
   const src = page.slice(page.indexOf("  const dOf = (d) =>"), page.indexOf("  const payBoxes = (fp)")), on = (D: unknown, today: string) => new Function("D", "money", src.replace(/const sydToday = .*;/, "const sydToday = () => '" + today + "';") + "return payRows();")(D, (n: number) => "$" + Number(n).toFixed(2)) as [string, number, string][];
   const P = { today: 0, first: 264, date: "2027-01-12", weekly: 59, fees: "uniform and joining fees", freeWeek: false }, T = "2027-01-12"; let n = 0;
   for (const plan of [P, { ...P, first: 59 }, { ...P, date: "2027-01-20" }, { ...P, today: 205, first: 59, date: "2027-02-10" }, { ...P, freeWeek: true, date: "2027-01-19", fees: "joining costs" }, { ...P, per: 2, first: 323 }, { ...P, per: 2, first: 118, date: "2027-01-30" }, { ...P, first: 40 }, null])
@@ -70,6 +70,14 @@ Deno.test("signed PDF: the amounts are the ones the form showed, for every kind 
       const a = on({ rec: { weekly: w, upfront: u }, plan, payer }, T), b = payLines(plan, payer, Number(w), u ? Number(u) : NaN, T); assertEquals(b.map((x) => [x[1], x[2]]), a.map((x) => [x[1], x[2]])); n++; }
   assertEquals(n, 81);
   const cf = (x: Record<string, string>) => ({ [JF.params]: "w=94.00&u=504.00", [JF.weekly]: "94.00", [JF.rate[0]]: "59", [JF.rate[1]]: "35", ...x }), K = [{ name: "Ruby", tier: "Kickstarter", now: true }, { name: "Theo", tier: "1 Per Week" }];
-  assertEquals(agreedRows(cf({}), K, { ...P, weekly: 94, first: 504 }, null, T), [["Memberships", "Ruby: Kickstarter, $59.00 a week (current member)"], ["", "Theo: 1 Per Week, $35.00 a week"], ["Family total", "$94.00 a week"], ["First payment, when you set it up", "$504.00 (Uniform and joining fees and first week)"], ["Then each week from Tue 19 Jan 2027", "$94.00 (Direct debit, paid in advance)"]]);
-  assertEquals(agreedRows(cf({ [JF.rate[1]]: "40" }), K, null, null, T), [["Memberships", "Ruby: Kickstarter (current member)"], ["", "Theo: 1 Per Week"], ["To get started", "$504.00"], ["Each week", "$94.00"]]); // rates that don't add up are never shown
+  assertEquals(agreedRows(agreedOf(cf({}), K, { ...P, weekly: 94, first: 504 }, null, T)), [["Memberships", "Ruby: Kickstarter, $59.00 a week (current member)"], ["", "Theo: 1 Per Week, $35.00 a week"], ["Family total", "$94.00 a week"], ["First payment, when you set it up", "$504.00 (Uniform and joining fees and first week)"], ["Then each week from Tue 19 Jan 2027", "$94.00 (Direct debit, paid in advance)"]]);
+  assertEquals(agreedRows(agreedOf(cf({ [JF.rate[1]]: "40" }), K, null, null, T)), [["Memberships", "Ruby: Kickstarter (current member)"], ["", "Theo: 1 Per Week"], ["To get started", "$504.00"], ["Each week", "$94.00"]]); // rates that don't add up are never shown
+});
+Deno.test("signed PDF, designed: draws for the shortest and the longest forms, and a broken signature or odd letters don't stop it", async () => {
+  const { joinPdf } = await import("../../functions/_shared/joinpdf.ts"), { PDFDocument } = await import("npm:pdf-lib@1.17.1"), long = "Asthma, carries a puffer. ".repeat(80), one = "x".repeat(300);
+  const base = { version: "2026.3", school: "Marrickville", details: [["Name", "Morgan"]] as [string, string][], training: [] as [string, string][], agreed: null, terms: ["Payment. Short."], agree: "I agree.", sig: "data:image/png;base64,AAAA", name: "Morgan", signed: "12 Jan 2027, 10:05 am" };
+  const pages = async (b: Uint8Array) => (await PDFDocument.load(b)).getPageCount();
+  assertEquals(await pages(await joinPdf(base)), 1);
+  const n = await pages(await joinPdf({ ...base, details: [["Name", "\u9ec4 \u{1F600} Ng\u2019s"], ["Email", one + "@example.com"]], training: [["Medical", long + "\n" + long]], agreed: { members: Array.from({ length: 4 }, () => ({ name: one, tier: "Gold", price: "$59.00 a week", now: true })), total: "$236.00 a week", pays: [["When you set up your payment", "$205.00", long], ["First payment, Wed 10 Feb 2027", "$59.00", ""], ["Then each week from Wed 17 Feb 2027", "$59.00", "Direct debit"]], free: true }, terms: Array.from({ length: 30 }, (_, i) => "Term " + i + ". " + long) }));
+  assert(n > 3, "long forms run on to more pages, " + n);
 });
