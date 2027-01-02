@@ -220,7 +220,7 @@ pre{white-space:pre-wrap;font-size:12.5px;background:#f2f5f3;border-radius:10px;
   const GROUPS = ['Mini Dragons', 'Little Dragons', 'Dragons', 'Ninjas', 'Teens', 'Adults'];
   const ageOf = (dob) => { const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dob || ''), on = (D.plan || {}).date > sydToday() ? D.plan.date : sydToday(); return d ? Number(on.slice(0, 4)) - Number(d[1]) - (on.slice(5) < d[2] + '-' + d[3] ? 1 : 0) : null; };
   const groupOf = (a) => a === null || a < 1 || a > 100 ? '' : GROUPS[a < 3 ? 0 : a < 6 ? 1 : a < 9 ? 2 : a < 13 ? 3 : a < 18 ? 4 : 5];
-  const progOf = (i) => { const a = ageOf(S.dobs[i]), art = ((D.rec || {}).arts || [])[i], g = groupOf(a); return !g ? '' : art === 'F' && a >= 5 ? 'Kung Fu' : art === 'X' && a >= 3 ? 'Kickboxing' : g; }; // arts: from the recommendation
+  const progOf = (i) => { const a = ageOf(S.dobs[i]), art = ((D.rec || {}).arts || [])[i], g = groupOf(a); return !g ? '' : art === 'F' && a >= 5 ? 'Kung Fu' : art === 'X' && a >= 5 ? 'Kickboxing' : g; }; // arts: from the recommendation
   const picks = () => Array.from({ length: S.count }, (_, i) => ({ name: (S.names[i] || '').trim().split(/\s+/)[0] || 'Student ' + (i + 1), age: ageOf(S.dobs[i]), prog: progOf(i) })).filter((x) => x.prog && D.programs.indexOf(x.prog) >= 0);
   function autoProgs() { const key = S.dobs.slice(0, S.count).join('|'), L = picks(); if (!L.length || S.prog_key === key) return;
     S.programs = D.programs.filter((x) => L.some((y) => y.prog === x) || (GROUPS.indexOf(x) < 0 && S.programs.indexOf(x) >= 0)); S.prog_key = key; persist(); }

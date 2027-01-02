@@ -88,3 +88,7 @@ Deno.test("signed PDF, designed: draws for the shortest and the longest forms, a
   const n = await pages(await joinPdf({ ...base, details: [["Name", "\u9ec4 \u{1F600} Ng\u2019s"], ["Email", one + "@example.com"]], training: [["Medical", long + "\n" + long]], agreed: { members: Array.from({ length: 4 }, () => ({ name: one, tier: "Gold", price: "$59.00 a week", now: true })), total: "$236.00 a week", pays: [["When you set up your payment", "$205.00", long], ["First payment, Wed 10 Feb 2027", "$59.00", ""], ["Then each week from Wed 17 Feb 2027", "$59.00", "Direct debit"]], free: true }, terms: Array.from({ length: 30 }, (_, i) => "Term " + i + ". " + long) }));
   assert(n > 3, "long forms run on to more pages, " + n);
 });
+Deno.test("EFC group: Kickboxing and Kung Fu from 5, younger ones go by age", async () => {
+  const { planOf } = await import("../../functions/_shared/efcenrol.ts"), g = (a: string, n: number) => { const x = planOf(a, n); return x.programme + "/" + x.group; };
+  assertEquals([g("Kickboxing", 2), g("Kickboxing", 4), g("Kickboxing", 5), g("Kickboxing", 18), g("Kung Fu", 4), g("Kung Fu", 5)], ["Taekwondo - Mini Dragon/Mini Dragons", "Taekwondo - Little Dragon/Little Dragons", "Kick Boxing/Teens", "Kick Boxing/Adults", "Taekwondo - Little Dragon/Little Dragons", "Kung Fu/Cubs"]);
+});
