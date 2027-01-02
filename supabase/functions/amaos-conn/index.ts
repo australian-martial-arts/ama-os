@@ -173,11 +173,16 @@ Deno.serve(async (req) => {
       if (["off", "test", "on"].includes(ph)) {
         await sql`insert into ama_os.settings (key, value, set_by, set_at) values ('join_photo', ${ph}, ${g.staff.name}, now()) on conflict (key) do update set value = excluded.value, set_by = excluded.set_by, set_at = now()`;
         await sql`insert into ama_os.audit (actor, action, detail) values (${g.staff.name}, 'join photo step', ${sql.json({ mode: ph } as never)})`; }
+      const fl = String((body as Record<string, unknown>).flow ?? ""); // 2 Jan 2027: who sends the messages after the form (joinflow.ts)
+      if (["off", "test", "on"].includes(fl)) {
+        await sql`insert into ama_os.settings (key, value, set_by, set_at) values ('join_flow', ${fl}, ${g.staff.name}, now()) on conflict (key) do update set value = excluded.value, set_by = excluded.set_by, set_at = now()`;
+        await sql`insert into ama_os.audit (actor, action, detail) values (${g.staff.name}, 'join flow', ${sql.json({ mode: fl } as never)})`; }
+      const fm = (await sql`select value from ama_os.settings where key = 'join_flow'`)[0]?.value ?? "off";
       const pm = (await sql`select value from ama_os.settings where key = 'join_photo'`)[0]?.value ?? "off";
       const lp = (await sql`select value from ama_os.settings where key = 'join_pay_link'`)[0]?.value ?? "off";
       const st = (await sql`select value, set_by, set_at from ama_os.settings where key = 'join_efc_links'`)[0] ?? null;
       const recent = await sql`select at, detail from ama_os.audit where action = 'joinefclink' order by at desc limit 10`;
-      return json({ ok: true, mode: st?.value ?? "off", lasting: lp, photo: pm, by: st?.set_by ?? "", at: st?.set_at ?? null, recent }); }
+      return json({ ok: true, mode: st?.value ?? "off", lasting: lp, photo: pm, flow: fm, by: st?.set_by ?? "", at: st?.set_at ?? null, recent }); }
     if (act === "efcsignuptest") { // 29 Dec 2026 (Tate): TEST ONLY, one sign-up link for an EFC record named "test"; never sent by EFC
       if (!["mark", "tate"].includes(g.staff.first)) return json({ ok: false, error: "Mark or Tate." }, 403);
       return json(await (await import("../_shared/efcpkg.ts")).signupTest(g.staff.name, body as unknown as Record<string, unknown>)); }

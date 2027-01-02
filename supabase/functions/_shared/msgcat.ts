@@ -30,7 +30,7 @@ async function samples(): Promise<Record<string, string>> {
   const cx = { first: "Sarah", k: { text: "Ava", plural: false }, loc: "Marrickville", lastS: "Fri 29 Jan", offer: "If cost is the worry, we can look at a cheaper option.", holder: "Sarah Smith", id: "C1234", reason: "cost", students: "Ava Smith", words: "money is tight", months: 3, mobile: "0400 000 000", by: "Bianca", rating: 2, feedback: "classes too full" };
   const c = (k: string) => { try { return (CX as unknown as { cxCareText: (k: string, x: unknown) => string }).cxCareText(k, cx); } catch { return ""; } };
   const h = (k: string) => { try { return (HF as unknown as { holdCareText: (k: string, v: Row) => string }).holdCareText(k, hv); } catch { return ""; } };
-  const out: Record<string, string> = {}; await import("./staffmailrun.ts").then((M) => { for (const k of M.KINDS) out["staffmail:" + k] = M.sampleText(k); }).catch((e) => console.log("msg sample staffmail " + String(e).slice(0, 120))); const put = async (k: string, f: () => unknown) => { try { const v = await f(); if (typeof v === "string") out[k] = v; } catch (e) { console.log("msg sample " + k + ": " + String(e).slice(0, 120)); } };
+  const out: Record<string, string> = {}; await import("./staffmailrun.ts").then((M) => { for (const k of M.KINDS) out["staffmail:" + k] = M.sampleText(k); }).catch((e) => console.log("msg sample staffmail " + String(e).slice(0, 120))); await import("./joinflow.ts").then((M) => { for (const k of ["copy", ...M.KINDS] as const) out["joinflow:" + k] = M.flowSample(k); }).catch((e) => console.log("msg sample joinflow " + String(e).slice(0, 120))); const put = async (k: string, f: () => unknown) => { try { const v = await f(); if (typeof v === "string") out[k] = v; } catch (e) { console.log("msg sample " + k + ": " + String(e).slice(0, 120)); } };
   const P: [string, () => unknown][] = [
     ["trialmsg:booked", () => T.bookedSms("Sarah", "Ava", "Marrickville", t)],
     ["trialmsg:pass", () => T.passSms("Sarah", "Ava", "Marrickville", t)],
@@ -90,6 +90,7 @@ async function samples(): Promise<Record<string, string>> {
 }
 
 const STAFF_NOTE = "Before switching on: switch off the matching email step in the GHL workflow at the same moment, or staff get both."; // 2 Jan 2027 (Tate)
+const JOIN_NOTE = "GoHighLevel sends these until the switch on Connections (Messages after the joining form) is on."; // 2 Jan 2027 (Tate)
 const CAT: Msg[] = [
   // Trials (in the order a family meets them)
   { key: "trialmsg:booked", section: "Trials", step: 1, name: "Trial booked: confirmation text", channel: "SMS", to: "Family", when: "Within minutes of a trial being booked", runs: "amaos", auto: "trial_family_texts" },
@@ -113,6 +114,11 @@ const CAT: Msg[] = [
   { key: "reclog:changed", section: "Close the sale", step: 4, name: "Your recommendation has changed (new joining link)", channel: "SMS", to: "Family", when: "Only when a family already in the joining chase is sent a changed recommendation, and GHL has not texted them", runs: "amaos", auto: "rec_log" },
   { key: "reclog:startlater", section: "Close the sale", step: 5, name: "Family wants to start later", channel: "Staff alert", to: "Bianca and Mady", when: "When staff choose a later start on the recommendation", runs: "amaos", auto: "rec_log" },
   { key: "closesale:resend", section: "Close the sale", step: 3, name: "Resend the joining form (button)", channel: "SMS", to: "Family", when: "Only when staff press Resend on a Close the sale card", runs: "amaos", manual: true, sample: "Hi Sarah, it's Australian Martial Arts. Here's your joining form again - about 2 minutes to complete: https://ama-os.train-ama.com/join/?c=... Once that is done we will text you the payment setup link. Any questions, just reply here." },
+  { key: "joinflow:copy", section: "Joining form signed", step: 1, name: "Signed copy, with the payment button", channel: "Email", to: "Family", when: "Straight after the form", runs: "amaos", auto: "join_flow", setting: "join_flow", note: JOIN_NOTE },
+  { key: "joinflow:pay", section: "Joining form signed", step: 2, name: "Payment setup link", channel: "SMS", to: "Family", when: "Straight after the form (8am to 8pm)", runs: "amaos", auto: "join_flow", setting: "join_flow", note: JOIN_NOTE },
+  { key: "joinflow:nudge1", section: "Joining form signed", step: 3, name: "Payment reminder 1", channel: "SMS", to: "Family", when: "3 hours later, if the payment isn't set up", runs: "amaos", auto: "join_flow", setting: "join_flow", note: JOIN_NOTE },
+  { key: "joinflow:nudge2", section: "Joining form signed", step: 4, name: "Payment reminder 2", channel: "SMS", to: "Family", when: "A day after that, if the payment isn't set up", runs: "amaos", auto: "join_flow", setting: "join_flow", note: JOIN_NOTE },
+  { key: "joinflow:nudge3", section: "Joining form signed", step: 5, name: "Payment reminder 3: offer to call", channel: "SMS", to: "Family", when: "Two days after that, if the payment isn't set up", runs: "amaos", auto: "join_flow", setting: "join_flow", note: JOIN_NOTE },
   // New members
   { key: "hub:stage4", section: "New members", step: 1, name: "Welcome text and emails", channel: "Email", to: "Family", when: "When they join, then over the first weeks", runs: "hub" },
   { key: "newmember:text7", section: "New members", step: 2, name: "Day 7: first week", channel: "SMS", to: "Family", when: "10am, 7 days after they start (up to 3 days late)", runs: "amaos", auto: "new_member_texts" },
@@ -217,7 +223,7 @@ export async function msgSet(key: string, on: boolean, who: string) {
   const m = CAT.find((x) => x.key === key); if (!m) return { ok: false, error: "Unknown message." };
   if (m.runs === "hub") return { ok: false, error: "The hub sends this one. It is switched by moving it to AMA OS." };
   await sql`insert into ama_os.settings (key, value, set_by, set_at) values (${"msg:" + key}, ${on ? "on" : "off"}, ${who}, now()) on conflict (key) do update set value = excluded.value, set_by = excluded.set_by, set_at = now()`;
-  if (on && m.setting && m.setting !== "milestones") await sql`insert into ama_os.settings (key, value, set_by, set_at) values (${m.setting}, 'on', ${who}, now()) on conflict (key) do update set value = 'on', set_by = excluded.set_by, set_at = now()`;
+  if (on && m.setting && m.setting !== "milestones" && m.setting !== "join_flow") await sql`insert into ama_os.settings (key, value, set_by, set_at) values (${m.setting}, 'on', ${who}, now()) on conflict (key) do update set value = 'on', set_by = excluded.set_by, set_at = now()`;
   if (on && m.setting === "milestones") await (await import("./milestones.ts")).msSet(true);
   if (on && m.auto === "trial_rebook_texts") await sql`insert into ama_os.automations (key, name, what, owner, moved_at, moved_by) values ('trial_rebook_texts', 'Missed and cancelled trial rebook texts', 'SMS', 'amaos', now(), ${who}) on conflict (key) do update set owner = 'amaos', moved_at = now(), moved_by = excluded.moved_by`;
   await sql`insert into ama_os.audit (actor, role, action, detail) values (${who}, 'owner', 'message switch', ${sql.json({ key, on } as never)})`.catch(() => {});

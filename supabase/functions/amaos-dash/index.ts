@@ -529,6 +529,7 @@ async function refresh(what: string, school: string) {
   if (what === "ldefc") return await (await import("../_shared/ldefc.ts")).ldEfcTick(); // 2 Jan 2027 (Tate): Little Dragons belts to EFC (reads only until switched on)
   if (what === "beltplan") return await (await import("../_shared/efcbelts.ts")).beltTick(); // 29 Dec 2026 (Tate): Toolkit belts against EFC (read only)
   if (what === "efcnotes") return await (await import("../_shared/efcnotes.ts")).notesTick(); // 30 Dec 2026 (Tate): payment breakdowns onto EFC notes (off unless the setting efc_pay_notes is on)
+  if (what === "joinflow") return await (await import("../_shared/joinflow.ts")).joinFlowTick(); // 2 Jan 2027 (Tate): after the joining form, in place of the GHL workflow (off until switched on)
   if (what === "staffmail") return await (await import("../_shared/staffmailrun.ts")).staffMailTick(); // 2 Jan 2027 (Tate): staff emails in the new layout (each off until switched on in Messages)
   if (what === "efcverify") return await (await import("../_shared/efcverify.ts")).verifyTick(); // 29 Dec 2026 (Tate): holds and cancellations, does EFC match
   if (what === "joinenrol") return await (await import("../_shared/efcenrol.ts")).enrolTick(); // 29 Dec 2026 (Tate): enrol each child once the family has paid
