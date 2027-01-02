@@ -8056,6 +8056,9 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         box.querySelector('[data-mcnew]').onclick = form;
       };
       var form = function () {
+        // 2 Jan 2027 (Tate: "looks ugly"): the same form as Holds & changes, with this family looked up in EFC. Mark's and Tate's logins first, as there.
+        if (mcDdr() && window.AMAOS_MCFAM) { var nb = box.querySelector('[data-mcf]'); return window.AMAOS_MCFAM({ box: nb, pre: { mcMobile: f.mobile }, esc: esc, hubAct: hubAct, api: api, ddr: mcDdr(), done: function (r) { draw();
+          box.querySelector('[data-mcf]').innerHTML = '<p class="msg ' + (r.sent ? 'ok">Sent as ' + esc(r.id) + '. Once they sign, set up the new payment in EFC and tap Done in EFC.' : 'err">Saved as ' + esc(r.id) + ', but the text did not go: ' + esc(r.result || '')) + '</p>'; } }); }
         var fb = box.querySelector('[data-mcf]'), I2 = function (id, label, type, val) { return '<label style="display:block;font-weight:600;margin:8px 0 3px">' + label + '</label><input data-k="' + id + '" type="' + (type || 'text') + '" value="' + esc(val || '') + '" style="width:100%">'; };
         fb.innerHTML = '<div class="box" style="margin:8px 0"><div style="display:grid;grid-template-columns:1fr 1fr;gap:0 12px">' + I2('first', 'Parent first name', '', nm.split(' ')[0]) + I2('holder', 'Account holder', '', nm) + I2('mobile', 'Mobile', 'tel', f.mobile) + I2('email', 'Email', 'email', f.email) + '</div>' +
           I2('students', 'Students', '', kids.map(function (k) { return k.name; }).join(', ')) + I2('school', 'School', '', f.school || (kids[0] && kids[0].school) || '') +

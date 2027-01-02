@@ -31,13 +31,13 @@ export function ageOn(dob: string, day: string) {
 
 /** Which EFC program and group a child goes in, by martial art and age (names as EFC has them at every school, Dec 2026).
  *  Taekwondo groups: Mini Dragons, Little Dragons, Dragons 6-8, Ninjas 9-12, Teens 13-18, Adults. Kung Fu: Cubs 5-8, Tigers 9-12,
- *  Falcons 13-18 (Tate, 29 Dec 2026: "Cubs is kung fu"); under 5 they start in the Dragons classes. */
+ *  Falcons 13-18 (Tate, 29 Dec 2026: "Cubs is kung fu"); under 5 they start in the Dragons classes. Kickboxing is from 5 too (Tate, 2 Jan 2027). */
 export function planOf(art: string, age: number | null) {
   const a = ARTS.includes(art) ? art : "Taekwondo";
   if (age === null) return { programme: a === "Kung Fu" ? "Kung Fu" : a === "Kickboxing" ? "Kick Boxing" : a === "BJJ" ? "BJJ" : "Taekwondo", group: "" };
   if (a === "BJJ") return age < 13 ? { programme: "BJJ Kids", group: "Kids BJJ" } : { programme: "BJJ", group: "BJJ" };
   if (age < 3) return { programme: "Taekwondo - Mini Dragon", group: "Mini Dragons" };
-  if (a === "Kickboxing") return { programme: "Kick Boxing", group: age < 18 ? "Teens" : "Adults" };
+  if (a === "Kickboxing" && age >= 5) return { programme: "Kick Boxing", group: age < 18 ? "Teens" : "Adults" };
   if (a === "Kung Fu") {
     if (age < 5) return { programme: "Taekwondo - Little Dragon", group: "Little Dragons" };
     return { programme: "Kung Fu", group: age < 9 ? "Cubs" : age < 13 ? "Tigers" : age < 18 ? "Falcons" : "Adults" };
