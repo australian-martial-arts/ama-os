@@ -270,6 +270,9 @@ body{background:#eceee8 !important}
     if (out.length) return out.map(function (k) { return k.name; }).join(' and ') + ' trains now, so they need to be on this recommendation too.';
     return L.clear ? '' : 'Cancel the old payment in EFC, then press "I\u2019ve cancelled it, check".'; }
   window.amaExistWhy = why;
+  // 2 Jan 2027 (Tate): staff only, never on anything the family gets: in the existing family step and on the sent screen
+  var DDR = '<div class="exDdr" style="border-radius:10px;padding:12px 14px;margin:10px 0;background:#9b1c1c;color:#fff;font-weight:700;font-size:16px">MUST COMPLETE DDR IN PERSON!</div>';
+  function sentNote() { var s = $('step3'); if (!s) return; var n = s.querySelector('.exDdr'); if (!on()) { if (n) n.remove(); return; } if (!n) { var m = $('doneMsg'); (m || s).insertAdjacentHTML(m ? 'afterend' : 'beforeend', DDR); } }
 
   // changing how many are joining rebuilds the members, so what's typed is put back
   var keep = null;
@@ -284,7 +287,7 @@ body{background:#eceee8 !important}
 
   function draw() {
     var w = $('existNameRow'); if (!w) return; var b = $('amaEx'); if (!b) { b = document.createElement('div'); b.id = 'amaEx'; b.style.cssText = 'margin-top:12px;font-size:14px;line-height:1.5'; w.parentNode.appendChild(b); }
-    if (!on()) { b.innerHTML = ''; return; }
+    sentNote(); if (!on()) { b.innerHTML = ''; return; }
     var btn = function (id, t, main) { return '<button type="button" id="' + id + '" style="font:inherit;font-weight:600;padding:10px 16px;border-radius:10px;cursor:pointer;margin:4px 8px 4px 0;color:#16261b;border:1px solid ' + (main ? '#e0b800;background:#ffd200' : '#c9d3cc;background:#fff') + '"' + (busy ? ' disabled' : '') + '>' + t + '</button>'; };
     var box = function (c, t) { return '<div style="border-radius:10px;padding:10px 12px;margin:8px 0;' + (c === 'ok' ? 'background:#e8f5ec;color:#14532d' : c === 'no' ? 'background:#fdecea;color:#7f1d1d' : 'background:#fff7d6;color:#4a3b00') + '">' + t + '</div>'; };
     if (!L || key !== now()) { b.innerHTML = '<p style="margin:0 0 6px">This recommendation will replace what the family pays now, so everyone goes on it together.</p>' + btn('exFind', busy ? 'Looking in EFC\u2026' : 'Find them in EFC', 1) + (err ? box('no', esc(err)) : '<div style="font-size:13px;color:#55645b">Uses the mobile and location above.</div>'); }
@@ -299,7 +302,7 @@ body{background:#eceee8 !important}
         var st = [L.next, L.until].filter(Boolean).sort().pop(), ld = $('amaLaterDate'), lc = $('amaLaterChk'); if (st && lc && ld) h += lc.checked && ld.value === st ? '<div>The new payment starts ' + esc(day(st)) + ', when the old one was next due.</div>' : '<div>Their next payment was due ' + esc(day(st)) + '.</div>' + btn('exStart', 'Start the new one then', 1);
         else if (!st) h += '<div>EFC doesn\u2019t show when they were next due. Check their last payment in EFC and pick the start day yourself, so no week is charged twice.</div>'; }
       else h += box('no', 'Still on in EFC. Work out the price below and agree it with the family first, then open ' + esc(L.pays.filter(function (p) { return p.on; }).map(function (p) { return p.who; }).filter(function (x, i, a) { return a.indexOf(x) === i; }).join(' and ')) + ' in EFC and cancel the payment above. Don\u2019t cancel the membership or profile.') + L.pays.map(function (p, i) { return p.on && L.pays.findIndex(function (x) { return x.on && x.mid === p.mid; }) === i ? btn('exOpen' + i, p.url ? 'Open ' + esc(p.who) + ' in EFC' : 'Open EFC and copy \u201c' + esc(p.who) + '\u201d') : ''; }).join('') + btn('exChk', busy ? 'Asking EFC\u2026' : 'I\u2019ve cancelled it, check', 1);
-      if (err) h += box('no', esc(err)); b.innerHTML = h; tot(); } tags();
+      if (err) h += box('no', esc(err)); b.innerHTML = h; tot(); } b.insertAdjacentHTML('afterbegin', DDR); tags();
     var on1 = function (id, f) { if ($(id)) $(id).onclick = f; };
     on1('exFind', function () { look(true); }); on1('exChk', function () { look(false); });
     if (L) L.pays.forEach(function (p, i) { on1('exOpen' + i, function () { if (!p.url) try { navigator.clipboard.writeText(p.who).catch(function () {}); } catch (e) {} window.open(p.url || 'https://app.efcaquila.net', '_blank', 'noopener'); }); });
@@ -325,7 +328,7 @@ body{background:#eceee8 !important}
       L = r; key = k; if (!first && !r.clear) err = 'EFC still shows it as on. It can take a minute after you cancel it.'; if (!$('existName').value.trim() && r.kids[0]) $('existName').value = r.kids[0].name; if (first) fill(); draw(); },
       function () { busy = false; err = 'Could not reach AMA OS. Try again.'; if (old) old.clear = false; draw(); }); }
   // nothing is sent until it's all right (registered before the page's own steps, so nothing is logged either)
-  document.addEventListener('click', function (e) { var a = e.target && e.target.closest && e.target.closest('#agree'); if (!a || !on()) return; var w = why(); if (!w) return;
+  document.addEventListener('click', function (e) { var a = e.target && e.target.closest && e.target.closest('#agree'); if (!a || !on()) return; var w = why(); sentNote(); if (!w) return;
     e.stopImmediatePropagation(); e.preventDefault(); var o = $('err2'); if (o) { o.textContent = w; o.classList.remove('hide'); } }, true);
   document.addEventListener('click', function (e) { if (e.target && e.target.id === 'calc' && on()) [90, 950].forEach(function (n) { setTimeout(function () { var m = $('manual'); if (!on() || !m) return; m.classList.remove('hide');
     m.innerHTML = '<strong>Existing family.</strong> This replaces what they pay now' + (L ? ' (' + usd(L.week) + ' a week)' : '') + '. They get the joining form, then their own payment link for the new amount.'; }, n); }); });
