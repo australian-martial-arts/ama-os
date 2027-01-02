@@ -15,7 +15,7 @@ export const NATIVE_ACTS = ["note", "noanswer", "talked", "joining", "joined", "
 const ymd = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(d);
 const addDays = (d: string, n: number) => { const t = new Date(d + "T12:00:00Z"); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
 const dayOf = (v: unknown) => { const t = s(v); if (!t) return ""; if (/^\d{4}-\d{2}-\d{2}T/.test(t)) return ymd(new Date(t)); const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(t); return m ? m[0] : ""; };
-async function moveOpp(oppId: string, re: RegExp) {
+export async function moveOpp(oppId: string, re: RegExp) {
   const p = await ghl("/opportunities/pipelines", { locationId: LOCATION }), pl = ((p.pipelines ?? []) as { name: string; stages: { id: string; name: string }[] }[]).find((x) => /enrolment 2026/i.test(x.name));
   if (!pl) throw new Error("Pipeline Enrolment 2026 not found");
   const st = pl.stages.find((x) => re.test(x.name)); if (!st) throw new Error("GHL stage not found");

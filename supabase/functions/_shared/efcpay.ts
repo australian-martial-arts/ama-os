@@ -58,6 +58,15 @@ export async function openPay(io: Io): Promise<Opened> {
   } finally { await io.release(j.id).catch(() => {}); }
 }
 
+/** Has this family set their payment up? null when EFC didn't answer. Only reads. (joinflow.ts asks before every reminder.) */
+export async function payState(cid: string): Promise<boolean | null> {
+  const r = (await sql`select status, school, head from ama_os.join_enrol where cid = ${cid} and status <> 'replaced' order by id desc limit 1`)[0] as Row | undefined;
+  if (!r || !s(r.head)) return false; if (/^(done|partial)$/.test(s(r.status))) return true;
+  try { const p = "/version/1/locations/" + await efcLoc(s(r.school)) + "/members/" + s(r.head), a = await efcGetFull(s(r.school), p + "/sign-up");
+    if (a.code === 200 && s((a.body as Row)?.state) === "complete") return true; if (![200, 401, 404].includes(a.code)) return null;
+    const b = await efcGetFull(s(r.school), p + "/subscriptions"); return b.code !== 200 ? null : listOf(b.body).some((y) => y.cancelled !== true && !s(y.cancelledOn) && !s(y.endDate));
+  } catch { return null; }
+}
 /** The family opened their link. Never throws. */
 export async function payOpen(cid: string, manual: () => Promise<boolean>): Promise<Opened> {
   let r: Row | undefined, loc = "";

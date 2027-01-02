@@ -6,13 +6,16 @@
 // - submit: saves the answers on the GHL contact (the same custom fields the GHL form filled), keeps the signature and a signed PDF,
 //   then puts the contact into "Enrolment 2026 - 2. Joining Form to Payment Setup", the workflow the GHL form started. That workflow
 //   still sends everything (signed copy, staff email, payment link, nudges), so nothing is sent twice and nothing changes for families.
+//   2 Jan 2027: with the switch join_flow on, AMA OS does all of that itself (joinflow.ts) and the workflow isn't started.
 // - preview: Mark/staff checking the page (?preview=1) can fill it in and see exactly what would be saved, with nothing saved or sent.
 import { cors, sql } from "../_shared/amaos.ts";
 import { key as secretKey } from "../_shared/keys.ts";
 import { agreementPdf } from "../_shared/signpdf.ts";
+import { joinPdf } from "../_shared/joinpdf.ts";
 import { joiningTerms } from "../_shared/terms.ts";
 import { fillStudents, namesWrong } from "../_shared/joinnames.ts";
-import { breakdownOf, joinLink, payerNow, planFor, planSent } from "../_shared/efcjoin.ts";
+import { type Agreed, agreedOf, agreedRows, breakdownOf, joinLink, payerNow, planFor, planSent } from "../_shared/efcjoin.ts";
+import { flowOurs, joinFlowRun } from "../_shared/joinflow.ts";
 import { photoOn, readPhotos, savePhotos } from "../_shared/joinphoto.ts";
 
 type Row = Record<string, unknown>;
@@ -196,18 +199,24 @@ Deno.serve(async (req) => {
     const sigPath = cid + "/" + now.getTime() + "-signature.png"; const sigOk = await save(sigPath, b64(sig), "image/png");
     const sigUrl = sigOk ? await longLink(sigPath) : "";
     if (sigUrl) customFields.push({ id: F.signature, field_value: sigUrl });
+    // 3 Jan 2027 (Tate): what they agreed to pay goes in the signed PDF, worked out as the form showed it. Never stops the form.
+    const deal = await (async () => { const { c: cc, cf } = await contact(cid), payer = await payerNow(s(cc.phone)).catch(() => null), ms = await (await import("../_shared/recexist.ts")).sinceFor(cid, s(cf[F.params]), rec(s(cf[F.params])).members) as { name: string; tier: string; now?: boolean }[];
+      return agreedOf(cf, ms.map((m, i) => ({ ...m, name: v.names[i] || m.name })), payer ? null : await planFor(cid, cf, v.location), payer, new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(now)); })().catch((e) => { console.log("join agreed " + cid + " " + e); return null as Agreed | null; }), agreed = deal ? agreedRows(deal) : [];
     let pdfPath = "";
     try {
-      const bytes = await agreementPdf({ title: "Membership joining form", sub: "Australian Martial Arts Academy - Signed joining form - Terms version " + T.version,
+      const bytes = await joinPdf({ version: T.version, school: v.location, agreed: deal, terms: T.lines, agree: AGREE, sig, name: v.sig_name || (v.first_name + " " + v.last_name), signed: stampTxt,
+        details: [["Parent or guardian", v.first_name + " " + v.last_name], ["Students", summary], ["Mobile", v.phone], ["Email", v.email], ["Address", [v.address, v.city, v.state, v.postal_code].filter(Boolean).join(", ")], ["Emergency contact", v.emergency]],
+        training: [["School", v.location], ["Programs", v.programs.join(", ")], ["Intended training times", v.days], ["Medical, injuries or allergies", v.medical || "None"], ["How you heard about AMA", v.heard + (v.heard_who ? " (" + v.heard_who + ")" : "")], ["Photos and video", v.photo_no ? "Do NOT use photos or video" : "OK to use"]],
+      }).catch((e) => { console.log("join pdf design " + e); return null; }) ?? await agreementPdf({ title: "Membership joining form", sub: "Australian Martial Arts Academy - Signed joining form - Terms version " + T.version,
         rows: [["Name", v.first_name + " " + v.last_name], ["Mobile", v.phone], ["Email", v.email], ["Address", [v.address, v.city, v.state, v.postal_code].filter(Boolean).join(", ")],
-          ["Students", summary], ["School", v.location], ["Programs", v.programs.join(", ")], ["Intended training times", v.days], ["Medical / injuries / allergies", v.medical || "None"],
+          ["Students", summary], ["School", v.location], ...agreed, ["Programs", v.programs.join(", ")], ["Intended training times", v.days], ["Medical / injuries / allergies", v.medical || "None"],
           ["Emergency contact", v.emergency], ["How you heard about AMA", v.heard + (v.heard_who ? " (" + v.heard_who + ")" : "")], ["Photos and video", v.photo_no ? "Do NOT use photos or video" : "OK to use"]],
         terms: T.lines.join("\n\n"), agree: AGREE, sig, name: v.sig_name || (v.first_name + " " + v.last_name), signed: stampTxt });
       const p = cid + "/" + now.getTime() + "-joining-form.pdf"; if (await save(p, bytes, "application/pdf")) pdfPath = p;
     } catch (e) { console.log("join pdf " + e); }
-    const ins = await sql`insert into ama_os.joins (cid, data, sig_path, pdf_path, result, ip, ua) values (${cid}, ${sql.json({ ...v, summary, terms_version: T.version } as never)}, ${sigOk ? sigPath : ""}, ${pdfPath}, 'saving', ${ip}, ${ua}) returning id`;
+    const ins = await sql`insert into ama_os.joins (cid, data, sig_path, pdf_path, result, ip, ua) values (${cid}, ${sql.json({ ...v, summary, agreed, terms_version: T.version } as never)}, ${sigOk ? sigPath : ""}, ${pdfPath}, 'saving', ${ip}, ${ua}) returning id`;
     const id = ins[0].id as number;
-    let result = "ok", warn = "", firstPay: { amount: number; date: string; today: number } | null = null;
+    let ours = false, result = "ok", warn = "", firstPay: { amount: number; date: string; today: number } | null = null;
     try {
       try { await ghl("/contacts/" + cid, "PUT", { ...top, customFields }); }
       catch (e) { // GHL keeps one contact per mobile and per email: save everything else, keep the contact's own mobile and email
@@ -226,9 +235,12 @@ Deno.serve(async (req) => {
           warn = (warn ? warn + "; " : "") + "paid fortnightly or by card, no link made: the office sets it up (" + String(("fail" in L && L.fail) || ("skip" in L && L.skip) || "").slice(0, 100) + ")"; }
         else if ("fail" in L && L.fail) warn = (warn ? warn + "; " : "") + "own EFC link failed, kept the usual link (" + String(L.fail).slice(0, 100) + ")";
       } catch (e) { console.log("join efc link " + cid + " " + e); }
-      await ghl(`/contacts/${cid}/workflow/${WORKFLOW}`, "POST", {});
+      ours = await flowOurs(/test/i.test(v.first_name + " " + v.last_name)).catch(() => false); // 2 Jan 2027 (Tate): AMA OS or the GHL workflow, never both (joinflow.ts)
+      if (!ours) await ghl(`/contacts/${cid}/workflow/${WORKFLOW}`, "POST", {});
     } catch (e) { result = "failed: " + String(e).slice(0, 200); }
     await sql`update ama_os.joins set result = ${result + (warn ? "; " + warn : "")} where id = ${id}`;
+    if (ours && result === "ok") { await sql`update ama_os.joins set flow = '{"by":"amaos"}'::jsonb where id = ${id}`; // the timer picks it up too, so nothing is lost if this stops here
+      (globalThis as unknown as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime?.waitUntil(joinFlowRun(Number(id))); }
     if (result !== "ok") { console.log("join submit " + cid + " " + result); return json({ ok: false, error: "We couldn't save your form just now. Please press Submit again, or call us on " + PHONE + ". Nothing you typed has been lost." }); }
     await sql`delete from ama_os.join_drafts where cid = ${cid}`;
     let pics = 0; // 2 Jan 2027 (Tate): the student photos, if they added any (joinphoto.ts); never stops the form
