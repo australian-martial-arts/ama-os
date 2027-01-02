@@ -129,7 +129,7 @@ export async function clockWarm() { await meta(); await today(true); }
 export async function depDay() {
   if (await clockApp() !== "deputy") return null;
   const d = await today(), m = await meta(), U = new Map(m.units.map((u) => [u.id, u]));
-  return { ro: d.ro, ts: d.ts, emp: async (name: string) => (await employeeOf(name))?.id ?? 0, unit: (id: unknown) => U.get(Number(id)) };
+  return { ro: d.ro, ts: d.ts, emp: async (name: string) => (await employeeOf(name))?.id ?? 0, unit: (id: unknown) => U.get(Number(id)), name: (id: number) => m.names[String(id)] ?? "" };
 }
 /** What this staff member can do now: clock out (a timesheet in progress) or clock in (a shift today that hasn't finished). */
 async function stateOf(st: Staff, school: string, fresh = false) {

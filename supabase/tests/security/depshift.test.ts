@@ -1,6 +1,6 @@
 // 2 Jan 2027 (Tate): the shift card's clocked in or not, from Deputy.
 import { assertEquals } from "jsr:@std/assert@1";
-import { breakOf, clockOf, liveOf, rosterBreak } from "../../functions/_shared/depshift.ts";
+import { breakOf, clockOf, liveOf, othersHere, rosterBreak } from "../../functions/_shared/depshift.ts";
 const T = (h: number, m = 0) => Date.UTC(2027, 0, 1, h, m) / 1000, I = (h: number, m = 0) => new Date(T(h, m) * 1000).toISOString();
 const ro = [{ Id: 1, Employee: 34, StartTime: T(21), EndTime: T(25, 40), MatchedByTimesheet: 9 }, { Id: 2, Employee: 32, StartTime: T(21, 30), EndTime: T(24, 45) }, { Id: 3, Employee: 32, StartTime: T(25, 15), EndTime: T(29, 45) }];
 Deno.test("clocked in early on the tablet shows as clocked in, and only for that person", () => {
@@ -24,4 +24,13 @@ Deno.test("breaks: the ways Deputy keeps them, and a planned break isn't a taken
   assertEquals(f({ MealbreakSlots: { [a]: "OUT", [n + 90]: "IN" } })[0], false, "Deputy's clock ahead of ours: still finished"); assertEquals(f({ MealbreakSlots: `${n - 300}-${n + 1500}` }), [true, 5, false]);
   assertEquals(f(B({ intUnixStart: n - 300, intUnixEnd: n + 1500 }, { intState: 1 })), [true, 5, false]); assertEquals(f(B({ intStart: 0, intEnd: 1800 }, { intState: 4 })), [false, 30, false]); assertEquals(f(B({ intUnixStart: a, intUnixEnd: a + 600 }, { intState: 2, strBreakType: "R" })), [false, 0, true]);
   assertEquals([rosterBreak({ StartTime: a, EndTime: n, TotalTime: 0.5 }), rosterBreak({ StartTime: a, EndTime: n, TotalTime: 1 }), rosterBreak({ StartTime: a, EndTime: n }), rosterBreak(null)], [30, 0, 0, 0]);
+});
+
+Deno.test("clocked in without a shift: shown once, only at this school, only while clocked in, never someone already on the card", () => {
+  const now = T(22), t = (Id: number, Employee: number, u: number, o = {}) => ({ Id, Employee, OperationalUnit: u, StartTime: T(21, 5), EndTime: 0, IsInProgress: true, ...o });
+  const R = [{ Id: 5, Employee: 70, OperationalUnit: 1, StartTime: T(21), EndTime: T(25) }, { Id: 6, Employee: 71, OperationalUnit: 2, StartTime: T(21), EndTime: T(25) }];
+  const d = { ro: R, ts: [t(1, 60, 1), t(2, 60, 1), t(3, 61, 2), t(4, 62, 1, { IsInProgress: false, EndTime: T(21, 30) }), t(5, 63, 1, { Discarded: true }), t(6, 34, 1), t(7, 70, 1, { Roster: 5 }), t(8, 71, 1)] };
+  const L = othersHere(d, [34], (u) => Number(u) === 1, now);
+  assertEquals(L.map((o) => [o.emp, o.rostered, o.start, o.end]), [[60, false, I(21, 5), null], [70, true, I(21), I(25)], [71, false, I(21, 5), null]], "a shift at another school isn't a shift here");
+  assertEquals(othersHere({ ro: [], ts: [] }, [], () => true, now), []);
 });

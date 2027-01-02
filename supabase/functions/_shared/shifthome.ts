@@ -7,7 +7,7 @@ import { sql } from "./amaos.ts";
 import { coursePages, timetable, weekOf } from "./currmine.ts";
 import { SCHOOLS } from "./efc.ts";
 import { clockApp, depDay } from "./clockin.ts";
-import { breakOf, clockOf, liveOf, rosterBreak, rosterOf } from "./depshift.ts";
+import { breakOf, clockOf, liveOf, othersHere, rosterBreak, rosterOf } from "./depshift.ts";
 
 type Row = Record<string, unknown>;
 const TZ = "Australia/Sydney", s = (v: unknown) => String(v ?? "");
@@ -15,6 +15,9 @@ const ymd = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).form
 const hm24 = (d: Date) => new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false }).format(d);
 const ALL = ["Little Dragons", "Dragons", "Ninjas"];
 const schoolOf = (t: string) => SCHOOLS.find((x) => t.toLowerCase().includes(x.toLowerCase())) ?? t;
+
+/** "Richard P.", as Matside names the team. */
+const shortName = (v: string) => { const w = v.trim().split(/\s+/); return w[0] + (w[1] ? " " + w[1][0] + "." : ""); };
 
 export async function shiftHome(me: { email?: string; name?: string }, uid: string | null, mgr = false) {
   const st = (await sql`select coalesce(phone, '') as phone, email from ama_os.staff where email = ${s(me.email)} limit 1`)[0];
@@ -30,8 +33,14 @@ export async function shiftHome(me: { email?: string; name?: string }, uid: stri
   const nowS = Math.floor(now.getTime() / 1000), isToday = (v: unknown) => ymd(new Date(s(v))) === ymd(now), mine = D ? await D.emp(s(me.name)).catch(() => 0) : 0, used = new Set<number>();
   if (D && mine) for (const x of j.shifts) if (isToday(x.start_at)) { const c = clockOf(D, mine, x.start_at, x.end_at, nowS); x.clock_in = c.clock_in; x.clock_out = c.clock_out; if (c.id) used.add(c.id); const lt = liveOf(D, mine); x.brk = lt && Number(lt.Id) === c.id ? brkFor(lt) : null; }
     else if (!x.clock_out) x.clock_in = null; // an old shift Matside never saw finish
-  if (D) for (const x of j.shifts) if (isToday(x.start_at)) x.team = await Promise.all(((x.team ?? []) as Row[]).map(async (p) => { const e = await D.emp(s(p.name)).catch(() => 0); if (!e) return p;
+  if (D) for (const x of j.shifts) if (isToday(x.start_at)) { const skip = mine ? [mine] : [], lost = mine ? [] : [shortName(s(me.name))]; // lost: on the team but not found in Deputy by name
+    const team = await Promise.all(((x.team ?? []) as Row[]).map(async (p) => { const e = await D.emp(s(p.name)).catch(() => 0); if (!e) { lost.push(s(p.name)); return p; } skip.push(e);
     const c = clockOf(D, e, p.start_at, p.end_at, nowS); return { ...p, in: !!liveOf(D, e), dep: true, ...(mgr && c.arrived ? { arrived: c.arrived } : {}) }; }));
+    // 3 Jan 2027 (Tate): anyone else clocked in at this school now, rostered or not (from an hour before the shift). Times to managers only, as above.
+    const sc = schoolOf(s(x.location)), a0 = new Date(s(x.start_at)).getTime() / 1000, b0 = new Date(s(x.end_at)).getTime() / 1000;
+    if (nowS > a0 - 3600 && nowS < b0) for (const o of othersHere(D, skip, (u) => { const k = s(D.unit(u)?.school); return !!k && schoolOf(k) === sc; }, nowS)) { const nm = shortName(D.name(o.emp)); if (!nm || lost.includes(nm)) continue;
+      team.push({ name: nm, area: s(D.unit(o.unit)?.name), in: true, dep: true, ...(o.rostered ? { start_at: o.start, end_at: o.end } : { extra: true }), ...(mgr ? { arrived: o.arrived } : {}) }); }
+    x.team = team; }
   // 12 Dec 2026: a shift they're still clocked in on stays (so they can clock out), even after it ends
   const left = j.shifts.filter((x) => new Date(s(x.end_at)).getTime() > now.getTime() || (x.clock_in && !x.clock_out));
   // 15 Dec 2026 (Tate): clocked in with no shift (an extra shift from the tablet with no finish time, or unscheduled time from the phone):

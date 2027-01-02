@@ -44,3 +44,14 @@ export const rosterBreak = (r: Row | null | undefined) => r && n(r.TotalTime) > 
 /** The rostered shift a timesheet is for. */
 export const rosterOf = (d: DepDay, t: Row) => d.ro.find((x) => n(x.MatchedByTimesheet) === n(t.Id) || (n(t.Roster) > 0 && n(x.Id) === n(t.Roster)))
   ?? d.ro.find((x) => n(x.Employee) === n(t.Employee) && n(x.StartTime) <= n(t.StartTime) + 3 * 3600 && n(x.EndTime) >= n(t.StartTime));
+// 3 Jan 2027 (Tate: "people on unrostered clock in, it should show"): everyone clocked in at a school now who isn't already on the card's team. With a
+// Deputy shift at this school (added on the day, or not overlapping mine) they come with its times; with none, or one at another school, rostered is false.
+export type Here = { emp: number; unit: unknown; start: string; end: string | null; arrived: string; rostered: boolean };
+export function othersHere(d: DepDay, skip: number[], here: (unit: unknown) => boolean, now: number): Here[] {
+  const seen = new Set(skip), out: Here[] = [];
+  for (const t of [...d.ts].sort((a, b) => n(a.StartTime) - n(b.StartTime))) { const e = n(t.Employee);
+    if (!e || seen.has(e) || !t.IsInProgress || t.Discarded || !n(t.StartTime) || n(t.StartTime) > now + 60 || !here(t.OperationalUnit)) continue;
+    seen.add(e); const r = rosterOf(d, t), ok = !!r && here(r.OperationalUnit), at = iso(n(t.StartTime));
+    out.push({ emp: e, unit: t.OperationalUnit, start: ok ? iso(n(r!.StartTime)) : at, end: ok ? iso(n(r!.EndTime)) : null, arrived: at, rostered: ok }); }
+  return out;
+}
